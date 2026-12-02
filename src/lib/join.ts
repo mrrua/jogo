@@ -1,11 +1,12 @@
 import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
+import { INVITE_LINK_TTL_DAYS } from "@/lib/join-constants";
 import { ACTIVE_FAMILY_COOKIE } from "@/lib/session";
 import { AVATAR_COLORS } from "@/lib/utils";
 
 export const JOIN_TOKEN_COOKIE = "jogo_join_token";
-export const INVITE_LINK_TTL_DAYS = 30;
+export { INVITE_LINK_TTL_DAYS };
 
 export function createInviteToken() {
   return randomBytes(24).toString("base64url");

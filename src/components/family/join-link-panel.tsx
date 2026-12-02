@@ -5,7 +5,7 @@ import {
   createJoinLinkAction,
   revokeJoinLinkAction,
 } from "@/lib/actions";
-import { INVITE_LINK_TTL_DAYS } from "@/lib/join";
+import { INVITE_LINK_TTL_DAYS } from "@/lib/join-constants";
 import { Button } from "@/components/ui/button";
 
 export function JoinLinkPanel({
