@@ -1,0 +1,227 @@
+@import "tailwindcss";
+
+/* ── Neon (default) ─────────────────────────────────────────── */
+[data-theme="neon"] {
+  --color-teal: #39ff14;
+  --color-teal-deep: #22c55e;
+  --color-amber: #ff2bd6;
+  --color-cyan: #2de2e6;
+  --color-coral: #ff6b35;
+  --color-sand: #07071a;
+  --color-sand-deep: #12122b;
+  --color-panel: #12122f;
+  --color-panel-elevated: #1a1a3a;
+  --color-ink: #f4f7ff;
+  --color-ink-soft: #c8cce0;
+  --color-muted: #8b90b0;
+  --color-border: rgba(57, 255, 20, 0.22);
+  --color-border-hot: rgba(255, 43, 214, 0.4);
+  --color-on-primary: #041206;
+  --glow-lime: 0 0 20px rgba(57, 255, 20, 0.45);
+  --glow-pink: 0 0 22px rgba(255, 43, 214, 0.4);
+  --glow-cyan: 0 0 18px rgba(45, 226, 230, 0.35);
+  --panel-gradient: linear-gradient(
+    145deg,
+    rgba(26, 26, 58, 0.95),
+    rgba(12, 12, 36, 0.92)
+  );
+  --hero-bg:
+    radial-gradient(ellipse 70% 55% at 85% 10%, rgba(255, 43, 214, 0.28), transparent 55%),
+    radial-gradient(ellipse 60% 50% at 10% 90%, rgba(45, 226, 230, 0.22), transparent 50%),
+    radial-gradient(ellipse 50% 40% at 50% 40%, rgba(57, 255, 20, 0.12), transparent 60%),
+    linear-gradient(160deg, #050514 0%, #0d0d28 45%, #140a22 100%);
+  --grid-line: rgba(57, 255, 20, 0.06);
+  --text-glow-teal: 0 0 8px rgba(57, 255, 20, 0.8), 0 0 24px rgba(57, 255, 20, 0.4);
+  --text-glow-pink: 0 0 8px rgba(255, 43, 214, 0.85), 0 0 22px rgba(255, 43, 214, 0.4);
+  --scheme: dark;
+  --background: var(--color-sand);
+  --foreground: var(--color-ink);
+}
+
+/* ── Light (calm / normal) ──────────────────────────────────── */
+[data-theme="light"] {
+  --color-teal: #0f766e;
+  --color-teal-deep: #0d5c56;
+  --color-amber: #c2410c;
+  --color-cyan: #0e7490;
+  --color-coral: #ea580c;
+  --color-sand: #f6f4ef;
+  --color-sand-deep: #ffffff;
+  --color-panel: #ffffff;
+  --color-panel-elevated: #ffffff;
+  --color-ink: #1c1917;
+  --color-ink-soft: #44403c;
+  --color-muted: #78716c;
+  --color-border: #e7e5e4;
+  --color-border-hot: #fdba74;
+  --color-on-primary: #ffffff;
+  --glow-lime: none;
+  --glow-pink: none;
+  --glow-cyan: none;
+  --panel-gradient: #ffffff;
+  --hero-bg:
+    radial-gradient(ellipse 80% 60% at 80% 0%, rgba(14, 116, 144, 0.12), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 10% 100%, rgba(15, 118, 110, 0.1), transparent 50%),
+    linear-gradient(165deg, #f8f7f4 0%, #f1efea 50%, #e8f4f2 100%);
+  --grid-line: rgba(15, 118, 110, 0.05);
+  --text-glow-teal: none;
+  --text-glow-pink: none;
+  --scheme: light;
+  --background: var(--color-sand);
+  --foreground: var(--color-ink);
+}
+
+/* ── Dark (normal, no neon) ─────────────────────────────────── */
+[data-theme="dark"] {
+  --color-teal: #2dd4bf;
+  --color-teal-deep: #14b8a6;
+  --color-amber: #fb923c;
+  --color-cyan: #67e8f9;
+  --color-coral: #f97316;
+  --color-sand: #0c0f14;
+  --color-sand-deep: #151a22;
+  --color-panel: #151a22;
+  --color-panel-elevated: #1c2330;
+  --color-ink: #f1f5f9;
+  --color-ink-soft: #cbd5e1;
+  --color-muted: #94a3b8;
+  --color-border: rgba(148, 163, 184, 0.2);
+  --color-border-hot: rgba(251, 146, 60, 0.35);
+  --color-on-primary: #042f2e;
+  --glow-lime: none;
+  --glow-pink: none;
+  --glow-cyan: none;
+  --panel-gradient: #151a22;
+  --hero-bg:
+    radial-gradient(ellipse 70% 50% at 90% 10%, rgba(45, 212, 191, 0.12), transparent 55%),
+    radial-gradient(ellipse 60% 45% at 5% 90%, rgba(103, 232, 249, 0.08), transparent 50%),
+    linear-gradient(160deg, #0a0d12 0%, #0f141c 50%, #111827 100%);
+  --grid-line: rgba(148, 163, 184, 0.06);
+  --text-glow-teal: none;
+  --text-glow-pink: none;
+  --scheme: dark;
+  --background: var(--color-sand);
+  --foreground: var(--color-ink);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body), system-ui, sans-serif;
+  color-scheme: var(--scheme);
+}
+
+select,
+option {
+  background-color: var(--color-sand-deep);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-teal) 45%, transparent);
+}
+
+.hero-atmosphere {
+  background: var(--hero-bg);
+}
+
+.arcade-grid {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.neon-text {
+  color: var(--color-teal);
+  text-shadow: var(--text-glow-teal);
+}
+
+.neon-text-pink {
+  color: var(--color-amber);
+  text-shadow: var(--text-glow-pink);
+}
+
+.neon-panel {
+  background: var(--panel-gradient);
+  border: 1px solid var(--color-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 12px 40px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="neon"] .neon-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 0 0 1px rgba(45, 226, 230, 0.05),
+    0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.neon-panel-hot {
+  border-color: var(--color-border-hot);
+}
+
+[data-theme="neon"] .neon-panel-hot {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 0 28px rgba(255, 43, 214, 0.12);
+}
+
+.stat-number {
+  font-family: var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+
+.rank-badge {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.theme-bloom {
+  display: none;
+}
+
+[data-theme="neon"] .theme-bloom {
+  display: block;
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgba(57, 255, 20, 0.5));
+  }
+  50% {
+    filter: drop-shadow(0 0 16px rgba(57, 255, 20, 0.9));
+  }
+}
+
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-float-in {
+  animation: floatIn 0.65s ease both;
+}
+
+.animate-neon-pulse {
+  animation: none;
+}
+
+[data-theme="neon"] .animate-neon-pulse {
+  animation: pulseGlow 2.4s ease-in-out infinite;
+}

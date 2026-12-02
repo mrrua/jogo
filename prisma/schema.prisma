@@ -1,0 +1,171 @@
+// Jogo schema — MySQL (also works with MariaDB).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ─── Better Auth ───────────────────────────────────────────────
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions      Session[]
+  accounts      Account[]
+  ownedFamilies Family[]       @relation("FamilyOwner")
+  memberships   FamilyMember[]
+  sessionsCreated GameSession[] @relation("SessionCreator")
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+// ─── Jogo domain ───────────────────────────────────────────────
+
+model Family {
+  id          String   @id @default(cuid())
+  name        String
+  ownerUserId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner    User           @relation("FamilyOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  members  FamilyMember[]
+  sessions GameSession[]
+
+  @@index([ownerUserId])
+  @@map("family")
+}
+
+model FamilyMember {
+  id          String   @id @default(cuid())
+  familyId    String
+  displayName String
+  avatarColor String   @default("#0F5C5C")
+  email       String?
+  userId      String?
+  role        String   @default("member") // "owner" | "member"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  family          Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user            User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionPlayers  GameSessionPlayer[]
+
+  @@unique([familyId, email])
+  @@index([userId])
+  @@index([familyId])
+  @@map("family_member")
+}
+
+model Game {
+  id             String   @id @default(cuid())
+  name           String
+  nameNormalized String
+  category       String
+  description    String?
+  imageUrl       String?
+  minPlayers     Int?
+  maxPlayers     Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  sessions GameSession[]
+
+  @@unique([nameNormalized])
+  @@index([nameNormalized])
+  @@map("game")
+}
+
+model GameSession {
+  id               String   @id @default(cuid())
+  familyId         String
+  gameId           String
+  gameNameSnapshot String
+  playedAt         DateTime
+  notes            String?
+  createdByUserId  String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  family    Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  game      Game                @relation(fields: [gameId], references: [id])
+  createdBy User                @relation("SessionCreator", fields: [createdByUserId], references: [id])
+  players   GameSessionPlayer[]
+
+  @@index([familyId, playedAt])
+  @@index([gameId])
+  @@map("game_session")
+}
+
+model GameSessionPlayer {
+  id                 String  @id @default(cuid())
+  sessionId          String
+  familyMemberId     String
+  memberNameSnapshot String
+  score              Float?
+  placement          Int?
+  isWinner           Boolean @default(false)
+
+  session      GameSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  familyMember FamilyMember @relation(fields: [familyMemberId], references: [id])
+
+  @@index([sessionId])
+  @@index([familyMemberId])
+  @@map("game_session_player")
+}

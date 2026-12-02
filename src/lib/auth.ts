@@ -1,0 +1,65 @@
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { nextCookies } from "better-auth/next-js";
+import { prisma } from "@/lib/db";
+import { sendPasswordResetEmail } from "@/lib/email";
+
+async function linkFamilyMemberships(userId: string, email: string) {
+  const normalized = email.trim().toLowerCase();
+  const matches = await prisma.familyMember.findMany({
+    where: {
+      email: normalized,
+      userId: null,
+    },
+  });
+
+  if (matches.length === 0) return;
+
+  await prisma.familyMember.updateMany({
+    where: {
+      email: normalized,
+      userId: null,
+    },
+    data: { userId },
+  });
+}
+
+const appUrl =
+  process.env.BETTER_AUTH_URL ??
+  process.env.NEXT_PUBLIC_APP_URL ??
+  "http://localhost:3000";
+
+export const auth = betterAuth({
+  baseURL: appUrl,
+  database: prismaAdapter(prisma, {
+    provider: "mysql",
+  }),
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+    sendResetPassword: async ({ user, url }) => {
+      void sendPasswordResetEmail(user.email, url).catch((error) => {
+        console.error("[password-reset-email]", error);
+      });
+    },
+  },
+  trustedOrigins: [
+    appUrl,
+    "https://jogo.usecaravela.app",
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://localhost:3010",
+  ],
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          await linkFamilyMemberships(user.id, user.email);
+        },
+      },
+    },
+  },
+  plugins: [nextCookies()],
+});
+
+export type Session = typeof auth.$Infer.Session;

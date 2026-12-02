@@ -1,0 +1,32 @@
+import { clsx, type ClassValue } from "clsx";
+
+export function cn(...inputs: ClassValue[]) {
+  return clsx(inputs);
+}
+
+export function normalizeGameName(name: string) {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function formatWinPct(wins: number, played: number) {
+  if (played === 0) return "—";
+  return `${Math.round((wins / played) * 100)}%`;
+}
+
+export const AVATAR_COLORS = [
+  "#39ff14",
+  "#ff2bd6",
+  "#2de2e6",
+  "#ff6b35",
+  "#facc15",
+  "#a78bfa",
+  "#34d399",
+  "#fb7185",
+] as const;
+
+export function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+}

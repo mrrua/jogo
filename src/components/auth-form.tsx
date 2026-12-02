@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { signIn, signUp } from "@/lib/auth-client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setPending(true);
+
+    const form = new FormData(e.currentTarget);
+    const email = String(form.get("email") ?? "");
+    const password = String(form.get("password") ?? "");
+    const name = String(form.get("name") ?? "");
+
+    try {
+      if (mode === "signup") {
+        const result = await signUp.email({ name, email, password });
+        if (result.error) {
+          setError(result.error.message ?? "Could not create account.");
+          setPending(false);
+          return;
+        }
+      } else {
+        const result = await signIn.email({ email, password });
+        if (result.error) {
+          setError(result.error.message ?? "Invalid email or password.");
+          setPending(false);
+          return;
+        }
+      }
+
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Something went wrong. Please try again.");
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      {mode === "signup" && (
+        <div>
+          <Label htmlFor="name">Name</Label>
+          <Input id="name" name="name" required autoComplete="name" />
+        </div>
+      )}
+      <div>
+        <Label htmlFor="email">Email</Label>
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+        />
+      </div>
+      <div>
+        <Label htmlFor="password">Password</Label>
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          required
+          minLength={8}
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+        />
+      </div>
+
+      {error && (
+        <p className="text-sm text-[#ff8fa3] bg-[#ff2d55]/15 border border-[#ff2d55]/30 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending
+          ? "Please wait…"
+          : mode === "signup"
+            ? "Create account"
+            : "Sign in"}
+      </Button>
+
+      {mode === "login" && (
+        <p className="text-center text-sm">
+          <Link
+            href="/forgot-password"
+            className="text-[var(--color-teal)] font-medium"
+          >
+            Forgot password?
+          </Link>
+        </p>
+      )}
+
+      <p className="text-center text-sm text-[var(--color-muted)]">
+        {mode === "signup" ? (
+          <>
+            Already have an account?{" "}
+            <Link href="/login" className="text-[var(--color-teal)] font-medium">
+              Sign in
+            </Link>
+          </>
+        ) : (
+          <>
+            New to Jogo?{" "}
+            <Link
+              href="/signup"
+              className="text-[var(--color-teal)] font-medium"
+            >
+              Create an account
+            </Link>
+          </>
+        )}
+      </p>
+    </form>
+  );
+}

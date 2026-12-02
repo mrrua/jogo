@@ -1,0 +1,77 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { RecordGameForm } from "@/components/play/record-game-form";
+import { prisma } from "@/lib/db";
+import { requireFamilyAccess } from "@/lib/session";
+
+export const metadata = { title: "Edit session" };
+
+function toLocalInputValue(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export default async function EditSessionPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const { family } = await requireFamilyAccess();
+
+  const [gameSession, games, members] = await Promise.all([
+    prisma.gameSession.findFirst({
+      where: { id, familyId: family.id },
+      include: { players: true },
+    }),
+    prisma.game.findMany({ orderBy: { name: "asc" } }),
+    prisma.familyMember.findMany({
+      where: { familyId: family.id },
+      orderBy: { displayName: "asc" },
+    }),
+  ]);
+
+  if (!gameSession) notFound();
+
+  const winner = gameSession.players.find((p) => p.isWinner);
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <Link
+          href={`/history/${id}`}
+          className="text-sm font-medium text-[var(--color-teal)]"
+        >
+          ← Back to session
+        </Link>
+        <h1 className="mt-3 font-[family-name:var(--font-display)] text-4xl tracking-tight">
+          Edit results
+        </h1>
+      </div>
+
+      <RecordGameForm
+        games={games.map((g) => ({
+          id: g.id,
+          name: g.name,
+          category: g.category,
+        }))}
+        members={members.map((m) => ({
+          id: m.id,
+          displayName: m.displayName,
+          avatarColor: m.avatarColor,
+        }))}
+        initial={{
+          id: gameSession.id,
+          gameId: gameSession.gameId,
+          playedAt: toLocalInputValue(gameSession.playedAt),
+          notes: gameSession.notes ?? "",
+          winnerId: winner?.familyMemberId ?? "",
+          participants: gameSession.players.map((p) => ({
+            familyMemberId: p.familyMemberId,
+            score: p.score,
+          })),
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,291 @@
+import Link from "next/link";
+import { format } from "date-fns";
+import { Leaderboard } from "@/components/stats/leaderboard";
+import { Avatar } from "@/components/ui/avatar";
+import { requireFamilyAccess } from "@/lib/session";
+import { getFamilyDashboardStats, MIN_GAMES_FOR_WIN_PCT } from "@/lib/stats";
+import { formatWinPct } from "@/lib/utils";
+
+export const metadata = { title: "Dashboard" };
+
+export default async function DashboardPage() {
+  const { family } = await requireFamilyAccess();
+  const stats = await getFamilyDashboardStats(family.id);
+  const maxPlayed = stats.mostPlayed[0]?.count ?? 1;
+
+  return (
+    <div className="space-y-10">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between animate-float-in">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[var(--color-cyan)] mb-2">
+            {family.name} · Game Night
+          </p>
+          <h1 className="font-[family-name:var(--font-display)] text-4xl sm:text-5xl tracking-tight neon-text">
+            Scoreboard
+          </h1>
+          <p className="mt-2 text-[var(--color-ink-soft)]">
+            {stats.totalGames === 0
+              ? "No games yet — log the first win and start the rivalry."
+              : `${stats.totalGames} game${stats.totalGames === 1 ? "" : "s"} logged. Who’s got bragging rights?`}
+          </p>
+        </div>
+        <Link
+          href="/play"
+          className="inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-teal)] px-5 font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 transition"
+        >
+          Record a game
+        </Link>
+      </header>
+
+      <section className="grid gap-4 sm:grid-cols-3 animate-float-in [animation-delay:80ms]">
+        <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
+          <p className="text-sm font-bold uppercase tracking-wide opacity-70">
+            Games played
+          </p>
+          <p className="stat-number mt-2 text-6xl">{stats.totalGames}</p>
+        </div>
+        <div className="rounded-3xl neon-panel neon-panel-hot p-5 sm:col-span-2">
+          <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-amber)]">
+            Hot streak
+          </p>
+          {stats.leaderboards.currentStreaks[0] ? (
+            <div className="mt-3 flex items-center gap-3">
+              <Avatar
+                name={stats.leaderboards.currentStreaks[0].displayName}
+                color={stats.leaderboards.currentStreaks[0].avatarColor}
+                size="lg"
+              />
+              <div>
+                <p className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
+                  {stats.leaderboards.currentStreaks[0].displayName}
+                </p>
+                <p className="text-[var(--color-amber)] font-bold">
+                  {stats.leaderboards.currentStreaks[0].currentStreak}-game
+                  winning streak
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-3 text-[var(--color-muted)]">
+              Record a few games to light this up.
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="neon-panel rounded-3xl p-5">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-cyan)]">
+                Most played games
+              </h2>
+              <p className="text-sm text-[var(--color-muted)]">
+                What hits the table most often
+              </p>
+            </div>
+            <Link
+              href="/games"
+              className="text-sm font-semibold text-[var(--color-teal)]"
+            >
+              Catalog →
+            </Link>
+          </div>
+          {stats.mostPlayed.length === 0 ? (
+            <p className="text-[var(--color-muted)]">No plays yet.</p>
+          ) : (
+            <ul className="space-y-3">
+              {stats.mostPlayed.map((game, index) => (
+                <li key={game.gameId}>
+                  <Link
+                    href={`/games?highlight=${game.gameId}`}
+                    className="block group"
+                  >
+                    <div className="mb-1 flex items-center justify-between gap-3">
+                      <span className="font-semibold group-hover:text-[var(--color-cyan)] transition">
+                        <span className="text-[var(--color-muted)] mr-2">
+                          #{index + 1}
+                        </span>
+                        {game.name}
+                      </span>
+                      <span className="text-sm font-bold tabular-nums text-[var(--color-cyan)]">
+                        {game.count}×
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[var(--color-cyan)] to-[var(--color-teal)]"
+                        style={{
+                          width: `${Math.max(8, (game.count / maxPlayed) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="neon-panel rounded-3xl p-5">
+          <div className="mb-4">
+            <h2 className="font-[family-name:var(--font-display)] text-2xl neon-text-pink">
+              Who owns each game
+            </h2>
+            <p className="text-sm text-[var(--color-muted)]">
+              Reigning champ by title
+            </p>
+          </div>
+          {stats.gameChampions.length === 0 ? (
+            <p className="text-[var(--color-muted)]">
+              Crowns appear once you log winners.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {stats.gameChampions.map((champ) => (
+                <li
+                  key={champ.gameId}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] border border-white/5 px-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">{champ.gameName}</p>
+                    <p className="text-xs text-[var(--color-muted)]">
+                      {champ.timesPlayed} played · {champ.championWins} win
+                      {champ.championWins === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/players/${champ.championId}`}
+                    className="flex items-center gap-2 shrink-0"
+                  >
+                    <Avatar
+                      name={champ.championName}
+                      color={champ.championColor}
+                      size="sm"
+                    />
+                    <span className="text-sm font-bold text-[var(--color-amber)]">
+                      {champ.championName}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <Leaderboard
+          title="All-time wins"
+          rows={stats.leaderboards.mostWins}
+          metric="wins"
+          accent="lime"
+        />
+        <Leaderboard
+          title="Win percentage"
+          subtitle={`Min ${MIN_GAMES_FOR_WIN_PCT} games — no flukes`}
+          rows={stats.leaderboards.highestWinPct}
+          metric="winPct"
+          accent="cyan"
+        />
+        <Leaderboard
+          title="Most games played"
+          rows={stats.leaderboards.mostPlayedMembers}
+          metric="played"
+          accent="pink"
+        />
+        <Leaderboard
+          title="Current streaks"
+          rows={stats.leaderboards.currentStreaks}
+          metric="streak"
+          accent="pink"
+        />
+      </section>
+
+      <section>
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
+            Recent nights
+          </h2>
+          <Link
+            href="/history"
+            className="text-sm font-semibold text-[var(--color-teal)]"
+          >
+            Full history →
+          </Link>
+        </div>
+        {stats.recentSessions.length === 0 ? (
+          <p className="text-[var(--color-muted)]">
+            Your first win is waiting to be recorded.
+          </p>
+        ) : (
+          <ul className="neon-panel rounded-3xl overflow-hidden divide-y divide-white/5">
+            {stats.recentSessions.map((session) => (
+              <li key={session.id}>
+                <Link
+                  href={`/history/${session.id}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04] transition"
+                >
+                  <div>
+                    <p className="font-semibold">{session.gameName}</p>
+                    <p className="text-sm text-[var(--color-muted)]">
+                      {format(session.playedAt, "MMM d · h:mm a")}
+                      {session.winnerName ? (
+                        <>
+                          {" · "}
+                          <span className="text-[var(--color-amber)]">
+                            {session.winnerName} won
+                          </span>
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
+                  <span className="text-[var(--color-teal)] text-lg font-bold">
+                    →
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {stats.memberStats.some((m) => m.played > 0) && (
+        <section>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4 text-[var(--color-cyan)]">
+            Family rivals
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {stats.memberStats
+              .filter((m) => m.played > 0)
+              .sort((a, b) => b.wins - a.wins)
+              .map((member) => (
+                <Link
+                  key={member.memberId}
+                  href={`/players/${member.memberId}`}
+                  className="flex items-center gap-3 rounded-2xl neon-panel p-4 hover:border-[var(--color-teal)]/50 transition"
+                >
+                  <Avatar
+                    name={member.displayName}
+                    color={member.avatarColor}
+                  />
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">
+                      {member.displayName}
+                    </p>
+                    <p className="text-sm text-[var(--color-muted)]">
+                      <span className="text-[var(--color-teal)] font-bold">
+                        {member.wins}W
+                      </span>{" "}
+                      · {formatWinPct(member.wins, member.played)} ·{" "}
+                      {member.played} played
+                    </p>
+                  </div>
+                </Link>
+              ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
