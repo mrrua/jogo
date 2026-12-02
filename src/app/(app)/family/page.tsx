@@ -5,16 +5,16 @@ import { Avatar } from "@/components/ui/avatar";
 import { setActiveFamilyAction } from "@/lib/actions";
 import { prisma } from "@/lib/db";
 import { requireFamilyAccess } from "@/lib/session";
+import { sortFamilyMembers } from "@/lib/utils";
 
 export const metadata = { title: "Family" };
 
 export default async function FamilyPage() {
   const { family, membership, isOwner, session } = await requireFamilyAccess();
 
-  const [members, allMemberships] = await Promise.all([
+  const [rawMembers, allMemberships] = await Promise.all([
     prisma.familyMember.findMany({
       where: { familyId: family.id },
-      orderBy: [{ role: "asc" }, { displayName: "asc" }],
     }),
     prisma.familyMember.findMany({
       where: { userId: session.user.id },
@@ -22,6 +22,8 @@ export default async function FamilyPage() {
       orderBy: { createdAt: "asc" },
     }),
   ]);
+
+  const members = sortFamilyMembers(rawMembers);
 
   return (
     <div className="space-y-10">
@@ -72,34 +74,46 @@ export default async function FamilyPage() {
           Members
         </h2>
         <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
-          {members.map((member) => (
-            <li
-              key={member.id}
-              className="flex items-center justify-between gap-3 px-4 py-3.5"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Avatar name={member.displayName} color={member.avatarColor} />
-                <div className="min-w-0">
-                  <Link
-                    href={`/players/${member.id}`}
-                    className="font-medium hover:text-[var(--color-teal)]"
-                  >
-                    {member.displayName}
-                  </Link>
-                  <p className="text-sm text-[var(--color-muted)] truncate">
-                    {member.role === "owner" ? "Owner" : "Member"}
-                    {member.email ? ` · ${member.email}` : " · no login email"}
-                    {member.userId
-                      ? " · linked"
-                      : member.email
-                        ? " · pending invite"
-                        : ""}
-                    {member.id === membership.id ? " · you" : ""}
-                  </p>
+          {members.map((member) => {
+            const retired = Boolean(member.retiredAt);
+            return (
+              <li
+                key={member.id}
+                className={`flex items-center justify-between gap-3 px-4 py-3.5 ${
+                  retired ? "opacity-60" : ""
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar name={member.displayName} color={member.avatarColor} />
+                  <div className="min-w-0">
+                    <Link
+                      href={`/players/${member.id}`}
+                      className="font-medium hover:text-[var(--color-teal)]"
+                    >
+                      {member.displayName}
+                    </Link>
+                    <p className="text-sm text-[var(--color-muted)] truncate">
+                      {member.role === "owner" ? "Owner" : "Member"}
+                      {retired ? " · retired" : ""}
+                      {member.email ? ` · ${member.email}` : " · no login email"}
+                      {member.userId
+                        ? " · linked"
+                        : member.email
+                          ? " · pending invite"
+                          : ""}
+                      {member.id === membership.id ? " · you" : ""}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
+                <Link
+                  href={`/players/${member.id}`}
+                  className="shrink-0 text-sm font-medium text-[var(--color-teal)]"
+                >
+                  {isOwner ? "Edit" : "View"}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </section>
 

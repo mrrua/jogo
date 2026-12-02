@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
+import { EditMemberForm } from "@/components/family/edit-member-form";
 import { Avatar } from "@/components/ui/avatar";
 import { requireFamilyAccess } from "@/lib/session";
 import { getPlayerStats } from "@/lib/stats";
@@ -14,10 +15,12 @@ export default async function PlayerPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { family } = await requireFamilyAccess();
+  const { family, isOwner } = await requireFamilyAccess();
   const stats = await getPlayerStats(id);
 
   if (!stats || stats.member.familyId !== family.id) notFound();
+
+  const retired = Boolean(stats.member.retiredAt);
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -44,10 +47,31 @@ export default async function PlayerPage({
               {stats.currentStreak > 0
                 ? ` · ${stats.currentStreak}-game streak`
                 : ""}
+              {retired ? " · retired" : ""}
             </p>
           </div>
         </div>
       </div>
+
+      {isOwner && (
+        <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
+            Edit member
+          </h2>
+          <EditMemberForm
+            member={{
+              id: stats.member.id,
+              displayName: stats.member.displayName,
+              email: stats.member.email,
+              avatarColor: stats.member.avatarColor,
+              role: stats.member.role,
+              retiredAt: stats.member.retiredAt,
+            }}
+            gamesPlayed={stats.played}
+            canEditEmail={stats.member.role !== "owner"}
+          />
+        </section>
+      )}
 
       <section className="grid grid-cols-3 gap-3">
         <div className="rounded-2xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-4 shadow-[var(--glow-lime)]">
@@ -75,14 +99,16 @@ export default async function PlayerPage({
         ) : (
           <ul className="space-y-2">
             {stats.mostFrequent.map((game) => (
-              <li
-                key={game.name}
-                className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3"
-              >
-                <span className="font-medium">{game.name}</span>
-                <span className="text-sm text-[var(--color-muted)]">
-                  {game.wins}/{game.played} wins
-                </span>
+              <li key={game.gameId}>
+                <Link
+                  href={`/games/${game.gameId}`}
+                  className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3 hover:border-[var(--color-teal)]/50"
+                >
+                  <span className="font-medium">{game.name}</span>
+                  <span className="text-sm text-[var(--color-muted)]">
+                    {game.wins}/{game.played} wins
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -100,14 +126,16 @@ export default async function PlayerPage({
         ) : (
           <ul className="space-y-2">
             {stats.bestGames.map((game) => (
-              <li
-                key={game.name}
-                className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3"
-              >
-                <span className="font-medium">{game.name}</span>
-                <span className="text-sm text-[var(--color-muted)]">
-                  {formatWinPct(game.wins, game.played)}
-                </span>
+              <li key={game.gameId}>
+                <Link
+                  href={`/games/${game.gameId}`}
+                  className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3 hover:border-[var(--color-teal)]/50"
+                >
+                  <span className="font-medium">{game.name}</span>
+                  <span className="text-sm text-[var(--color-muted)]">
+                    {formatWinPct(game.wins, game.played)}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

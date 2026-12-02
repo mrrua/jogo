@@ -49,11 +49,24 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form
+      method="post"
+      action={mode === "signup" ? "/signup" : "/login"}
+      autoComplete="on"
+      onSubmit={onSubmit}
+      className="space-y-4"
+    >
       {mode === "signup" && (
         <div>
           <Label htmlFor="name">Name</Label>
-          <Input id="name" name="name" required autoComplete="name" />
+          <Input
+            id="name"
+            name="name"
+            type="text"
+            required
+            autoComplete="name"
+            autoCapitalize="words"
+          />
         </div>
       )}
       <div>
@@ -63,7 +76,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           name="email"
           type="email"
           required
-          autoComplete="email"
+          // Password managers key off "username" more reliably than "email".
+          autoComplete="username"
+          inputMode="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
         />
       </div>
       <div>

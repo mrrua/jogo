@@ -45,9 +45,11 @@ function ResetPasswordForm() {
         <Label htmlFor="password">New password</Label>
         <Input
           id="password"
+          name="password"
           type="password"
           required
           minLength={8}
+          autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />

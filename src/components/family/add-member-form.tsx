@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { addMemberAction } from "@/lib/actions";
 import { AVATAR_COLORS } from "@/lib/utils";
+import { AvatarColorPicker } from "@/components/family/avatar-color-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +12,8 @@ export function AddMemberForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [color, setColor] = useState<string>(AVATAR_COLORS[1]);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -24,14 +27,22 @@ export function AddMemberForm() {
       setError(result.error);
       return;
     }
-    e.currentTarget.reset();
+    setName("");
+    setEmail("");
+    setColor(AVATAR_COLORS[1]);
   }
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
         <Label htmlFor="displayName">Name</Label>
-        <Input id="displayName" name="displayName" required />
+        <Input
+          id="displayName"
+          name="displayName"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       </div>
       <div>
         <Label htmlFor="email">Invite email (optional)</Label>
@@ -40,6 +51,8 @@ export function AddMemberForm() {
           name="email"
           type="email"
           placeholder="When they sign up, they’ll join this family"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
         />
         <p className="mt-1 text-xs text-[var(--color-muted)]">
           Kids don’t need an email. Add one for adults who should see shared
@@ -48,20 +61,8 @@ export function AddMemberForm() {
       </div>
       <div>
         <Label>Avatar color</Label>
-        <div className="flex flex-wrap gap-2">
-          {AVATAR_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={`Color ${c}`}
-              onClick={() => setColor(c)}
-              className="h-8 w-8 rounded-full border-2 transition"
-              style={{
-                backgroundColor: c,
-                borderColor: color === c ? "#1a1a1a" : "transparent",
-              }}
-            />
-          ))}
+        <div className="mt-2">
+          <AvatarColorPicker value={color} onChange={setColor} />
         </div>
       </div>
       {error && (

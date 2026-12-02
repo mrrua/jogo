@@ -22,6 +22,10 @@ export const AVATAR_COLORS = [
   "#a78bfa",
   "#34d399",
   "#fb7185",
+  "#60a5fa",
+  "#f472b6",
+  "#fbbf24",
+  "#22d3ee",
 ] as const;
 
 export function initials(name: string) {
@@ -29,4 +33,18 @@ export function initials(name: string) {
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
   return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+}
+
+/** Owner first, active before retired, then name. */
+export function sortFamilyMembers<
+  T extends { role: string; displayName: string; retiredAt?: Date | null },
+>(members: T[]): T[] {
+  return [...members].sort((a, b) => {
+    if (a.role === "owner" && b.role !== "owner") return -1;
+    if (b.role === "owner" && a.role !== "owner") return 1;
+    const aRetired = Boolean(a.retiredAt);
+    const bRetired = Boolean(b.retiredAt);
+    if (aRetired !== bRetired) return aRetired ? 1 : -1;
+    return a.displayName.localeCompare(b.displayName);
+  });
 }

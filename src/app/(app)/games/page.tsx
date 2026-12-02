@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createGameFormAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,11 +13,12 @@ export const metadata = { title: "Games" };
 export default async function GamesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; highlight?: string }>;
+  searchParams: Promise<{ q?: string; all?: string }>;
 }) {
   const { family } = await requireFamilyAccess();
   const params = await searchParams;
   const q = params.q?.trim().toLowerCase() ?? "";
+  const showAll = params.all === "1" || q.length > 0;
 
   const games = await prisma.game.findMany({
     where: q
@@ -38,6 +40,10 @@ export default async function GamesPage({
   );
   const statsMap = new Map(statsByGame.map((s) => [s.gameId, s.stats]));
 
+  const visibleGames = showAll
+    ? games
+    : games.filter((game) => (statsMap.get(game.id)?.timesPlayed ?? 0) > 0);
+
   return (
     <div className="space-y-8">
       <header>
@@ -45,21 +51,33 @@ export default async function GamesPage({
           Games
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
-          Shared catalog for every family on Jogo.
+          {showAll
+            ? "Browsing the shared catalog. Games with no family plays stay out of the default list."
+            : "Games your family has played. Search or browse the full catalog anytime."}
         </p>
       </header>
 
-      <form className="flex gap-2">
-        <Input
-          name="q"
-          defaultValue={params.q ?? ""}
-          placeholder="Search games…"
-          className="max-w-md"
-        />
-        <Button type="submit" variant="secondary">
-          Search
-        </Button>
-      </form>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <form className="flex flex-1 gap-2">
+          <Input
+            name="q"
+            defaultValue={params.q ?? ""}
+            placeholder="Search catalog…"
+            className="max-w-md"
+          />
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
+        {!q && (
+          <Link
+            href={showAll ? "/games" : "/games?all=1"}
+            className="text-sm font-medium text-[var(--color-teal)] whitespace-nowrap"
+          >
+            {showAll ? "Show played only" : "Browse full catalog"}
+          </Link>
+        )}
+      </div>
 
       <details className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 group">
         <summary className="cursor-pointer font-medium list-none flex items-center justify-between">
@@ -106,46 +124,51 @@ export default async function GamesPage({
         </form>
       </details>
 
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {games.map((game) => {
-          const stats = statsMap.get(game.id);
-          const highlighted = params.highlight === game.id;
-          return (
-            <li
-              key={game.id}
-              id={game.id}
-              className={`rounded-3xl border p-5 bg-[var(--color-panel)] ${
-                highlighted
-                  ? "border-[var(--color-teal)] shadow-[var(--glow-lime)]"
-                  : "border-[var(--color-border)]"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium text-lg">{game.name}</p>
-                  <p className="text-sm text-[var(--color-teal)]">
-                    {game.category}
-                  </p>
-                </div>
-                <span className="text-sm tabular-nums text-[var(--color-muted)]">
-                  {stats?.timesPlayed ?? 0} played
-                </span>
-              </div>
-              {game.description && (
-                <p className="mt-2 text-sm text-[var(--color-ink-soft)]">
-                  {game.description}
-                </p>
-              )}
-              {stats?.mostFrequentWinner && (
-                <p className="mt-3 text-sm text-[var(--color-muted)]">
-                  Top winner: {stats.mostFrequentWinner.name} (
-                  {stats.mostFrequentWinner.wins})
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {visibleGames.length === 0 ? (
+        <p className="text-[var(--color-muted)]">
+          {q
+            ? "No games match that search."
+            : "No games played yet — record one, or browse the full catalog."}
+        </p>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {visibleGames.map((game) => {
+            const stats = statsMap.get(game.id);
+            const played = stats?.timesPlayed ?? 0;
+            return (
+              <li key={game.id}>
+                <Link
+                  href={`/games/${game.id}`}
+                  className="block rounded-3xl border border-[var(--color-border)] p-5 bg-[var(--color-panel)] hover:border-[var(--color-teal)]/50 transition"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium text-lg">{game.name}</p>
+                      <p className="text-sm text-[var(--color-teal)]">
+                        {game.category}
+                      </p>
+                    </div>
+                    <span className="text-sm tabular-nums text-[var(--color-muted)]">
+                      {played} played
+                    </span>
+                  </div>
+                  {game.description && (
+                    <p className="mt-2 text-sm text-[var(--color-ink-soft)] line-clamp-2">
+                      {game.description}
+                    </p>
+                  )}
+                  {stats?.mostFrequentWinner && (
+                    <p className="mt-3 text-sm text-[var(--color-muted)]">
+                      Top winner: {stats.mostFrequentWinner.name} (
+                      {stats.mostFrequentWinner.wins})
+                    </p>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

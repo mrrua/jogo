@@ -1,0 +1,34 @@
+"use client";
+
+import { AVATAR_COLORS } from "@/lib/utils";
+
+export function AvatarColorPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (color: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2.5">
+      {AVATAR_COLORS.map((c) => {
+        const selected = value.toLowerCase() === c.toLowerCase();
+        return (
+          <button
+            key={c}
+            type="button"
+            aria-label={`Avatar color ${c}`}
+            aria-pressed={selected}
+            onClick={() => onChange(c)}
+            className={`h-9 w-9 rounded-full transition-transform ${
+              selected
+                ? "scale-110 ring-2 ring-[var(--color-ink)] ring-offset-2 ring-offset-[var(--color-panel)] shadow-[var(--glow-lime)]"
+                : "ring-1 ring-white/25 hover:scale-105"
+            }`}
+            style={{ backgroundColor: c }}
+          />
+        );
+      })}
+    </div>
+  );
+}

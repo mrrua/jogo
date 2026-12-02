@@ -98,7 +98,7 @@ export default async function DashboardPage() {
               {stats.mostPlayed.map((game, index) => (
                 <li key={game.gameId}>
                   <Link
-                    href={`/games?highlight=${game.gameId}`}
+                    href={`/games/${game.gameId}`}
                     className="block group"
                   >
                     <div className="mb-1 flex items-center justify-between gap-3">
@@ -148,7 +148,12 @@ export default async function DashboardPage() {
                   className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] border border-white/5 px-3 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold truncate">{champ.gameName}</p>
+                    <Link
+                      href={`/games/${champ.gameId}`}
+                      className="font-semibold truncate hover:text-[var(--color-cyan)]"
+                    >
+                      {champ.gameName}
+                    </Link>
                     <p className="text-xs text-[var(--color-muted)]">
                       {champ.timesPlayed} played · {champ.championWins} win
                       {champ.championWins === 1 ? "" : "s"}

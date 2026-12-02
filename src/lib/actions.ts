@@ -200,6 +200,88 @@ export async function updateMemberAction(formData: FormData) {
 
   revalidatePath("/family");
   revalidatePath(`/players/${member.id}`);
+  revalidatePath("/play");
+  revalidatePath("/dashboard");
+  return { success: true };
+}
+
+export async function retireMemberAction(memberId: string) {
+  const { family, isOwner } = await requireFamilyAccess();
+  if (!isOwner) {
+    return { error: "Only the family owner can retire members." };
+  }
+
+  const member = await prisma.familyMember.findFirst({
+    where: { id: memberId, familyId: family.id },
+  });
+  if (!member) return { error: "Member not found." };
+  if (member.role === "owner") {
+    return { error: "The family owner can’t be retired." };
+  }
+
+  await prisma.familyMember.update({
+    where: { id: member.id },
+    data: { retiredAt: new Date() },
+  });
+
+  revalidatePath("/family");
+  revalidatePath(`/players/${member.id}`);
+  revalidatePath("/play");
+  revalidatePath("/dashboard");
+  return { success: true };
+}
+
+export async function unretireMemberAction(memberId: string) {
+  const { family, isOwner } = await requireFamilyAccess();
+  if (!isOwner) {
+    return { error: "Only the family owner can unretire members." };
+  }
+
+  const member = await prisma.familyMember.findFirst({
+    where: { id: memberId, familyId: family.id },
+  });
+  if (!member) return { error: "Member not found." };
+
+  await prisma.familyMember.update({
+    where: { id: member.id },
+    data: { retiredAt: null },
+  });
+
+  revalidatePath("/family");
+  revalidatePath(`/players/${member.id}`);
+  revalidatePath("/play");
+  revalidatePath("/dashboard");
+  return { success: true };
+}
+
+export async function deleteMemberAction(memberId: string) {
+  const { family, isOwner } = await requireFamilyAccess();
+  if (!isOwner) {
+    return { error: "Only the family owner can remove members." };
+  }
+
+  const member = await prisma.familyMember.findFirst({
+    where: { id: memberId, familyId: family.id },
+  });
+  if (!member) return { error: "Member not found." };
+  if (member.role === "owner") {
+    return { error: "The family owner can’t be removed." };
+  }
+
+  const gamesPlayed = await prisma.gameSessionPlayer.count({
+    where: { familyMemberId: member.id },
+  });
+  if (gamesPlayed > 0) {
+    return {
+      error: "They’ve played games already — retire them instead of removing.",
+    };
+  }
+
+  await prisma.familyMember.delete({ where: { id: member.id } });
+
+  revalidatePath("/family");
+  revalidatePath("/play");
+  revalidatePath("/dashboard");
   return { success: true };
 }
 
@@ -477,6 +559,9 @@ export async function createGameFormAction(formData: FormData) {
   const result = await createGameAction(formData);
   if (result?.error) {
     throw new Error(result.error);
+  }
+  if (result?.gameId) {
+    redirect(`/games/${result.gameId}`);
   }
   redirect("/games");
 }

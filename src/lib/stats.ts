@@ -239,11 +239,12 @@ export async function getPlayerStats(familyMemberId: string) {
 
   const byGame = new Map<
     string,
-    { name: string; played: number; wins: number }
+    { gameId: string; name: string; played: number; wins: number }
   >();
   for (const p of participations) {
     const key = p.session.gameId;
     const entry = byGame.get(key) ?? {
+      gameId: key,
       name: p.session.gameNameSnapshot,
       played: 0,
       wins: 0,

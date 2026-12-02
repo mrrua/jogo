@@ -10,7 +10,7 @@ export default async function PlayPage() {
   const [games, members] = await Promise.all([
     prisma.game.findMany({ orderBy: { name: "asc" } }),
     prisma.familyMember.findMany({
-      where: { familyId: family.id },
+      where: { familyId: family.id, retiredAt: null },
       orderBy: { displayName: "asc" },
     }),
   ]);

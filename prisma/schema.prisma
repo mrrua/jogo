@@ -93,15 +93,16 @@ model Family {
 }
 
 model FamilyMember {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   familyId    String
   displayName String
-  avatarColor String   @default("#0F5C5C")
+  avatarColor String    @default("#0F5C5C")
   email       String?
   userId      String?
-  role        String   @default("member") // "owner" | "member"
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  role        String    @default("member") // "owner" | "member"
+  retiredAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   family          Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
   user            User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
