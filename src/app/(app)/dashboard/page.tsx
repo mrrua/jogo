@@ -258,7 +258,7 @@ export default async function DashboardPage() {
       {stats.memberStats.some((m) => m.played > 0) && (
         <section>
           <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4 text-[var(--color-cyan)]">
-            Family rivals
+            Rivals
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {stats.memberStats

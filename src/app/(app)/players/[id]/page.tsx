@@ -26,10 +26,10 @@ export default async function PlayerPage({
     <div className="mx-auto max-w-2xl space-y-8">
       <div>
         <Link
-          href="/family"
+          href="/members"
           className="text-sm font-medium text-[var(--color-teal)]"
         >
-          ← Family
+          ← Members
         </Link>
         <div className="mt-4 flex items-center gap-4">
           <Avatar

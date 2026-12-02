@@ -18,11 +18,11 @@ const syne = Syne({
 
 export const metadata: Metadata = {
   title: {
-    default: "Jogo — Family Game Night Tracker",
+    default: "Jogo — Game Night Tracker",
     template: "%s · Jogo",
   },
   description:
-    "Track family game nights, record winners, and discover friendly rivalries over time.",
+    "Track game nights, record winners, and discover friendly rivalries over time — for family, friends, work, or any group.",
 };
 
 const themeBootScript = `(function(){try{var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=([^;]+)/);var t=m?decodeURIComponent(m[1]):"neon";if(t!=="neon"&&t!=="light"&&t!=="dark")t="neon";document.documentElement.setAttribute("data-theme",t);}catch(e){document.documentElement.setAttribute("data-theme","neon");}})();`;

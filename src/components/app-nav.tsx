@@ -9,12 +9,12 @@ const links = [
   { href: "/play", label: "Play" },
   { href: "/history", label: "History" },
   { href: "/games", label: "Games" },
-  { href: "/family", label: "Family" },
+  { href: "/members", label: "Members" },
 ];
 
 const desktopExtra = [{ href: "/settings", label: "Settings" }];
 
-export function AppNav({ familyName }: { familyName: string }) {
+export function AppNav({ groupName }: { groupName: string }) {
   const pathname = usePathname();
 
   return (
@@ -55,7 +55,7 @@ export function AppNav({ familyName }: { familyName: string }) {
               Settings
             </Link>
             <p className="text-sm text-[var(--color-cyan)] truncate max-w-28 sm:max-w-40 font-medium">
-              {familyName}
+              {groupName}
             </p>
           </div>
         </div>

@@ -52,8 +52,8 @@ export default async function GamesPage({
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
           {showAll
-            ? "Browsing the shared catalog. Games with no family plays stay out of the default list."
-            : "Games your family has played. Search or browse the full catalog anytime."}
+            ? "Browsing the shared catalog. Games with no plays in this group stay out of the default list."
+            : "Games this group has played. Search or browse the full catalog anytime."}
         </p>
       </header>
 

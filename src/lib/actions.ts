@@ -17,6 +17,7 @@ import {
   createFamilySchema,
   createGameSchema,
   recordSessionSchema,
+  renameFamilySchema,
   updateMemberSchema,
 } from "@/lib/validations";
 
@@ -37,12 +38,9 @@ export async function createFamilyAction(formData: FormData) {
     throw new Error(parsed.error.issues[0]?.message ?? "Invalid input");
   }
 
-  const existing = await prisma.familyMember.findFirst({
+  const memberCount = await prisma.familyMember.count({
     where: { userId: session.user.id },
   });
-  if (existing) {
-    redirect("/dashboard");
-  }
 
   const family = await prisma.family.create({
     data: {
@@ -54,7 +52,7 @@ export async function createFamilyAction(formData: FormData) {
           email: session.user.email.toLowerCase(),
           userId: session.user.id,
           role: "owner",
-          avatarColor: AVATAR_COLORS[0],
+          avatarColor: AVATAR_COLORS[memberCount % AVATAR_COLORS.length],
         },
       },
     },
@@ -66,13 +64,63 @@ export async function createFamilyAction(formData: FormData) {
     sameSite: "lax",
   });
 
+  revalidatePath("/", "layout");
+  revalidatePath("/settings");
+  revalidatePath("/members");
+
+  const next = String(formData.get("next") ?? "").trim();
+  if (next === "/settings") {
+    redirect("/settings");
+  }
+  if (next === "/members") {
+    redirect("/members");
+  }
   redirect("/dashboard");
+}
+
+export async function renameFamilyAction(formData: FormData) {
+  const session = await requireUser();
+  const parsed = renameFamilySchema.safeParse({
+    familyId: formData.get("familyId"),
+    name: formData.get("name"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const membership = await prisma.familyMember.findFirst({
+    where: {
+      familyId: parsed.data.familyId,
+      userId: session.user.id,
+    },
+    include: { family: true },
+  });
+  if (!membership) {
+    return { error: "Group not found." };
+  }
+  const isOwner =
+    membership.role === "owner" ||
+    membership.family.ownerUserId === session.user.id;
+  if (!isOwner) {
+    return { error: "Only the group owner can rename it." };
+  }
+
+  await prisma.family.update({
+    where: { id: parsed.data.familyId },
+    data: { name: parsed.data.name },
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/settings");
+  revalidatePath("/members");
+  revalidatePath("/dashboard");
+  return { success: true };
 }
 
 export async function addMemberAction(formData: FormData) {
   const { session, family, isOwner } = await requireFamilyAccess();
   if (!isOwner) {
-    return { error: "Only the family owner can add members." };
+    return { error: "Only the group owner can add members." };
   }
 
   const parsed = addMemberSchema.safeParse({
@@ -92,7 +140,7 @@ export async function addMemberAction(formData: FormData) {
       where: { familyId: family.id, email },
     });
     if (clash) {
-      return { error: "That email is already linked to a family member." };
+      return { error: "That email is already linked to a member." };
     }
   }
 
@@ -125,13 +173,14 @@ export async function addMemberAction(formData: FormData) {
         to: email,
         familyName: family.name,
         memberName: parsed.data.displayName,
-        inviterName: session.user.name || "A family member",
+        inviterName: session.user.name || "A group member",
       });
     } catch (error) {
       console.error("[invite-email]", error);
     }
   }
 
+  revalidatePath("/members");
   revalidatePath("/family");
   revalidatePath("/play");
   revalidatePath("/dashboard");
@@ -141,7 +190,7 @@ export async function addMemberAction(formData: FormData) {
 export async function updateMemberAction(formData: FormData) {
   const { family, isOwner } = await requireFamilyAccess();
   if (!isOwner) {
-    return { error: "Only the family owner can edit members." };
+    return { error: "Only the group owner can edit members." };
   }
 
   const parsed = updateMemberSchema.safeParse({
@@ -198,6 +247,7 @@ export async function updateMemberAction(formData: FormData) {
     },
   });
 
+  revalidatePath("/members");
   revalidatePath("/family");
   revalidatePath(`/players/${member.id}`);
   revalidatePath("/play");
@@ -208,7 +258,7 @@ export async function updateMemberAction(formData: FormData) {
 export async function retireMemberAction(memberId: string) {
   const { family, isOwner } = await requireFamilyAccess();
   if (!isOwner) {
-    return { error: "Only the family owner can retire members." };
+    return { error: "Only the group owner can retire members." };
   }
 
   const member = await prisma.familyMember.findFirst({
@@ -216,7 +266,7 @@ export async function retireMemberAction(memberId: string) {
   });
   if (!member) return { error: "Member not found." };
   if (member.role === "owner") {
-    return { error: "The family owner can’t be retired." };
+    return { error: "The group owner can’t be retired." };
   }
 
   await prisma.familyMember.update({
@@ -224,6 +274,7 @@ export async function retireMemberAction(memberId: string) {
     data: { retiredAt: new Date() },
   });
 
+  revalidatePath("/members");
   revalidatePath("/family");
   revalidatePath(`/players/${member.id}`);
   revalidatePath("/play");
@@ -234,7 +285,7 @@ export async function retireMemberAction(memberId: string) {
 export async function unretireMemberAction(memberId: string) {
   const { family, isOwner } = await requireFamilyAccess();
   if (!isOwner) {
-    return { error: "Only the family owner can unretire members." };
+    return { error: "Only the group owner can unretire members." };
   }
 
   const member = await prisma.familyMember.findFirst({
@@ -247,6 +298,7 @@ export async function unretireMemberAction(memberId: string) {
     data: { retiredAt: null },
   });
 
+  revalidatePath("/members");
   revalidatePath("/family");
   revalidatePath(`/players/${member.id}`);
   revalidatePath("/play");
@@ -257,7 +309,7 @@ export async function unretireMemberAction(memberId: string) {
 export async function deleteMemberAction(memberId: string) {
   const { family, isOwner } = await requireFamilyAccess();
   if (!isOwner) {
-    return { error: "Only the family owner can remove members." };
+    return { error: "Only the group owner can remove members." };
   }
 
   const member = await prisma.familyMember.findFirst({
@@ -265,7 +317,7 @@ export async function deleteMemberAction(memberId: string) {
   });
   if (!member) return { error: "Member not found." };
   if (member.role === "owner") {
-    return { error: "The family owner can’t be removed." };
+    return { error: "The group owner can’t be removed." };
   }
 
   const gamesPlayed = await prisma.gameSessionPlayer.count({
@@ -279,19 +331,23 @@ export async function deleteMemberAction(memberId: string) {
 
   await prisma.familyMember.delete({ where: { id: member.id } });
 
+  revalidatePath("/members");
   revalidatePath("/family");
   revalidatePath("/play");
   revalidatePath("/dashboard");
   return { success: true };
 }
 
-export async function setActiveFamilyAction(familyId: string) {
+export async function setActiveFamilyAction(
+  familyId: string,
+  formData?: FormData,
+) {
   const session = await requireUser();
   const membership = await prisma.familyMember.findFirst({
     where: { familyId, userId: session.user.id },
   });
   if (!membership) {
-    throw new Error("You are not a member of that family.");
+    throw new Error("You are not a member of that group.");
   }
 
   const cookieStore = await cookies();
@@ -301,7 +357,9 @@ export async function setActiveFamilyAction(familyId: string) {
   });
 
   revalidatePath("/", "layout");
-  redirect("/dashboard");
+  revalidatePath("/settings");
+  const next = String(formData?.get("next") ?? "").trim();
+  redirect(next === "/settings" ? "/settings" : "/dashboard");
 }
 
 export async function createGameAction(formData: FormData) {

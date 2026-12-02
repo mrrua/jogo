@@ -29,13 +29,13 @@ export default async function PlayPage() {
       {members.length < 2 ? (
         <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-6">
           <p className="text-[var(--color-ink-soft)]">
-            Add at least two family members before recording a game.
+            Add at least two members before recording a game.
           </p>
           <a
-            href="/family"
+            href="/members"
             className="mt-3 inline-block text-sm font-medium text-[var(--color-teal)]"
           >
-            Go to Family →
+            Go to Members →
           </a>
         </div>
       ) : (

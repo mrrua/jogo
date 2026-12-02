@@ -1,8 +1,13 @@
 import { z } from "zod";
 
 export const createFamilySchema = z.object({
-  name: z.string().trim().min(1, "Family name is required").max(80),
+  name: z.string().trim().min(1, "Group name is required").max(80),
   ownerDisplayName: z.string().trim().min(1, "Your name is required").max(80),
+});
+
+export const renameFamilySchema = z.object({
+  familyId: z.string().min(1),
+  name: z.string().trim().min(1, "Group name is required").max(80),
 });
 
 export const addMemberSchema = z.object({

@@ -50,13 +50,13 @@ export function AddMemberForm() {
           id="email"
           name="email"
           type="email"
-          placeholder="When they sign up, they’ll join this family"
+          placeholder="When they sign up, they’ll join this group"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
         <p className="mt-1 text-xs text-[var(--color-muted)]">
-          Kids don’t need an email. Add one for adults who should see shared
-          history after they create an account.
+          Optional for kids. Add one for people who should see shared history
+          after they create an account.
         </p>
       </div>
       <div>

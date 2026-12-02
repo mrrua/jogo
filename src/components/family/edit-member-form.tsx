@@ -102,7 +102,7 @@ export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
       setError(result.error);
       return;
     }
-    router.push("/family");
+    router.push("/members");
     router.refresh();
   }
 

@@ -30,14 +30,14 @@ export default async function LandingPage() {
         <div className="flex flex-1 flex-col justify-center gap-8 py-16 max-w-2xl">
           <div className="space-y-4 animate-float-in">
             <p className="text-sm font-bold uppercase tracking-[0.25em] text-[var(--color-amber)]">
-              Family game night
+              Game night
             </p>
             <h1 className="font-[family-name:var(--font-display)] text-5xl sm:text-7xl leading-[0.95] tracking-tight neon-text">
               Jogo
             </h1>
             <p className="text-lg sm:text-xl text-[var(--color-ink-soft)] max-w-md leading-relaxed">
-              Log every win. Crown the champs. See which games rule the house —
-              and who owns the bragging rights.
+              Log every win. Crown the champs. Keep score for family, friends,
+              work — any crew that plays.
             </p>
           </div>
 
@@ -46,7 +46,7 @@ export default async function LandingPage() {
               href="/signup"
               className="inline-flex h-12 items-center rounded-xl bg-[var(--color-teal)] px-6 text-base font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 transition"
             >
-              Start your family
+              Start a group
             </Link>
             <Link
               href="/login"

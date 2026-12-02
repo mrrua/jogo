@@ -23,7 +23,7 @@ export default async function SignupPage() {
           Create your account
         </h1>
         <p className="mt-2 text-[var(--color-muted)] mb-8">
-          Invited by email? You&apos;ll join that family automatically.
+          Invited by email? You&apos;ll join that group automatically.
         </p>
         <div className="neon-panel rounded-3xl p-6">
           <AuthForm mode="signup" />

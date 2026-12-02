@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getActiveFamilyId, requireUser } from "@/lib/session";
 
-export const metadata = { title: "Create your family" };
+export const metadata = { title: "Create your group" };
 
 export default async function OnboardingPage() {
   const session = await requireUser();
@@ -20,10 +20,11 @@ export default async function OnboardingPage() {
           Jogo
         </p>
         <h1 className="mt-6 font-[family-name:var(--font-display)] text-4xl text-[var(--color-ink)]">
-          Create your family
+          Create your group
         </h1>
         <p className="mt-2 text-[var(--color-muted)] mb-8">
-          Name the crew, then start logging wins.
+          Name the crew — family, friends, work, whatever — then start logging
+          wins. You can add more groups later in Settings.
         </p>
 
         <form
@@ -31,11 +32,11 @@ export default async function OnboardingPage() {
           className="neon-panel rounded-3xl p-6 space-y-4"
         >
           <div>
-            <Label htmlFor="name">Family name</Label>
+            <Label htmlFor="name">Group name</Label>
             <Input
               id="name"
               name="name"
-              placeholder="The Garcias"
+              placeholder="Friday Night Crew"
               required
             />
           </div>

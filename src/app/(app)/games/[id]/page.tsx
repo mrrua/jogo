@@ -78,7 +78,7 @@ export default async function GameDetailPage({
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
-          Family standings
+          Group standings
         </h2>
         {stats.breakdown.length === 0 ? (
           <p className="text-[var(--color-muted)]">
