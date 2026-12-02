@@ -35,11 +35,23 @@ export function initials(name: string) {
   return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
 }
 
-/** Owner first, active before retired, then name. */
+/** Primary owner, then co-owners, active before retired, then name. */
 export function sortFamilyMembers<
-  T extends { role: string; displayName: string; retiredAt?: Date | null },
->(members: T[]): T[] {
+  T extends {
+    role: string;
+    displayName: string;
+    userId?: string | null;
+    retiredAt?: Date | null;
+  },
+>(members: T[], primaryOwnerUserId?: string | null): T[] {
   return [...members].sort((a, b) => {
+    const aPrimary = Boolean(
+      primaryOwnerUserId && a.userId && a.userId === primaryOwnerUserId,
+    );
+    const bPrimary = Boolean(
+      primaryOwnerUserId && b.userId && b.userId === primaryOwnerUserId,
+    );
+    if (aPrimary !== bPrimary) return aPrimary ? -1 : 1;
     if (a.role === "owner" && b.role !== "owner") return -1;
     if (b.role === "owner" && a.role !== "owner") return 1;
     const aRetired = Boolean(a.retiredAt);
@@ -47,4 +59,22 @@ export function sortFamilyMembers<
     if (aRetired !== bRetired) return aRetired ? 1 : -1;
     return a.displayName.localeCompare(b.displayName);
   });
+}
+
+export function memberRoleLabel(
+  member: {
+    role: string;
+    userId?: string | null;
+    retiredAt?: Date | string | null;
+  },
+  primaryOwnerUserId?: string | null,
+) {
+  if (member.retiredAt) {
+    return member.userId ? "Retired" : "Ex-member";
+  }
+  if (primaryOwnerUserId && member.userId === primaryOwnerUserId) {
+    return "Primary owner";
+  }
+  if (member.role === "owner") return "Co-owner";
+  return "Member";
 }

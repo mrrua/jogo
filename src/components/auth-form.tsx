@@ -8,10 +8,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function AuthForm({
+  mode,
+  joinToken,
+}: {
+  mode: "login" | "signup";
+  joinToken?: string | null;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const joinQuery = joinToken
+    ? `?join=${encodeURIComponent(joinToken)}`
+    : "";
+  const afterAuth = joinToken ? `/join/${joinToken}` : "/dashboard";
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -40,7 +50,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         }
       }
 
-      router.push("/dashboard");
+      router.push(afterAuth);
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
@@ -51,7 +61,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   return (
     <form
       method="post"
-      action={mode === "signup" ? "/signup" : "/login"}
+      action={mode === "signup" ? `/signup${joinQuery}` : `/login${joinQuery}`}
       autoComplete="on"
       onSubmit={onSubmit}
       className="space-y-4"
@@ -106,8 +116,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {pending
           ? "Please wait…"
           : mode === "signup"
-            ? "Create account"
-            : "Sign in"}
+            ? joinToken
+              ? "Create account & join"
+              : "Create account"
+            : joinToken
+              ? "Sign in & join"
+              : "Sign in"}
       </Button>
 
       {mode === "login" && (
@@ -125,7 +139,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {mode === "signup" ? (
           <>
             Already have an account?{" "}
-            <Link href="/login" className="text-[var(--color-teal)] font-medium">
+            <Link
+              href={`/login${joinQuery}`}
+              className="text-[var(--color-teal)] font-medium"
+            >
               Sign in
             </Link>
           </>
@@ -133,7 +150,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <>
             New to Jogo?{" "}
             <Link
-              href="/signup"
+              href={`/signup${joinQuery}`}
               className="text-[var(--color-teal)] font-medium"
             >
               Create an account

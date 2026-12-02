@@ -1,13 +1,26 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
+import { setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
 
 export const metadata = { title: "Sign up" };
 
-export default async function SignupPage() {
+export default async function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ join?: string }>;
+}) {
+  const params = await searchParams;
+  const joinToken = params.join?.trim() || null;
+  if (joinToken) {
+    await setJoinTokenCookie(joinToken);
+  }
+
   const session = await getSession();
-  if (session?.user) redirect("/dashboard");
+  if (session?.user) {
+    redirect(joinToken ? `/join/${joinToken}` : "/dashboard");
+  }
 
   return (
     <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
@@ -23,10 +36,12 @@ export default async function SignupPage() {
           Create your account
         </h1>
         <p className="mt-2 text-[var(--color-muted)] mb-8">
-          Invited by email? You&apos;ll join that group automatically.
+          {joinToken
+            ? "You’ll join the group right after creating your account."
+            : "Invited by email? You’ll join that group automatically."}
         </p>
         <div className="neon-panel rounded-3xl p-6">
-          <AuthForm mode="signup" />
+          <AuthForm mode="signup" joinToken={joinToken} />
         </div>
       </div>
     </main>

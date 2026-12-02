@@ -1,19 +1,24 @@
 import Link from "next/link";
 import { AddMemberForm } from "@/components/family/add-member-form";
+import { JoinLinkPanel } from "@/components/family/join-link-panel";
 import { Avatar } from "@/components/ui/avatar";
 import { prisma } from "@/lib/db";
+import { getActiveInviteLink } from "@/lib/join";
 import { requireFamilyAccess } from "@/lib/session";
-import { sortFamilyMembers } from "@/lib/utils";
+import { memberRoleLabel, sortFamilyMembers } from "@/lib/utils";
 
 export const metadata = { title: "Members" };
 
 export default async function MembersPage() {
   const { family, membership, isOwner } = await requireFamilyAccess();
 
-  const rawMembers = await prisma.familyMember.findMany({
-    where: { familyId: family.id },
-  });
-  const members = sortFamilyMembers(rawMembers);
+  const [rawMembers, activeInvite] = await Promise.all([
+    prisma.familyMember.findMany({
+      where: { familyId: family.id },
+    }),
+    isOwner ? getActiveInviteLink(family.id) : Promise.resolve(null),
+  ]);
+  const members = sortFamilyMembers(rawMembers, family.ownerUserId);
 
   return (
     <div className="space-y-10">
@@ -51,8 +56,7 @@ export default async function MembersPage() {
                       {member.displayName}
                     </Link>
                     <p className="text-sm text-[var(--color-muted)] truncate">
-                      {member.role === "owner" ? "Owner" : "Member"}
-                      {retired ? " · retired" : ""}
+                      {memberRoleLabel(member, family.ownerUserId)}
                       {member.email ? ` · ${member.email}` : " · no login email"}
                       {member.userId
                         ? " · linked"
@@ -76,12 +80,25 @@ export default async function MembersPage() {
       </section>
 
       {isOwner ? (
-        <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
-            Add a member
-          </h2>
-          <AddMemberForm />
-        </section>
+        <>
+          <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
+            <JoinLinkPanel
+              initialToken={activeInvite?.token ?? null}
+              initialExpiresAt={activeInvite?.expiresAt?.toISOString() ?? null}
+              appOrigin={(
+                process.env.NEXT_PUBLIC_APP_URL ??
+                process.env.BETTER_AUTH_URL ??
+                ""
+              ).replace(/\/$/, "")}
+            />
+          </section>
+          <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
+            <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
+              Add a member
+            </h2>
+            <AddMemberForm />
+          </section>
+        </>
       ) : (
         <p className="text-sm text-[var(--color-muted)]">
           Only the group owner can add or invite members.

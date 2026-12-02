@@ -6,10 +6,12 @@ import { sendPasswordResetEmail } from "@/lib/email";
 
 async function linkFamilyMemberships(userId: string, email: string) {
   const normalized = email.trim().toLowerCase();
+  // Do not auto-relink retired / left members — they must rejoin via invite.
   const matches = await prisma.familyMember.findMany({
     where: {
       email: normalized,
       userId: null,
+      retiredAt: null,
     },
   });
 
@@ -19,6 +21,7 @@ async function linkFamilyMemberships(userId: string, email: string) {
     where: {
       email: normalized,
       userId: null,
+      retiredAt: null,
     },
     data: { userId },
   });

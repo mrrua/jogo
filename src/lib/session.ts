@@ -11,10 +11,12 @@ export async function getSession() {
 }
 
 async function linkPendingMemberships(userId: string, email: string) {
+  // Skip retired/left seats so leaving a group is sticky until an explicit rejoin.
   await prisma.familyMember.updateMany({
     where: {
       email: email.trim().toLowerCase(),
       userId: null,
+      retiredAt: null,
     },
     data: { userId },
   });
@@ -74,11 +76,15 @@ export async function requireFamilyAccess() {
     redirect("/onboarding");
   }
 
+  const isPrimaryOwner = membership.family.ownerUserId === session.user.id;
+  const isOwner = membership.role === "owner" || isPrimaryOwner;
+
   return {
     session,
     family: membership.family,
     membership,
-    isOwner: membership.role === "owner" || membership.family.ownerUserId === session.user.id,
+    isOwner,
+    isPrimaryOwner,
   };
 }
 

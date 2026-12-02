@@ -84,12 +84,29 @@ model Family {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  owner    User           @relation("FamilyOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
-  members  FamilyMember[]
-  sessions GameSession[]
+  owner       User               @relation("FamilyOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  members     FamilyMember[]
+  sessions    GameSession[]
+  inviteLinks FamilyInviteLink[]
 
   @@index([ownerUserId])
   @@map("family")
+}
+
+model FamilyInviteLink {
+  id              String    @id @default(cuid())
+  familyId        String
+  token           String    @unique
+  createdByUserId String
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("family_invite_link")
 }
 
 model FamilyMember {

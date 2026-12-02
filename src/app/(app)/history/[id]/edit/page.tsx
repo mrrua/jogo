@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { RecordGameForm } from "@/components/play/record-game-form";
 import { prisma } from "@/lib/db";
+import { canManageSession } from "@/lib/permissions";
 import { requireFamilyAccess } from "@/lib/session";
 
 export const metadata = { title: "Edit session" };
@@ -17,7 +18,7 @@ export default async function EditSessionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { family } = await requireFamilyAccess();
+  const { family, isOwner, session } = await requireFamilyAccess();
 
   const [gameSession, games, members] = await Promise.all([
     prisma.gameSession.findFirst({
@@ -32,6 +33,17 @@ export default async function EditSessionPage({
   ]);
 
   if (!gameSession) notFound();
+
+  if (
+    !canManageSession({
+      isOwner,
+      userId: session.user.id,
+      createdByUserId: gameSession.createdByUserId,
+      createdAt: gameSession.createdAt,
+    })
+  ) {
+    redirect(`/history/${id}`);
+  }
 
   const winner = gameSession.players.find((p) => p.isWinner);
 

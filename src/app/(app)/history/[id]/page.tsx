@@ -5,6 +5,11 @@ import { deleteSessionAction } from "@/lib/actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db";
+import {
+  SESSION_EDIT_GRACE_MS,
+  canManageSession,
+  sessionGraceRemainingMs,
+} from "@/lib/permissions";
 import { requireFamilyAccess } from "@/lib/session";
 
 export const metadata = { title: "Session" };
@@ -25,13 +30,23 @@ export default async function SessionDetailPage({
         orderBy: [{ isWinner: "desc" }, { score: "desc" }],
       },
       game: true,
+      createdBy: true,
     },
   });
 
   if (!gameSession) notFound();
 
-  const canDelete =
-    isOwner || gameSession.createdByUserId === authSession.user.id;
+  const canManage = canManageSession({
+    isOwner,
+    userId: authSession.user.id,
+    createdByUserId: gameSession.createdByUserId,
+    createdAt: gameSession.createdAt,
+  });
+  const graceMs = sessionGraceRemainingMs(gameSession.createdAt);
+  const inGrace =
+    !isOwner &&
+    gameSession.createdByUserId === authSession.user.id &&
+    graceMs > 0;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -47,6 +62,9 @@ export default async function SessionDetailPage({
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
           {format(gameSession.playedAt, "EEEE, MMMM d, yyyy · h:mm a")}
+          {gameSession.createdBy?.name
+            ? ` · recorded by ${gameSession.createdBy.name}`
+            : ""}
         </p>
       </div>
 
@@ -93,21 +111,35 @@ export default async function SessionDetailPage({
         </section>
       )}
 
-      <div className="flex flex-wrap gap-3">
-        <Link
-          href={`/history/${gameSession.id}/edit`}
-          className="inline-flex h-11 items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 text-sm font-medium"
-        >
-          Edit results
-        </Link>
-        {canDelete && (
-          <form action={deleteSessionAction.bind(null, gameSession.id)}>
-            <Button type="submit" variant="danger">
-              Delete session
-            </Button>
-          </form>
-        )}
-      </div>
+      {canManage ? (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={`/history/${gameSession.id}/edit`}
+              className="inline-flex h-11 items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 text-sm font-medium"
+            >
+              Edit results
+            </Link>
+            <form action={deleteSessionAction.bind(null, gameSession.id)}>
+              <Button type="submit" variant="danger">
+                Delete session
+              </Button>
+            </form>
+          </div>
+          {inGrace && (
+            <p className="text-xs text-[var(--color-muted)]">
+              Grace period: about {Math.ceil(graceMs / 60000)} min left to fix
+              this result (then only owners can edit).
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-[var(--color-muted)]">
+          Members can record games and fix their own entry for{" "}
+          {SESSION_EDIT_GRACE_MS / 60000} minutes. After that, only owners can
+          edit or delete sessions.
+        </p>
+      )}
     </div>
   );
 }

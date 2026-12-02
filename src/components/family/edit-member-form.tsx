@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   deleteMemberAction,
   retireMemberAction,
+  setMemberRoleAction,
   unretireMemberAction,
   updateMemberAction,
 } from "@/lib/actions";
@@ -20,13 +21,20 @@ type Props = {
     email: string | null;
     avatarColor: string;
     role: string;
+    userId: string | null;
     retiredAt: Date | string | null;
   };
   gamesPlayed: number;
   canEditEmail: boolean;
+  isPrimaryMember: boolean;
 };
 
-export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
+export function EditMemberForm({
+  member,
+  gamesPlayed,
+  canEditEmail,
+  isPrimaryMember,
+}: Props) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -35,7 +43,8 @@ export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
   const [email, setEmail] = useState(member.email ?? "");
   const [color, setColor] = useState(member.avatarColor);
   const retired = Boolean(member.retiredAt);
-  const isOwner = member.role === "owner";
+  const isCoOwner = member.role === "owner" && !isPrimaryMember;
+  const isRegularMember = member.role !== "owner";
 
   async function onSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -106,6 +115,34 @@ export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
     router.refresh();
   }
 
+  async function onPromote() {
+    setPending(true);
+    setError(null);
+    setMessage(null);
+    const result = await setMemberRoleAction(member.id, "owner");
+    setPending(false);
+    if (result?.error) {
+      setError(result.error);
+      return;
+    }
+    setMessage("Promoted to co-owner.");
+    router.refresh();
+  }
+
+  async function onDemote() {
+    setPending(true);
+    setError(null);
+    setMessage(null);
+    const result = await setMemberRoleAction(member.id, "member");
+    setPending(false);
+    if (result?.error) {
+      setError(result.error);
+      return;
+    }
+    setMessage("Moved back to member.");
+    router.refresh();
+  }
+
   return (
     <form onSubmit={onSave} className="space-y-4">
       <div>
@@ -139,7 +176,9 @@ export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
           <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
             {member.email ?? "No email"}{" "}
             <span className="text-[var(--color-muted)]">
-              (owner email stays tied to the account)
+              {isPrimaryMember
+                ? "(primary owner email stays tied to the account)"
+                : "(owner email stays tied to the account)"}
             </span>
           </p>
         )}
@@ -151,6 +190,45 @@ export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
           <AvatarColorPicker value={color} onChange={setColor} />
         </div>
       </div>
+
+      {!isPrimaryMember && (
+        <div className="rounded-xl border border-[var(--color-border)] p-3 space-y-2">
+          <p className="text-sm font-medium">Role</p>
+          <p className="text-sm text-[var(--color-muted)]">
+            {isCoOwner
+              ? "Co-owner — can manage members and edit/delete game results."
+              : "Member — can record games, but not edit or delete them."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {isRegularMember && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={pending || !member.userId || retired}
+                onClick={onPromote}
+              >
+                Make co-owner
+              </Button>
+            )}
+            {isCoOwner && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={pending}
+                onClick={onDemote}
+              >
+                Remove co-owner
+              </Button>
+            )}
+          </div>
+          {isRegularMember && !member.userId && (
+            <p className="text-xs text-[var(--color-muted)]">
+              They need a linked login (email invite or join link) before
+              becoming a co-owner.
+            </p>
+          )}
+        </div>
+      )}
 
       {error && (
         <p className="text-sm text-[#ff8fa3] bg-[#ff2d55]/15 border border-[#ff2d55]/30 rounded-lg px-3 py-2">
@@ -167,7 +245,7 @@ export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save changes"}
         </Button>
-        {!isOwner &&
+        {isRegularMember &&
           (retired ? (
             <Button
               type="button"
@@ -187,7 +265,7 @@ export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
               Retire
             </Button>
           ))}
-        {!isOwner && gamesPlayed === 0 && (
+        {isRegularMember && gamesPlayed === 0 && (
           <Button
             type="button"
             variant="danger"
@@ -199,7 +277,13 @@ export function EditMemberForm({ member, gamesPlayed, canEditEmail }: Props) {
         )}
       </div>
 
-      {!isOwner && gamesPlayed > 0 && (
+      {isCoOwner && (
+        <p className="text-xs text-[var(--color-muted)]">
+          Remove co-owner status before retiring or removing them.
+        </p>
+      )}
+
+      {isRegularMember && gamesPlayed > 0 && (
         <p className="text-xs text-[var(--color-muted)]">
           They’ve played {gamesPlayed} game{gamesPlayed === 1 ? "" : "s"}, so
           they can be retired but not removed.

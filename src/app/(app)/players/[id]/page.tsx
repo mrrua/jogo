@@ -21,6 +21,7 @@ export default async function PlayerPage({
   if (!stats || stats.member.familyId !== family.id) notFound();
 
   const retired = Boolean(stats.member.retiredAt);
+  const isPrimaryMember = stats.member.userId === family.ownerUserId;
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -65,10 +66,12 @@ export default async function PlayerPage({
               email: stats.member.email,
               avatarColor: stats.member.avatarColor,
               role: stats.member.role,
+              userId: stats.member.userId,
               retiredAt: stats.member.retiredAt,
             }}
             gamesPlayed={stats.played}
-            canEditEmail={stats.member.role !== "owner"}
+            canEditEmail={!isPrimaryMember && stats.member.role !== "owner"}
+            isPrimaryMember={isPrimaryMember}
           />
         </section>
       )}

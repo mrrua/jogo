@@ -1,27 +1,47 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { CreateGroupForm } from "@/components/settings/create-group-form";
+import { LeaveGroupButton } from "@/components/settings/leave-group-button";
 import { RenameGroupForm } from "@/components/settings/rename-group-form";
+import { TransferOwnershipForm } from "@/components/settings/transfer-ownership-form";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemePicker } from "@/components/theme-picker";
 import { setActiveFamilyAction } from "@/lib/actions";
+import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db";
 import { requireFamilyAccess } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
-import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const { session, family, membership } = await requireFamilyAccess();
+  const { session, family, membership, isPrimaryOwner } =
+    await requireFamilyAccess();
   const cookieStore = await cookies();
   const theme = parseTheme(cookieStore.get(THEME_COOKIE)?.value);
 
-  const groups = await prisma.familyMember.findMany({
-    where: { userId: session.user.id },
-    include: { family: true },
-    orderBy: { createdAt: "asc" },
-  });
+  const [groups, coOwners] = await Promise.all([
+    prisma.familyMember.findMany({
+      where: { userId: session.user.id },
+      include: { family: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    isPrimaryOwner
+      ? prisma.familyMember.findMany({
+          where: {
+            familyId: family.id,
+            role: "owner",
+            retiredAt: null,
+            AND: [
+              { userId: { not: null } },
+              { userId: { not: family.ownerUserId } },
+            ],
+          },
+          orderBy: { displayName: "asc" },
+          select: { id: true, displayName: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-10">
@@ -56,6 +76,7 @@ export default async function SettingsPage() {
             const active = g.familyId === family.id;
             const owns =
               g.role === "owner" || g.family.ownerUserId === session.user.id;
+            const primary = g.family.ownerUserId === session.user.id;
             return (
               <li key={g.id} className="bg-[var(--color-panel)] px-4 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -69,7 +90,11 @@ export default async function SettingsPage() {
                       )}
                     </p>
                     <p className="text-sm text-[var(--color-muted)]">
-                      {owns ? "Owner" : "Member"}
+                      {primary
+                        ? "Primary owner"
+                        : owns
+                          ? "Co-owner"
+                          : "Member"}
                       {g.id === membership.id ? " · you" : ""}
                     </p>
                   </div>
@@ -101,6 +126,21 @@ export default async function SettingsPage() {
                       initialName={g.family.name}
                     />
                   </details>
+                )}
+                {active && primary && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+                      Transfer primary ownership
+                    </summary>
+                    <div className="mt-3">
+                      <TransferOwnershipForm coOwners={coOwners} />
+                    </div>
+                  </details>
+                )}
+                {active && !primary && (
+                  <div className="mt-3">
+                    <LeaveGroupButton groupName={g.family.name} />
+                  </div>
                 )}
               </li>
             );

@@ -42,7 +42,16 @@ If port 3000 is already in use, run `npm run dev -- -p 3010` and set `BETTER_AUT
 
 Create as many game night groups as you need (family, work, friends). Switch and rename them in Settings. Each group has its own members and scoreboard.
 
-When adding a member, optionally attach their email. If that person later signs up (or signs in), they are automatically linked to the group and can view shared history and record games.
+Owners can create a **join link** on the Members page. Anyone with the link can sign up or sign in and join the group. You can also add a member with an email invite; if that person later signs up (or signs in), they are linked automatically.
+
+**Permissions**
+- Any signed-in member can **record** game results
+- Recorders get a **15-minute grace window** to edit/delete their own entry; after that only owners can
+- Owners / co-owners can always **edit** scores/outcomes and **delete** sessions
+- Owners can promote linked members to **co-owners** (and demote them later)
+- Primary owner can **transfer** ownership to a co-owner
+- Members / co-owners can **leave** a group (become an ex-member: history kept, login unlinked; no auto-rejoin)
+- The primary owner can’t leave without transferring ownership first
 
 ## Email (Brevo)
 

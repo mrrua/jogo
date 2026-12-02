@@ -3,6 +3,7 @@ import { createFamilyAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { readJoinTokenCookie } from "@/lib/join";
 import { getActiveFamilyId, requireUser } from "@/lib/session";
 
 export const metadata = { title: "Create your group" };
@@ -11,6 +12,9 @@ export default async function OnboardingPage() {
   const session = await requireUser();
   const familyId = await getActiveFamilyId(session.user.id);
   if (familyId) redirect("/dashboard");
+
+  const joinToken = await readJoinTokenCookie();
+  if (joinToken) redirect(`/join/${joinToken}`);
 
   return (
     <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
@@ -24,7 +28,8 @@ export default async function OnboardingPage() {
         </h1>
         <p className="mt-2 text-[var(--color-muted)] mb-8">
           Name the crew — family, friends, work, whatever — then start logging
-          wins. You can add more groups later in Settings.
+          wins. You can add more groups later in Settings. Have a join link?
+          Open it instead of creating a new group.
         </p>
 
         <form

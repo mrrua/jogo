@@ -11,6 +11,12 @@ import {
   requireUser,
 } from "@/lib/session";
 import { sendFamilyInviteEmail } from "@/lib/email";
+import {
+  acceptInviteForUser,
+  createInviteToken,
+  inviteExpiresAt,
+} from "@/lib/join";
+import { canManageSession } from "@/lib/permissions";
 import { AVATAR_COLORS, normalizeGameName } from "@/lib/utils";
 import {
   addMemberSchema,
@@ -338,6 +344,68 @@ export async function deleteMemberAction(memberId: string) {
   return { success: true };
 }
 
+export async function createJoinLinkAction() {
+  const { session, family, isOwner } = await requireFamilyAccess();
+  if (!isOwner) {
+    return { error: "Only the group owner can create join links." };
+  }
+
+  await prisma.familyInviteLink.updateMany({
+    where: { familyId: family.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+
+  const link = await prisma.familyInviteLink.create({
+    data: {
+      familyId: family.id,
+      token: createInviteToken(),
+      createdByUserId: session.user.id,
+      expiresAt: inviteExpiresAt(),
+    },
+  });
+
+  revalidatePath("/members");
+  return { success: true, token: link.token };
+}
+
+export async function revokeJoinLinkAction() {
+  const { family, isOwner } = await requireFamilyAccess();
+  if (!isOwner) {
+    return { error: "Only the group owner can revoke join links." };
+  }
+
+  await prisma.familyInviteLink.updateMany({
+    where: { familyId: family.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+
+  revalidatePath("/members");
+  return { success: true };
+}
+
+export async function acceptJoinInviteAction(
+  token: string,
+  formData?: FormData,
+) {
+  void formData;
+  const session = await requireUser();
+  const result = await acceptInviteForUser({
+    token,
+    userId: session.user.id,
+    userName: session.user.name,
+    userEmail: session.user.email,
+  });
+  if (result.error) {
+    throw new Error(result.error);
+  }
+
+  revalidatePath("/", "layout");
+  revalidatePath("/members");
+  revalidatePath("/dashboard");
+  revalidatePath("/settings");
+  redirect("/dashboard");
+}
+
 export async function setActiveFamilyAction(
   familyId: string,
   formData?: FormData,
@@ -511,12 +579,26 @@ export async function recordSessionAction(formData: FormData) {
 }
 
 export async function updateSessionAction(sessionId: string, formData: FormData) {
-  const { session, family } = await requireFamilyAccess();
+  const { session, family, isOwner } = await requireFamilyAccess();
 
   const existing = await prisma.gameSession.findFirst({
     where: { id: sessionId, familyId: family.id },
   });
   if (!existing) return { error: "Session not found." };
+
+  if (
+    !canManageSession({
+      isOwner,
+      userId: session.user.id,
+      createdByUserId: existing.createdByUserId,
+      createdAt: existing.createdAt,
+    })
+  ) {
+    return {
+      error:
+        "Only owners can edit after the 15-minute grace period for the person who recorded it.",
+    };
+  }
 
   const participantIds = formData.getAll("participantIds").map(String);
   const participants = participantIds.map((id) => {
@@ -587,7 +669,6 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
     }),
   ]);
 
-  void session;
   revalidatePath("/dashboard");
   revalidatePath("/history");
   revalidatePath(`/history/${sessionId}`);
@@ -595,7 +676,8 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
 }
 
 export async function deleteSessionAction(sessionId: string) {
-  const { family, isOwner, session } = await requireFamilyAccess();
+  const { session, family, isOwner } = await requireFamilyAccess();
+
   const existing = await prisma.gameSession.findFirst({
     where: { id: sessionId, familyId: family.id },
   });
@@ -603,14 +685,154 @@ export async function deleteSessionAction(sessionId: string) {
     throw new Error("Session not found.");
   }
 
-  if (!isOwner && existing.createdByUserId !== session.user.id) {
-    throw new Error("You can only delete sessions you recorded.");
+  if (
+    !canManageSession({
+      isOwner,
+      userId: session.user.id,
+      createdByUserId: existing.createdByUserId,
+      createdAt: existing.createdAt,
+    })
+  ) {
+    throw new Error(
+      "Only owners can delete after the 15-minute grace period for the person who recorded it.",
+    );
   }
 
   await prisma.gameSession.delete({ where: { id: sessionId } });
   revalidatePath("/dashboard");
   revalidatePath("/history");
   redirect("/history");
+}
+
+export async function setMemberRoleAction(
+  memberId: string,
+  role: "owner" | "member",
+) {
+  const { family, isOwner } = await requireFamilyAccess();
+  if (!isOwner) {
+    return { error: "Only owners can change member roles." };
+  }
+
+  const member = await prisma.familyMember.findFirst({
+    where: { id: memberId, familyId: family.id },
+  });
+  if (!member) return { error: "Member not found." };
+
+  const isPrimary =
+    Boolean(member.userId) && member.userId === family.ownerUserId;
+  if (isPrimary) {
+    return { error: "The primary owner’s role can’t be changed." };
+  }
+
+  if (role === "owner") {
+    if (!member.userId) {
+      return {
+        error: "They need a linked login before they can become a co-owner.",
+      };
+    }
+    if (member.retiredAt) {
+      return { error: "Unretire them before making them a co-owner." };
+    }
+  }
+
+  await prisma.familyMember.update({
+    where: { id: member.id },
+    data: { role },
+  });
+
+  revalidatePath("/members");
+  revalidatePath(`/players/${member.id}`);
+  revalidatePath("/settings");
+  return { success: true };
+}
+
+/**
+ * Leave the active group: retire the seat (history kept) and unlink the login.
+ * Primary owners must transfer ownership first.
+ */
+export async function leaveGroupAction() {
+  const { session, membership, isPrimaryOwner } = await requireFamilyAccess();
+
+  if (isPrimaryOwner) {
+    return {
+      error:
+        "Transfer primary ownership to a co-owner before leaving this group.",
+    };
+  }
+
+  await prisma.familyMember.update({
+    where: { id: membership.id },
+    data: {
+      role: "member",
+      retiredAt: new Date(),
+      userId: null,
+    },
+  });
+
+  const remaining = await prisma.familyMember.findFirst({
+    where: { userId: session.user.id, retiredAt: null },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const cookieStore = await cookies();
+  if (remaining) {
+    cookieStore.set(ACTIVE_FAMILY_COOKIE, remaining.familyId, {
+      path: "/",
+      sameSite: "lax",
+    });
+  } else {
+    cookieStore.delete(ACTIVE_FAMILY_COOKIE);
+  }
+
+  revalidatePath("/", "layout");
+  revalidatePath("/settings");
+  revalidatePath("/members");
+  redirect(remaining ? "/dashboard" : "/onboarding");
+}
+
+export async function transferPrimaryOwnershipAction(memberId: string) {
+  const { family, isPrimaryOwner } = await requireFamilyAccess();
+  if (!isPrimaryOwner) {
+    return { error: "Only the primary owner can transfer ownership." };
+  }
+
+  const member = await prisma.familyMember.findFirst({
+    where: { id: memberId, familyId: family.id },
+  });
+  if (!member) return { error: "Member not found." };
+  if (!member.userId) {
+    return { error: "That person needs a linked login to become primary owner." };
+  }
+  if (member.role !== "owner") {
+    return { error: "Promote them to co-owner before transferring ownership." };
+  }
+  if (member.retiredAt) {
+    return { error: "That member is retired." };
+  }
+  if (member.userId === family.ownerUserId) {
+    return { error: "They’re already the primary owner." };
+  }
+
+  await prisma.$transaction([
+    prisma.family.update({
+      where: { id: family.id },
+      data: { ownerUserId: member.userId },
+    }),
+    // Keep the previous primary as a co-owner.
+    prisma.familyMember.updateMany({
+      where: {
+        familyId: family.id,
+        userId: family.ownerUserId,
+      },
+      data: { role: "owner" },
+    }),
+  ]);
+
+  revalidatePath("/", "layout");
+  revalidatePath("/settings");
+  revalidatePath("/members");
+  revalidatePath(`/players/${member.id}`);
+  return { success: true };
 }
 
 export async function createGameFormAction(formData: FormData) {

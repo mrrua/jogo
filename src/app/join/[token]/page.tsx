@@ -1,0 +1,104 @@
+import Link from "next/link";
+import { acceptJoinInviteAction } from "@/lib/actions";
+import { Button } from "@/components/ui/button";
+import { findInviteByToken, setJoinTokenCookie } from "@/lib/join";
+import { getSession } from "@/lib/session";
+
+export const metadata = { title: "Join group" };
+
+export default async function JoinGroupPage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+  const invite = await findInviteByToken(token);
+
+  if (!invite) {
+    return (
+      <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+        <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
+        <div className="relative w-full max-w-md neon-panel rounded-3xl p-6 space-y-4">
+          <h1 className="font-[family-name:var(--font-display)] text-3xl">
+            Link unavailable
+          </h1>
+          <p className="text-[var(--color-muted)]">
+            This join link is invalid, expired, or was revoked. Ask the group
+            owner for a new one.
+          </p>
+          <Link
+            href="/login"
+            className="inline-flex text-sm font-semibold text-[var(--color-teal)]"
+          >
+            Go to sign in →
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  await setJoinTokenCookie(token);
+  const session = await getSession();
+  const signupHref = `/signup?join=${encodeURIComponent(token)}`;
+  const loginHref = `/login?join=${encodeURIComponent(token)}`;
+
+  if (session?.user) {
+    return (
+      <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+        <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
+        <div className="relative w-full max-w-md neon-panel rounded-3xl p-6 space-y-5">
+          <div>
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-cyan)] mb-2">
+              Join group
+            </p>
+            <h1 className="font-[family-name:var(--font-display)] text-3xl">
+              {invite.family.name}
+            </h1>
+            <p className="mt-2 text-[var(--color-muted)]">
+              Signed in as {session.user.email}. Join this game night group to
+              see shared history and record results.
+            </p>
+          </div>
+          <form action={acceptJoinInviteAction.bind(null, token)}>
+            <Button type="submit" className="w-full" size="lg">
+              Join {invite.family.name}
+            </Button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+      <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
+      <div className="relative w-full max-w-md neon-panel rounded-3xl p-6 space-y-5">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-cyan)] mb-2">
+            You’re invited
+          </p>
+          <h1 className="font-[family-name:var(--font-display)] text-3xl">
+            {invite.family.name}
+          </h1>
+          <p className="mt-2 text-[var(--color-muted)]">
+            Create an account or sign in to join this game night group.
+          </p>
+        </div>
+        <div className="flex flex-col gap-3">
+          <Link
+            href={signupHref}
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-teal)] px-6 text-base font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 transition"
+          >
+            Sign up to join
+          </Link>
+          <Link
+            href={loginHref}
+            className="inline-flex h-12 items-center justify-center rounded-xl border border-[var(--color-cyan)]/50 bg-[var(--color-panel)]/60 px-6 text-base font-semibold text-[var(--color-ink)] hover:shadow-[var(--glow-cyan)] transition"
+          >
+            Sign in to join
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
