@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { format } from "date-fns";
+import { PlayerStack } from "@/components/history/player-stack";
 import { prisma } from "@/lib/db";
 import { requireFamilyAccess } from "@/lib/session";
 
@@ -41,7 +42,11 @@ export default async function HistoryPage({
           : {}),
       },
       include: {
-        players: true,
+        players: {
+          include: {
+            familyMember: { select: { avatarColor: true } },
+          },
+        },
       },
       orderBy: { playedAt: "desc" },
     }),
@@ -129,25 +134,28 @@ export default async function HistoryPage({
                   href={`/history/${session.id}`}
                   className="block px-4 py-4 hover:bg-white/[0.04]"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-medium text-lg">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="font-medium text-lg truncate">
                         {session.gameNameSnapshot}
                       </p>
                       <p className="text-sm text-[var(--color-muted)]">
                         {format(session.playedAt, "EEEE, MMM d · h:mm a")}
                       </p>
-                      <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
-                        {session.players
-                          .map((p) => p.memberNameSnapshot)
-                          .join(", ")}
-                      </p>
+                      {winner && (
+                        <p className="mt-1 text-sm font-semibold text-[var(--color-amber)]">
+                          {winner.memberNameSnapshot} won
+                        </p>
+                      )}
                     </div>
-                    {winner && (
-                      <span className="shrink-0 rounded-full bg-[var(--color-amber)]/20 border border-[var(--color-amber)]/40 px-3 py-1 text-sm font-bold text-[var(--color-amber)] shadow-[var(--glow-pink)]">
-                        {winner.memberNameSnapshot} won
-                      </span>
-                    )}
+                    <PlayerStack
+                      players={session.players.map((p) => ({
+                        id: p.id,
+                        name: p.memberNameSnapshot,
+                        color: p.familyMember.avatarColor,
+                        isWinner: p.isWinner,
+                      }))}
+                    />
                   </div>
                 </Link>
               </li>

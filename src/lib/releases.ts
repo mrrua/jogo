@@ -7,6 +7,19 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.6.0",
+    date: "2026-04-02",
+    title: "Landing, history faces, and richer reports",
+    highlights: [
+      "Homepage hero shows what Jogo is with a clear Start tracking CTA (Releases stays under See what’s new).",
+      "Competition ranking on Most games played (and most-played titles) matches All-time wins.",
+      "Play and Settings use the same content width as the rest of the app.",
+      "History rows show overlapping player circles with the winner highlighted on the right.",
+      "Reports adds a 12-week game calendar, night-by-night winners, nights count, and top rivalry.",
+      "Dashboard shortcut to Reports.",
+    ],
+  },
+  {
     version: "0.5.0",
     date: "2026-04-02",
     title: "Reports, smarter picks, and fairer ties",

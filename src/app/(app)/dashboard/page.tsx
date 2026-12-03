@@ -5,6 +5,7 @@ import {
   Leaderboard,
 } from "@/components/stats/leaderboard";
 import { Avatar } from "@/components/ui/avatar";
+import { competitionRank, rankLabel } from "@/lib/ranking";
 import { requireFamilyAccess } from "@/lib/session";
 import { getFamilyDashboardStats, MIN_GAMES_FOR_WIN_PCT } from "@/lib/stats";
 import { formatWinPct } from "@/lib/utils";
@@ -16,6 +17,7 @@ export default async function DashboardPage() {
   const stats = await getFamilyDashboardStats(family.id);
   const maxPlayed = stats.mostPlayed[0]?.count ?? 1;
   const hot = stats.hotStreak;
+  const mostPlayedScores = stats.mostPlayed.map((g) => g.count);
 
   return (
     <div className="space-y-10">
@@ -33,12 +35,20 @@ export default async function DashboardPage() {
               : `${stats.totalGames} game${stats.totalGames === 1 ? "" : "s"} logged. Who’s got bragging rights?`}
           </p>
         </div>
-        <Link
-          href="/play"
-          className="inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-teal)] px-5 font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 transition"
-        >
-          Record a game
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/reports"
+            className="inline-flex h-12 items-center justify-center rounded-xl border border-[var(--color-border)] px-5 font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)]/50 transition"
+          >
+            Reports
+          </Link>
+          <Link
+            href="/play"
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-teal)] px-5 font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 transition"
+          >
+            Record a game
+          </Link>
+        </div>
       </header>
 
       <section className="grid gap-4 sm:grid-cols-3 animate-float-in [animation-delay:80ms]">
@@ -98,7 +108,12 @@ export default async function DashboardPage() {
             <p className="text-[var(--color-muted)]">No plays yet.</p>
           ) : (
             <ul className="space-y-3">
-              {stats.mostPlayed.map((game, index) => (
+              {stats.mostPlayed.map((game, index) => {
+                const { rank, isTieContinuation } = competitionRank(
+                  index,
+                  mostPlayedScores,
+                );
+                return (
                 <li key={game.gameId}>
                   <Link
                     href={`/games/${game.gameId}`}
@@ -107,7 +122,7 @@ export default async function DashboardPage() {
                     <div className="mb-1 flex items-center justify-between gap-3">
                       <span className="font-semibold group-hover:text-[var(--color-cyan)] transition">
                         <span className="text-[var(--color-muted)] mr-2">
-                          #{index + 1}
+                          {rankLabel(rank, isTieContinuation)}
                         </span>
                         {game.name}
                       </span>
@@ -125,7 +140,8 @@ export default async function DashboardPage() {
                     </div>
                   </Link>
                 </li>
-              ))}
+              );
+              })}
             </ul>
           )}
         </div>
@@ -197,12 +213,14 @@ export default async function DashboardPage() {
           rows={stats.leaderboards.highestWinPct}
           metric="winPct"
           accent="cyan"
+          useCompetitionRanks
         />
         <Leaderboard
           title="Most games played"
           rows={stats.leaderboards.mostPlayedMembers}
           metric="played"
           accent="pink"
+          useCompetitionRanks
         />
         <GameStreakLeaderboard
           title="Current game streaks"

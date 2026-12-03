@@ -2,6 +2,13 @@ import { prisma } from "@/lib/db";
 
 const MIN_GAMES_FOR_WIN_PCT = 3;
 
+function localDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export type MemberStats = {
   memberId: string;
   displayName: string;
@@ -432,6 +439,17 @@ export async function getQuickPickGames(familyId: string) {
     .map(({ id, name, category }) => ({ id, name, category }));
 }
 
+export type ReportNight = {
+  dateKey: string;
+  label: string;
+  sessions: {
+    id: string;
+    gameName: string;
+    winnerName: string | null;
+    playedAt: Date;
+  }[];
+};
+
 export type ReportStats = {
   totalGames: number;
   memberBreakdown: {
@@ -447,6 +465,18 @@ export type ReportStats = {
     name: string;
     count: number;
   }[];
+  nights: ReportNight[];
+  calendarDays: {
+    dateKey: string;
+    count: number;
+  }[];
+  topRivalry: {
+    aName: string;
+    bName: string;
+    aWins: number;
+    bWins: number;
+    meetings: number;
+  } | null;
 };
 
 export async function getReportStats(familyId: string): Promise<ReportStats> {
@@ -454,11 +484,27 @@ export async function getReportStats(familyId: string): Promise<ReportStats> {
     getFamilyDashboardStats(familyId),
     prisma.gameSession.findMany({
       where: { familyId },
-      select: { gameId: true, gameNameSnapshot: true },
+      include: { players: true },
+      orderBy: { playedAt: "desc" },
     }),
   ]);
 
   const gameCounts = new Map<string, { gameId: string; name: string; count: number }>();
+  const nightsMap = new Map<string, ReportNight>();
+  const calendarMap = new Map<string, number>();
+  const pairwise = new Map<
+    string,
+    {
+      aId: string;
+      bId: string;
+      aName: string;
+      bName: string;
+      aWins: number;
+      bWins: number;
+      meetings: number;
+    }
+  >();
+
   for (const session of sessions) {
     const entry = gameCounts.get(session.gameId) ?? {
       gameId: session.gameId,
@@ -467,7 +513,73 @@ export async function getReportStats(familyId: string): Promise<ReportStats> {
     };
     entry.count += 1;
     gameCounts.set(session.gameId, entry);
+
+    const dateKey = localDateKey(session.playedAt);
+    calendarMap.set(dateKey, (calendarMap.get(dateKey) ?? 0) + 1);
+
+    const night = nightsMap.get(dateKey) ?? {
+      dateKey,
+      label: dateKey,
+      sessions: [],
+    };
+    const winner = session.players.find((p) => p.isWinner);
+    night.sessions.push({
+      id: session.id,
+      gameName: session.gameNameSnapshot,
+      winnerName: winner?.memberNameSnapshot ?? null,
+      playedAt: session.playedAt,
+    });
+    nightsMap.set(dateKey, night);
+
+    const winnerId = winner?.familyMemberId;
+    for (let i = 0; i < session.players.length; i += 1) {
+      for (let j = i + 1; j < session.players.length; j += 1) {
+        const left = session.players[i]!;
+        const right = session.players[j]!;
+        const ordered =
+          left.familyMemberId < right.familyMemberId
+            ? [left, right]
+            : [right, left];
+        const a = ordered[0]!;
+        const b = ordered[1]!;
+        const key = `${a.familyMemberId}::${b.familyMemberId}`;
+        const pair = pairwise.get(key) ?? {
+          aId: a.familyMemberId,
+          bId: b.familyMemberId,
+          aName: a.memberNameSnapshot,
+          bName: b.memberNameSnapshot,
+          aWins: 0,
+          bWins: 0,
+          meetings: 0,
+        };
+        pair.aName = a.memberNameSnapshot;
+        pair.bName = b.memberNameSnapshot;
+        pair.meetings += 1;
+        if (winnerId === a.familyMemberId) pair.aWins += 1;
+        if (winnerId === b.familyMemberId) pair.bWins += 1;
+        pairwise.set(key, pair);
+      }
+    }
   }
+
+  // Build calendar for last 12 weeks (local dates)
+  const calendarDays: { dateKey: string; count: number }[] = [];
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  for (let i = 83; i >= 0; i -= 1) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const dateKey = localDateKey(d);
+    calendarDays.push({ dateKey, count: calendarMap.get(dateKey) ?? 0 });
+  }
+
+  const topRivalryEntry = [...pairwise.values()]
+    .filter((p) => p.meetings >= 2)
+    .sort(
+      (a, b) =>
+        b.meetings - a.meetings ||
+        Math.abs(b.aWins - b.bWins) - Math.abs(a.aWins - a.bWins),
+    )[0];
 
   return {
     totalGames: stats.totalGames,
@@ -488,6 +600,17 @@ export async function getReportStats(familyId: string): Promise<ReportStats> {
     gameBreakdown: [...gameCounts.values()].sort((a, b) =>
       a.name.localeCompare(b.name),
     ),
+    nights: [...nightsMap.values()].slice(0, 24),
+    calendarDays,
+    topRivalry: topRivalryEntry
+      ? {
+          aName: topRivalryEntry.aName,
+          bName: topRivalryEntry.bName,
+          aWins: topRivalryEntry.aWins,
+          bWins: topRivalryEntry.bWins,
+          meetings: topRivalryEntry.meetings,
+        }
+      : null,
   };
 }
 

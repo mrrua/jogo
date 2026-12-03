@@ -18,7 +18,7 @@ export default async function PlayPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <header>
         <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
           Record a game
