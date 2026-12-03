@@ -1,0 +1,73 @@
+export type ReleaseNote = {
+  version: string;
+  date: string;
+  title: string;
+  highlights: string[];
+};
+
+export const RELEASES: ReleaseNote[] = [
+  {
+    version: "0.5.0",
+    date: "2026-04-02",
+    title: "Reports, smarter picks, and fairer ties",
+    highlights: [
+      "Public Releases page linked from the homepage.",
+      "Click the group name in the nav to switch groups.",
+      "Play quick picks: union of 5 most recent + 5 most played, listed A–Z.",
+      "Tied champions and top winners show every tied player; all-time wins uses competition ranking (ties show —, next place skips).",
+      "Current streaks are per-game with the game name on each line; Hot streak stays overall consecutive wins.",
+      "New Reports page with wins, plays, and win% breakdowns.",
+    ],
+  },
+  {
+    version: "0.4.1",
+    date: "2026-04-02",
+    title: "Build fix for join links",
+    highlights: [
+      "Moved join-link TTL constant to a client-safe module so Docker / Next builds no longer fail on the Members page.",
+    ],
+  },
+  {
+    version: "0.4.0",
+    date: "2026-04-02",
+    title: "Join links, co-owners, and clearer permissions",
+    highlights: [
+      "Owners can create shareable join links; guests sign up or sign in and join the group.",
+      "Members can record games; owners/co-owners edit scores and delete sessions.",
+      "Recorders get a 15-minute grace window to fix their own entry.",
+      "Promote linked members to co-owners; transfer primary ownership; leave a group as an ex-member (history kept).",
+    ],
+  },
+  {
+    version: "0.3.0",
+    date: "2026-04-01",
+    title: "Multi-group game nights",
+    highlights: [
+      "Rebranded from family-only framing to game night groups.",
+      "Nav Family → Members; manage multiple groups in Settings (switch, rename, create).",
+      "Container runtime moved to /opt/jogo for Caravela compatibility.",
+    ],
+  },
+  {
+    version: "0.2.0",
+    date: "2026-04-01",
+    title: "Family edits, game detail, neon favicon",
+    highlights: [
+      "Neon J favicon and apple icon.",
+      "Password-manager friendlier login and signup fields.",
+      "Add-member UX: visible selected color, cleared name after add, 12 avatar colors.",
+      "Edit/retire/remove members; owner listed first; email invites on player page.",
+      "Game detail pages with standings; games list defaults to titles your group has played.",
+    ],
+  },
+  {
+    version: "0.1.0",
+    date: "2026-03-01",
+    title: "Initial Jogo MVP",
+    highlights: [
+      "Track game nights, record winners, and browse shared history.",
+      "Dashboard scoreboard, play logging, games catalog, and member roster.",
+      "Deployable on Caravela with MySQL / MariaDB and Better Auth.",
+    ],
+  },
+];

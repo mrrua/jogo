@@ -42,10 +42,12 @@ function toLocalInputValue(date: Date) {
 
 export function RecordGameForm({
   games: initialGames,
+  quickPickGames = [],
   members,
   initial,
 }: {
   games: GameOption[];
+  quickPickGames?: GameOption[];
   members: MemberOption[];
   initial?: InitialSession;
 }) {
@@ -71,13 +73,20 @@ export function RecordGameForm({
 
   const filteredGames = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return games.slice(0, 12);
-    return games.filter(
-      (g) =>
-        g.name.toLowerCase().includes(q) ||
-        g.category.toLowerCase().includes(q),
-    );
-  }, [games, query]);
+    if (!q) {
+      if (quickPickGames.length > 0) return quickPickGames;
+      return [...games]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .slice(0, 12);
+    }
+    return games
+      .filter(
+        (g) =>
+          g.name.toLowerCase().includes(q) ||
+          g.category.toLowerCase().includes(q),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [games, query, quickPickGames]);
 
   const selectedMembers = members.filter((m) => selected.includes(m.id));
 
@@ -163,6 +172,11 @@ export function RecordGameForm({
             placeholder="Search the catalog…"
           />
         </div>
+        {!query.trim() && quickPickGames.length > 0 && (
+          <p className="text-xs text-[var(--color-muted)]">
+            Quick picks — recent + most played
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           {filteredGames.map((game) => (
             <button

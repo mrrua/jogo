@@ -1,18 +1,20 @@
 import { RecordGameForm } from "@/components/play/record-game-form";
 import { prisma } from "@/lib/db";
 import { requireFamilyAccess } from "@/lib/session";
+import { getQuickPickGames } from "@/lib/stats";
 
 export const metadata = { title: "Record a game" };
 
 export default async function PlayPage() {
   const { family } = await requireFamilyAccess();
 
-  const [games, members] = await Promise.all([
+  const [games, members, quickPickGames] = await Promise.all([
     prisma.game.findMany({ orderBy: { name: "asc" } }),
     prisma.familyMember.findMany({
       where: { familyId: family.id, retiredAt: null },
       orderBy: { displayName: "asc" },
     }),
+    getQuickPickGames(family.id),
   ]);
 
   return (
@@ -45,6 +47,7 @@ export default async function PlayPage() {
             name: g.name,
             category: g.category,
           }))}
+          quickPickGames={quickPickGames}
           members={members.map((m) => ({
             id: m.id,
             displayName: m.displayName,

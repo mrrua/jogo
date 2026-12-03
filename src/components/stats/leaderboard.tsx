@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
+import { competitionRank, rankLabel } from "@/lib/ranking";
 import { formatWinPct } from "@/lib/utils";
-import type { MemberStats } from "@/lib/stats";
+import type { GameStreak, MemberStats } from "@/lib/stats";
+
+type Metric = "wins" | "winPct" | "played" | "streak";
 
 export function Leaderboard({
   title,
@@ -9,12 +12,14 @@ export function Leaderboard({
   rows,
   metric,
   accent = "lime",
+  useCompetitionRanks = false,
 }: {
   title: string;
   subtitle?: string;
   rows: MemberStats[];
-  metric: "wins" | "winPct" | "played" | "streak";
+  metric: Metric;
   accent?: "lime" | "pink" | "cyan";
+  useCompetitionRanks?: boolean;
 }) {
   const accentClass =
     accent === "pink"
@@ -22,6 +27,13 @@ export function Leaderboard({
       : accent === "cyan"
         ? "text-[var(--color-cyan)]"
         : "text-[var(--color-teal)]";
+
+  const scores = rows.map((row) => {
+    if (metric === "wins") return row.wins;
+    if (metric === "winPct") return row.winPct;
+    if (metric === "played") return row.played;
+    return row.currentStreak;
+  });
 
   return (
     <section className="neon-panel rounded-3xl p-5">
@@ -36,18 +48,93 @@ export function Leaderboard({
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="text-sm text-[var(--color-muted)]">No rankings yet — keep playing.</p>
+        <p className="text-sm text-[var(--color-muted)]">
+          No rankings yet — keep playing.
+        </p>
+      ) : (
+        <ol className="space-y-2">
+          {rows.map((row, index) => {
+            const { rank, isTieContinuation } = useCompetitionRanks
+              ? competitionRank(index, scores)
+              : { rank: index + 1, isTieContinuation: false };
+            return (
+              <li key={row.memberId}>
+                <Link
+                  href={`/players/${row.memberId}`}
+                  className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/5 transition"
+                >
+                  <span
+                    className={`rank-badge w-6 text-sm tabular-nums ${
+                      rank === 1 && !isTieContinuation
+                        ? accentClass
+                        : "text-[var(--color-muted)]"
+                    }`}
+                  >
+                    {rankLabel(rank, isTieContinuation)}
+                  </span>
+                  <Avatar
+                    name={row.displayName}
+                    color={row.avatarColor}
+                    size="sm"
+                  />
+                  <span className="flex-1 font-semibold truncate">
+                    {row.displayName}
+                  </span>
+                  <span
+                    className={`text-sm tabular-nums font-bold ${accentClass}`}
+                  >
+                    {metric === "wins" && `${row.wins} wins`}
+                    {metric === "winPct" &&
+                      `${formatWinPct(row.wins, row.played)}`}
+                    {metric === "played" && `${row.played} games`}
+                    {metric === "streak" && `${row.currentStreak} streak`}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+export function GameStreakLeaderboard({
+  title,
+  subtitle,
+  rows,
+}: {
+  title: string;
+  subtitle?: string;
+  rows: GameStreak[];
+}) {
+  return (
+    <section className="neon-panel rounded-3xl p-5">
+      <div className="mb-4">
+        <h3 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-amber)]">
+          {title}
+        </h3>
+        {subtitle && (
+          <p className="text-sm text-[var(--color-muted)] mt-0.5">{subtitle}</p>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-[var(--color-muted)]">
+          No active game streaks yet.
+        </p>
       ) : (
         <ol className="space-y-2">
           {rows.map((row, index) => (
-            <li key={row.memberId}>
+            <li key={`${row.memberId}-${row.gameId}`}>
               <Link
                 href={`/players/${row.memberId}`}
                 className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/5 transition"
               >
                 <span
                   className={`rank-badge w-6 text-sm tabular-nums ${
-                    index === 0 ? accentClass : "text-[var(--color-muted)]"
+                    index === 0
+                      ? "text-[var(--color-amber)]"
+                      : "text-[var(--color-muted)]"
                   }`}
                 >
                   #{index + 1}
@@ -57,15 +144,16 @@ export function Leaderboard({
                   color={row.avatarColor}
                   size="sm"
                 />
-                <span className="flex-1 font-semibold truncate">
-                  {row.displayName}
+                <span className="flex-1 min-w-0">
+                  <span className="font-semibold truncate block">
+                    {row.displayName}
+                  </span>
+                  <span className="text-xs text-[var(--color-muted)] truncate block">
+                    {row.gameName}
+                  </span>
                 </span>
-                <span className={`text-sm tabular-nums font-bold ${accentClass}`}>
-                  {metric === "wins" && `${row.wins} wins`}
-                  {metric === "winPct" &&
-                    `${formatWinPct(row.wins, row.played)}`}
-                  {metric === "played" && `${row.played} games`}
-                  {metric === "streak" && `${row.currentStreak} streak`}
+                <span className="text-sm tabular-nums font-bold text-[var(--color-amber)]">
+                  {row.streak} streak
                 </span>
               </Link>
             </li>

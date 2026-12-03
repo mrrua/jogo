@@ -157,10 +157,12 @@ export default async function GamesPage({
                       {game.description}
                     </p>
                   )}
-                  {stats?.mostFrequentWinner && (
+                  {stats && stats.topWinners.length > 0 && (
                     <p className="mt-3 text-sm text-[var(--color-muted)]">
-                      Top winner: {stats.mostFrequentWinner.name} (
-                      {stats.mostFrequentWinner.wins})
+                      Top winner
+                      {stats.topWinners.length > 1 ? "s" : ""}:{" "}
+                      {stats.topWinners.map((w) => w.name).join(" · ")} (
+                      {stats.topWinners[0]!.wins})
                     </p>
                   )}
                 </Link>

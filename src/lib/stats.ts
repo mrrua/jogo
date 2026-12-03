@@ -16,10 +16,21 @@ export type GameChampion = {
   gameId: string;
   gameName: string;
   timesPlayed: number;
-  championId: string;
-  championName: string;
-  championColor: string;
   championWins: number;
+  champions: {
+    memberId: string;
+    name: string;
+    color: string;
+  }[];
+};
+
+export type GameStreak = {
+  memberId: string;
+  displayName: string;
+  avatarColor: string;
+  gameId: string;
+  gameName: string;
+  streak: number;
 };
 
 export type FamilyDashboardStats = {
@@ -27,11 +38,12 @@ export type FamilyDashboardStats = {
   mostPlayed: { gameId: string; name: string; count: number }[];
   gameChampions: GameChampion[];
   memberStats: MemberStats[];
+  hotStreak: MemberStats | null;
   leaderboards: {
     mostWins: MemberStats[];
     highestWinPct: MemberStats[];
     mostPlayedMembers: MemberStats[];
-    currentStreaks: MemberStats[];
+    currentGameStreaks: GameStreak[];
   };
   recentSessions: {
     id: string;
@@ -83,8 +95,15 @@ export async function getFamilyDashboardStats(
       resultsNewestFirst: { isWinner: boolean }[];
     }
   >();
+  const resultsByMemberGame = new Map<
+    string,
+    { isWinner: boolean; gameId: string; gameName: string }[]
+  >();
   const memberColor = new Map(
     members.map((m) => [m.id, m.avatarColor] as const),
+  );
+  const memberName = new Map(
+    members.map((m) => [m.id, m.displayName] as const),
   );
 
   for (const member of members) {
@@ -122,6 +141,15 @@ export async function getFamilyDashboardStats(
         gameWins.set(player.familyMemberId, entry);
       }
       stats.resultsNewestFirst.push({ isWinner: player.isWinner });
+
+      const key = `${player.familyMemberId}::${session.gameId}`;
+      const gameResults = resultsByMemberGame.get(key) ?? [];
+      gameResults.push({
+        isWinner: player.isWinner,
+        gameId: session.gameId,
+        gameName: session.gameNameSnapshot,
+      });
+      resultsByMemberGame.set(key, gameResults);
     }
   }
 
@@ -144,25 +172,28 @@ export async function getFamilyDashboardStats(
       name: value.name,
       count: value.count,
     }))
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, 8);
 
   const gameChampions: GameChampion[] = mostPlayed
     .map((game) => {
       const winners = winsByGame.get(game.gameId);
       if (!winners || winners.size === 0) return null;
-      const top = [...winners.entries()].sort(
-        (a, b) => b[1].wins - a[1].wins,
-      )[0];
-      if (!top) return null;
+      const ranked = [...winners.entries()].sort(
+        (a, b) => b[1].wins - a[1].wins || a[1].name.localeCompare(b[1].name),
+      );
+      const topWins = ranked[0]![1].wins;
+      const tied = ranked.filter(([, value]) => value.wins === topWins);
       return {
         gameId: game.gameId,
         gameName: game.name,
         timesPlayed: game.count,
-        championId: top[0],
-        championName: top[1].name,
-        championColor: memberColor.get(top[0]) ?? "#39ff14",
-        championWins: top[1].wins,
+        championWins: topWins,
+        champions: tied.map(([memberId, value]) => ({
+          memberId,
+          name: value.name,
+          color: memberColor.get(memberId) ?? "#39ff14",
+        })),
       };
     })
     .filter((g): g is GameChampion => g != null);
@@ -182,10 +213,33 @@ export async function getFamilyDashboardStats(
     .sort((a, b) => b.played - a.played || b.wins - a.wins)
     .slice(0, 5);
 
-  const currentStreaks = [...memberStats]
-    .filter((m) => m.currentStreak > 0)
-    .sort((a, b) => b.currentStreak - a.currentStreak)
+  const currentGameStreaks: GameStreak[] = [...resultsByMemberGame.entries()]
+    .map(([key, results]) => {
+      const [memberId, gameId] = key.split("::");
+      const streak = computeCurrentStreak(results);
+      if (streak <= 0 || !memberId || !gameId) return null;
+      return {
+        memberId,
+        displayName: memberName.get(memberId) ?? "Player",
+        avatarColor: memberColor.get(memberId) ?? "#39ff14",
+        gameId,
+        gameName: results[0]?.gameName ?? "Game",
+        streak,
+      };
+    })
+    .filter((row): row is GameStreak => row != null)
+    .sort(
+      (a, b) =>
+        b.streak - a.streak ||
+        a.displayName.localeCompare(b.displayName) ||
+        a.gameName.localeCompare(b.gameName),
+    )
     .slice(0, 5);
+
+  const hotStreak =
+    [...memberStats]
+      .filter((m) => m.currentStreak > 0)
+      .sort((a, b) => b.currentStreak - a.currentStreak)[0] ?? null;
 
   const recentSessions = sessions.slice(0, 8).map((session) => {
     const winner = session.players.find((p) => p.isWinner);
@@ -202,11 +256,12 @@ export async function getFamilyDashboardStats(
     mostPlayed,
     gameChampions,
     memberStats,
+    hotStreak,
     leaderboards: {
       mostWins,
       highestWinPct,
       mostPlayedMembers,
-      currentStreaks,
+      currentGameStreaks,
     },
     recentSessions,
   };
@@ -320,11 +375,119 @@ export async function getGameStats(familyId: string, gameId: string) {
     }))
     .sort((a, b) => b.wins - a.wins || b.played - a.played);
 
+  const topWins = breakdown[0]?.wins ?? 0;
+  const topWinners =
+    topWins === 0
+      ? []
+      : breakdown.filter((row) => row.wins === topWins);
+
   return {
     timesPlayed: sessions.length,
     mostFrequentWinner: breakdown[0] ?? null,
+    topWinners,
     breakdown,
     recent: sessions.slice(0, 10),
+  };
+}
+
+/** Distinct games for quick-select: up to 5 recent + 5 most played, alpha. */
+export async function getQuickPickGames(familyId: string) {
+  const sessions = await prisma.gameSession.findMany({
+    where: { familyId },
+    orderBy: { playedAt: "desc" },
+    select: {
+      gameId: true,
+      gameNameSnapshot: true,
+      game: { select: { id: true, name: true, category: true } },
+    },
+  });
+
+  const counts = new Map<
+    string,
+    { id: string; name: string; category: string; count: number }
+  >();
+  const recentIds: string[] = [];
+
+  for (const session of sessions) {
+    const id = session.gameId;
+    const name = session.game?.name ?? session.gameNameSnapshot;
+    const category = session.game?.category ?? "Other";
+    const entry = counts.get(id) ?? { id, name, category, count: 0 };
+    entry.count += 1;
+    counts.set(id, entry);
+    if (!recentIds.includes(id) && recentIds.length < 5) {
+      recentIds.push(id);
+    }
+  }
+
+  const mostPlayedIds = [...counts.values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, 5)
+    .map((g) => g.id);
+
+  const quickIds = [...new Set([...recentIds, ...mostPlayedIds])];
+  return quickIds
+    .map((id) => counts.get(id)!)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(({ id, name, category }) => ({ id, name, category }));
+}
+
+export type ReportStats = {
+  totalGames: number;
+  memberBreakdown: {
+    memberId: string;
+    displayName: string;
+    avatarColor: string;
+    played: number;
+    wins: number;
+    winPct: number;
+  }[];
+  gameBreakdown: {
+    gameId: string;
+    name: string;
+    count: number;
+  }[];
+};
+
+export async function getReportStats(familyId: string): Promise<ReportStats> {
+  const [stats, sessions] = await Promise.all([
+    getFamilyDashboardStats(familyId),
+    prisma.gameSession.findMany({
+      where: { familyId },
+      select: { gameId: true, gameNameSnapshot: true },
+    }),
+  ]);
+
+  const gameCounts = new Map<string, { gameId: string; name: string; count: number }>();
+  for (const session of sessions) {
+    const entry = gameCounts.get(session.gameId) ?? {
+      gameId: session.gameId,
+      name: session.gameNameSnapshot,
+      count: 0,
+    };
+    entry.count += 1;
+    gameCounts.set(session.gameId, entry);
+  }
+
+  return {
+    totalGames: stats.totalGames,
+    memberBreakdown: stats.memberStats
+      .filter((m) => m.played > 0)
+      .sort(
+        (a, b) =>
+          b.wins - a.wins || a.displayName.localeCompare(b.displayName),
+      )
+      .map((m) => ({
+        memberId: m.memberId,
+        displayName: m.displayName,
+        avatarColor: m.avatarColor,
+        played: m.played,
+        wins: m.wins,
+        winPct: m.winPct,
+      })),
+    gameBreakdown: [...gameCounts.values()].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
   };
 }
 

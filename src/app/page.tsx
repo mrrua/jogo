@@ -15,16 +15,24 @@ export default async function LandingPage() {
       <div className="absolute bottom-0 left-[-10%] h-72 w-72 rounded-full bg-[var(--color-cyan)]/20 blur-3xl pointer-events-none" />
 
       <div className="relative mx-auto flex min-h-dvh max-w-6xl flex-col px-6 py-8">
-        <header className="flex items-center justify-between">
+        <header className="flex items-center justify-between gap-4">
           <p className="font-[family-name:var(--font-display)] text-3xl neon-text animate-neon-pulse">
             Jogo
           </p>
-          <Link
-            href="/login"
-            className="text-sm font-semibold text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)]"
-          >
-            Sign in
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/releases"
+              className="text-sm font-semibold text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)]"
+            >
+              Releases
+            </Link>
+            <Link
+              href="/login"
+              className="text-sm font-semibold text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)]"
+            >
+              Sign in
+            </Link>
+          </div>
         </header>
 
         <div className="flex flex-1 flex-col justify-center gap-8 py-16 max-w-2xl">
@@ -58,7 +66,10 @@ export default async function LandingPage() {
         </div>
 
         <p className="text-sm text-[var(--color-muted)] animate-float-in [animation-delay:220ms]">
-          Record a game in under a minute. Rivalries included.
+          Record a game in under a minute. Rivalries included.{" "}
+          <Link href="/releases" className="text-[var(--color-teal)] font-medium">
+            See what’s new →
+          </Link>
         </p>
       </div>
     </main>

@@ -62,12 +62,14 @@ export default async function GameDetailPage({
           <p className="stat-number text-3xl mt-1">{stats.timesPlayed}</p>
         </div>
         <div className="col-span-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
-          <p className="text-xs text-[var(--color-muted)]">Top winner</p>
-          {stats.mostFrequentWinner ? (
+          <p className="text-xs text-[var(--color-muted)]">
+            Top winner{stats.topWinners.length > 1 ? "s" : ""}
+          </p>
+          {stats.topWinners.length > 0 ? (
             <p className="mt-1 font-[family-name:var(--font-display)] text-2xl">
-              {stats.mostFrequentWinner.name}{" "}
+              {stats.topWinners.map((w) => w.name).join(" · ")}{" "}
               <span className="text-base text-[var(--color-muted)] font-sans">
-                ({stats.mostFrequentWinner.wins})
+                ({stats.topWinners[0]!.wins})
               </span>
             </p>
           ) : (

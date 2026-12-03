@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { format } from "date-fns";
-import { Leaderboard } from "@/components/stats/leaderboard";
+import {
+  GameStreakLeaderboard,
+  Leaderboard,
+} from "@/components/stats/leaderboard";
 import { Avatar } from "@/components/ui/avatar";
 import { requireFamilyAccess } from "@/lib/session";
 import { getFamilyDashboardStats, MIN_GAMES_FOR_WIN_PCT } from "@/lib/stats";
@@ -12,6 +15,7 @@ export default async function DashboardPage() {
   const { family } = await requireFamilyAccess();
   const stats = await getFamilyDashboardStats(family.id);
   const maxPlayed = stats.mostPlayed[0]?.count ?? 1;
+  const hot = stats.hotStreak;
 
   return (
     <div className="space-y-10">
@@ -48,20 +52,19 @@ export default async function DashboardPage() {
           <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-amber)]">
             Hot streak
           </p>
-          {stats.leaderboards.currentStreaks[0] ? (
+          {hot ? (
             <div className="mt-3 flex items-center gap-3">
               <Avatar
-                name={stats.leaderboards.currentStreaks[0].displayName}
-                color={stats.leaderboards.currentStreaks[0].avatarColor}
+                name={hot.displayName}
+                color={hot.avatarColor}
                 size="lg"
               />
               <div>
                 <p className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
-                  {stats.leaderboards.currentStreaks[0].displayName}
+                  {hot.displayName}
                 </p>
                 <p className="text-[var(--color-amber)] font-bold">
-                  {stats.leaderboards.currentStreaks[0].currentStreak}-game
-                  winning streak
+                  {hot.currentStreak}-game winning streak
                 </p>
               </div>
             </div>
@@ -133,7 +136,7 @@ export default async function DashboardPage() {
               Who owns each game
             </h2>
             <p className="text-sm text-[var(--color-muted)]">
-              Reigning champ by title
+              Reigning champ by title — ties share the crown
             </p>
           </div>
           {stats.gameChampions.length === 0 ? (
@@ -159,19 +162,20 @@ export default async function DashboardPage() {
                       {champ.championWins === 1 ? "" : "s"}
                     </p>
                   </div>
-                  <Link
-                    href={`/players/${champ.championId}`}
-                    className="flex items-center gap-2 shrink-0"
-                  >
-                    <Avatar
-                      name={champ.championName}
-                      color={champ.championColor}
-                      size="sm"
-                    />
-                    <span className="text-sm font-bold text-[var(--color-amber)]">
-                      {champ.championName}
-                    </span>
-                  </Link>
+                  <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-w-[55%]">
+                    {champ.champions.map((c) => (
+                      <Link
+                        key={c.memberId}
+                        href={`/players/${c.memberId}`}
+                        className="flex items-center gap-1.5"
+                      >
+                        <Avatar name={c.name} color={c.color} size="sm" />
+                        <span className="text-sm font-bold text-[var(--color-amber)]">
+                          {c.name}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -185,6 +189,7 @@ export default async function DashboardPage() {
           rows={stats.leaderboards.mostWins}
           metric="wins"
           accent="lime"
+          useCompetitionRanks
         />
         <Leaderboard
           title="Win percentage"
@@ -199,11 +204,10 @@ export default async function DashboardPage() {
           metric="played"
           accent="pink"
         />
-        <Leaderboard
-          title="Current streaks"
-          rows={stats.leaderboards.currentStreaks}
-          metric="streak"
-          accent="pink"
+        <GameStreakLeaderboard
+          title="Current game streaks"
+          subtitle="Consecutive wins in a single game"
+          rows={stats.leaderboards.currentGameStreaks}
         />
       </section>
 
