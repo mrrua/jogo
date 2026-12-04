@@ -71,7 +71,8 @@ Used for password-reset emails and invite emails when a member is added with an 
    - `NEXT_PUBLIC_APP_URL=https://jogo.usecaravela.app`
 2. Ensure `DATABASE_URL` points at MySQL (reachable from Caravela).
 3. Add `BREVO_API_KEY` + `EMAIL_FROM` for mail.
-4. Deploy the project (Dockerfile included for container builds; app runs from `/opt/jogo`, not `/app`).
-5. After deploy, open https://jogo.usecaravela.app and create an account.
+4. Deploy the project (Dockerfile included for container builds; app runs from `/opt/jogo`, not `/app`). On start, the container runs `prisma migrate deploy` then `node server.js`.
+5. Set `DATA_DIR` (e.g. `/app/data`) and mount a persistent volume for highlight photos.
+6. After deploy, open https://jogo.usecaravela.app and create an account.
 
 Local testing while env points at Caravela: temporarily switch the two auth URLs back to `http://localhost:3010`.

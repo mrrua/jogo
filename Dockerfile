@@ -26,10 +26,14 @@ COPY --from=builder /opt/jogo/public ./public
 COPY --from=builder /opt/jogo/prisma ./prisma
 COPY --from=builder /opt/jogo/prisma7.config.ts ./prisma7.config.ts
 COPY --from=builder /opt/jogo/package.json ./package.json
+COPY --from=builder /opt/jogo/package-lock.json ./package-lock.json
 COPY --from=builder /opt/jogo/node_modules ./node_modules
 COPY --from=builder /opt/jogo/.next/standalone ./
 COPY --from=builder /opt/jogo/.next/static ./.next/static
 COPY --from=builder /opt/jogo/src/generated ./src/generated
+COPY --from=builder /opt/jogo/scripts/docker-entrypoint.sh ./scripts/docker-entrypoint.sh
+
+RUN chmod +x ./scripts/docker-entrypoint.sh
 
 EXPOSE 3000
-CMD ["node", "server.js"]
+ENTRYPOINT ["./scripts/docker-entrypoint.sh"]
