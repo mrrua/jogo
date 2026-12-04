@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
+import { SessionHighlight } from "@/components/history/session-highlight";
+import { UndoRecordToast } from "@/components/history/undo-toast";
 import { deleteSessionAction } from "@/lib/actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { achievementById } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
+import { outcomeModeLabel, isOutcomeMode } from "@/lib/outcome";
 import {
   SESSION_EDIT_GRACE_MS,
   canManageSession,
@@ -16,10 +20,13 @@ export const metadata = { title: "Session" };
 
 export default async function SessionDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ recorded?: string }>;
 }) {
   const { id } = await params;
+  const query = await searchParams;
   const { family, isOwner, session: authSession } = await requireFamilyAccess();
 
   const gameSession = await prisma.gameSession.findFirst({
@@ -27,7 +34,7 @@ export default async function SessionDetailPage({
     include: {
       players: {
         include: { familyMember: true },
-        orderBy: [{ isWinner: "desc" }, { score: "desc" }],
+        orderBy: [{ placement: "asc" }, { isWinner: "desc" }, { score: "desc" }],
       },
       game: true,
       createdBy: true,
@@ -48,8 +55,24 @@ export default async function SessionDetailPage({
     gameSession.createdByUserId === authSession.user.id &&
     graceMs > 0;
 
+  const mode = isOutcomeMode(gameSession.outcomeMode)
+    ? gameSession.outcomeMode
+    : "winner";
+
+  const unlocks = await prisma.achievementUnlock.findMany({
+    where: { sessionId: gameSession.id },
+    include: {
+      member: { select: { displayName: true } },
+    },
+  });
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
+      <UndoRecordToast
+        sessionId={gameSession.id}
+        enabled={query.recorded === "1"}
+      />
+
       <div>
         <Link
           href="/history"
@@ -62,6 +85,7 @@ export default async function SessionDetailPage({
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
           {format(gameSession.playedAt, "EEEE, MMMM d, yyyy · h:mm a")}
+          {` · ${outcomeModeLabel(mode)}`}
           {gameSession.createdBy?.name
             ? ` · recorded by ${gameSession.createdBy.name}`
             : ""}
@@ -86,10 +110,21 @@ export default async function SessionDetailPage({
                     className="font-medium hover:text-[var(--color-teal)]"
                   >
                     {player.memberNameSnapshot}
+                    {player.familyMember.isGuest ? (
+                      <span className="ml-2 text-xs text-[var(--color-muted)]">
+                        guest
+                      </span>
+                    ) : null}
                   </Link>
-                  {player.isWinner && (
-                    <p className="text-sm text-[var(--color-teal)]">Winner</p>
-                  )}
+                  <p className="text-sm text-[var(--color-muted)]">
+                    {player.isWinner ? (
+                      <span className="text-[var(--color-teal)]">Winner</span>
+                    ) : player.placement != null ? (
+                      `Place ${player.placement}`
+                    ) : (
+                      "—"
+                    )}
+                  </p>
                 </div>
               </div>
               <span className="tabular-nums text-[var(--color-ink-soft)]">
@@ -110,6 +145,30 @@ export default async function SessionDetailPage({
           </p>
         </section>
       )}
+
+      {unlocks.length > 0 && (
+        <section className="rounded-3xl border border-[var(--color-teal)]/30 bg-[var(--color-panel)] p-4">
+          <h2 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)] mb-2">
+            Unlocked
+          </h2>
+          <ul className="space-y-1 text-sm">
+            {unlocks.map((u) => (
+              <li key={u.id}>
+                <span className="font-semibold">{u.member.displayName}</span>
+                {" — "}
+                {achievementById(u.ruleId)?.title ?? u.ruleId}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <SessionHighlight
+        sessionId={gameSession.id}
+        note={gameSession.highlightNote}
+        imageKey={gameSession.highlightImageKey}
+        canEdit={canManage}
+      />
 
       {canManage ? (
         <div className="space-y-2">

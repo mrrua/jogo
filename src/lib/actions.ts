@@ -1,9 +1,14 @@
 "use server";
 
+import fs from "node:fs/promises";
+import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { evaluateAchievementsForSession } from "@/lib/achievements";
+import { ensureDataSubdir, resolveDataKey } from "@/lib/data-dir";
 import { prisma } from "@/lib/db";
+import { INCLUDE_GUESTS_COOKIE } from "@/lib/guests";
 import {
   ACTIVE_FAMILY_COOKIE,
   getSession,
@@ -16,6 +21,7 @@ import {
   createInviteToken,
   inviteExpiresAt,
 } from "@/lib/join";
+import { isOutcomeMode, resolveOutcomes, type OutcomeMode } from "@/lib/outcome";
 import { canManageSession } from "@/lib/permissions";
 import { AVATAR_COLORS, normalizeGameName } from "@/lib/utils";
 import {
@@ -26,6 +32,87 @@ import {
   renameFamilySchema,
   updateMemberSchema,
 } from "@/lib/validations";
+
+const HIGHLIGHT_MAX_BYTES = 5 * 1024 * 1024;
+const HIGHLIGHT_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+async function saveHighlightImage(input: {
+  familyId: string;
+  sessionId: string;
+  file: File;
+}) {
+  if (!HIGHLIGHT_TYPES.has(input.file.type)) {
+    throw new Error("Highlight photo must be JPG, PNG, WebP, or GIF.");
+  }
+  if (input.file.size > HIGHLIGHT_MAX_BYTES) {
+    throw new Error("Highlight photo must be under 5MB.");
+  }
+  const ext =
+    input.file.type === "image/png"
+      ? "png"
+      : input.file.type === "image/webp"
+        ? "webp"
+        : input.file.type === "image/gif"
+          ? "gif"
+          : "jpg";
+  const dir = await ensureDataSubdir("highlights", input.familyId);
+  const filename = `${input.sessionId}.${ext}`;
+  const absolute = path.join(/*turbopackIgnore: true*/ dir, filename);
+  const buffer = Buffer.from(await input.file.arrayBuffer());
+  await fs.writeFile(absolute, buffer);
+  return path.join("highlights", input.familyId, filename);
+}
+
+function parseSessionForm(formData: FormData, familyId: string) {
+  const participantIds = formData.getAll("participantIds").map(String);
+  const winnerIds = formData.getAll("winnerIds").map(String);
+  // Back-compat single winner field
+  const legacyWinner = formData.get("winnerId");
+  if (legacyWinner && winnerIds.length === 0) {
+    winnerIds.push(String(legacyWinner));
+  }
+
+  const participants = participantIds.map((id) => {
+    const rawScore = formData.get(`score_${id}`);
+    const rawPlace = formData.get(`placement_${id}`);
+    const score =
+      rawScore === null || String(rawScore).trim() === ""
+        ? null
+        : Number(rawScore);
+    const placement =
+      rawPlace === null || String(rawPlace).trim() === ""
+        ? null
+        : Number(rawPlace);
+    return {
+      familyMemberId: id,
+      score: Number.isFinite(score as number) ? (score as number) : null,
+      placement: Number.isFinite(placement as number)
+        ? (placement as number)
+        : null,
+    };
+  });
+
+  const modeRaw = formData.get("outcomeMode");
+  const outcomeMode: OutcomeMode = isOutcomeMode(modeRaw)
+    ? modeRaw
+    : "winner";
+
+  return recordSessionSchema.safeParse({
+    familyId,
+    gameId: formData.get("gameId"),
+    playedAt: formData.get("playedAt"),
+    notes: formData.get("notes") ?? "",
+    outcomeMode,
+    winnerIds,
+    participants,
+    highlightNote: formData.get("highlightNote") ?? "",
+  });
+}
 
 function normalizeEmail(email?: string | null) {
   if (!email) return null;
@@ -129,11 +216,15 @@ export async function addMemberAction(formData: FormData) {
     return { error: "Only the group owner can add members." };
   }
 
+  const isGuest =
+    formData.get("isGuest") === "1" || formData.get("isGuest") === "true";
+
   const parsed = addMemberSchema.safeParse({
     familyId: family.id,
     displayName: formData.get("displayName"),
     email: formData.get("email") ?? "",
     avatarColor: formData.get("avatarColor") ?? undefined,
+    isGuest,
   });
 
   if (!parsed.success) {
@@ -167,6 +258,7 @@ export async function addMemberAction(formData: FormData) {
       email,
       userId: linkedUserId,
       role: "member",
+      isGuest: parsed.data.isGuest ?? false,
       avatarColor:
         parsed.data.avatarColor ??
         AVATAR_COLORS[memberCount % AVATAR_COLORS.length],
@@ -199,11 +291,16 @@ export async function updateMemberAction(formData: FormData) {
     return { error: "Only the group owner can edit members." };
   }
 
+  const isGuestRaw = formData.get("isGuest");
   const parsed = updateMemberSchema.safeParse({
     memberId: formData.get("memberId"),
     displayName: formData.get("displayName"),
     email: formData.get("email") ?? "",
     avatarColor: formData.get("avatarColor") ?? undefined,
+    isGuest:
+      isGuestRaw === null
+        ? undefined
+        : isGuestRaw === "1" || isGuestRaw === "true",
   });
 
   if (!parsed.success) {
@@ -250,6 +347,9 @@ export async function updateMemberAction(formData: FormData) {
       email: member.role === "owner" ? member.email : email,
       userId: linkedUserId,
       avatarColor: parsed.data.avatarColor ?? member.avatarColor,
+      ...(parsed.data.isGuest === undefined
+        ? {}
+        : { isGuest: member.role === "owner" ? false : parsed.data.isGuest }),
     },
   });
 
@@ -469,7 +569,11 @@ export async function createGameAction(formData: FormData) {
 
   revalidatePath("/games");
   revalidatePath("/play");
-  return { success: true, gameId: game.id };
+  return {
+    success: true,
+    gameId: game.id,
+    game: { id: game.id, name: game.name, category: game.category },
+  };
 }
 
 export async function searchGamesAction(query: string) {
@@ -497,39 +601,26 @@ export async function searchGamesAction(query: string) {
 export async function recordSessionAction(formData: FormData) {
   const { session, family } = await requireFamilyAccess();
 
-  const participantIds = formData.getAll("participantIds").map(String);
-  const participants = participantIds.map((id) => {
-    const rawScore = formData.get(`score_${id}`);
-    const score =
-      rawScore === null || String(rawScore).trim() === ""
-        ? null
-        : Number(rawScore);
-    return {
-      familyMemberId: id,
-      score: Number.isFinite(score as number) ? (score as number) : null,
-    };
-  });
-
-  const parsed = recordSessionSchema.safeParse({
-    familyId: family.id,
-    gameId: formData.get("gameId"),
-    playedAt: formData.get("playedAt"),
-    notes: formData.get("notes") ?? "",
-    winnerId: formData.get("winnerId"),
-    participants,
-  });
-
+  const parsed = parseSessionForm(formData, family.id);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  if (
-    !parsed.data.participants.some(
-      (p) => p.familyMemberId === parsed.data.winnerId,
-    )
-  ) {
-    return { error: "Winner must be one of the participants." };
+  const scores: Record<string, number | null> = {};
+  const placements: Record<string, number | null> = {};
+  for (const p of parsed.data.participants) {
+    scores[p.familyMemberId] = p.score ?? null;
+    placements[p.familyMemberId] = p.placement ?? null;
   }
+
+  const outcomes = resolveOutcomes({
+    mode: parsed.data.outcomeMode,
+    participantIds: parsed.data.participants.map((p) => p.familyMemberId),
+    winnerIds: parsed.data.winnerIds,
+    scores,
+    placements,
+  });
+  if (outcomes.error) return { error: outcomes.error };
 
   const [game, members] = await Promise.all([
     prisma.game.findUnique({ where: { id: parsed.data.gameId } }),
@@ -559,23 +650,45 @@ export async function recordSessionAction(formData: FormData) {
       gameNameSnapshot: game.name,
       playedAt,
       notes: parsed.data.notes || null,
+      outcomeMode: parsed.data.outcomeMode,
+      highlightNote: parsed.data.highlightNote || null,
       createdByUserId: session.user.id,
       players: {
         create: parsed.data.participants.map((p) => ({
           familyMemberId: p.familyMemberId,
           memberNameSnapshot: memberMap.get(p.familyMemberId)!.displayName,
           score: p.score ?? null,
-          isWinner: p.familyMemberId === parsed.data.winnerId,
-          placement: p.familyMemberId === parsed.data.winnerId ? 1 : null,
+          isWinner: outcomes.winners.has(p.familyMemberId),
+          placement: outcomes.placementById[p.familyMemberId] ?? null,
         })),
       },
     },
   });
 
+  const image = formData.get("highlightImage");
+  if (image instanceof File && image.size > 0) {
+    try {
+      const key = await saveHighlightImage({
+        familyId: family.id,
+        sessionId: created.id,
+        file: image,
+      });
+      await prisma.gameSession.update({
+        where: { id: created.id },
+        data: { highlightImageKey: key },
+      });
+    } catch (error) {
+      console.error("[highlight-upload]", error);
+    }
+  }
+
+  await evaluateAchievementsForSession(created.id);
+
   revalidatePath("/dashboard");
   revalidatePath("/history");
   revalidatePath("/play");
-  redirect(`/history/${created.id}`);
+  revalidatePath("/reports");
+  redirect(`/history/${created.id}?recorded=1`);
 }
 
 export async function updateSessionAction(sessionId: string, formData: FormData) {
@@ -600,31 +713,26 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
     };
   }
 
-  const participantIds = formData.getAll("participantIds").map(String);
-  const participants = participantIds.map((id) => {
-    const rawScore = formData.get(`score_${id}`);
-    const score =
-      rawScore === null || String(rawScore).trim() === ""
-        ? null
-        : Number(rawScore);
-    return {
-      familyMemberId: id,
-      score: Number.isFinite(score as number) ? (score as number) : null,
-    };
-  });
-
-  const parsed = recordSessionSchema.safeParse({
-    familyId: family.id,
-    gameId: formData.get("gameId"),
-    playedAt: formData.get("playedAt"),
-    notes: formData.get("notes") ?? "",
-    winnerId: formData.get("winnerId"),
-    participants,
-  });
-
+  const parsed = parseSessionForm(formData, family.id);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
+
+  const scores: Record<string, number | null> = {};
+  const placements: Record<string, number | null> = {};
+  for (const p of parsed.data.participants) {
+    scores[p.familyMemberId] = p.score ?? null;
+    placements[p.familyMemberId] = p.placement ?? null;
+  }
+
+  const outcomes = resolveOutcomes({
+    mode: parsed.data.outcomeMode,
+    participantIds: parsed.data.participants.map((p) => p.familyMemberId),
+    winnerIds: parsed.data.winnerIds,
+    scores,
+    placements,
+  });
+  if (outcomes.error) return { error: outcomes.error };
 
   const [game, members] = await Promise.all([
     prisma.game.findUnique({ where: { id: parsed.data.gameId } }),
@@ -656,33 +764,144 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
         gameNameSnapshot: game.name,
         playedAt,
         notes: parsed.data.notes || null,
+        outcomeMode: parsed.data.outcomeMode,
+        highlightNote: parsed.data.highlightNote || null,
         players: {
           create: parsed.data.participants.map((p) => ({
             familyMemberId: p.familyMemberId,
             memberNameSnapshot: memberMap.get(p.familyMemberId)!.displayName,
             score: p.score ?? null,
-            isWinner: p.familyMemberId === parsed.data.winnerId,
-            placement: p.familyMemberId === parsed.data.winnerId ? 1 : null,
+            isWinner: outcomes.winners.has(p.familyMemberId),
+            placement: outcomes.placementById[p.familyMemberId] ?? null,
           })),
         },
       },
     }),
   ]);
 
+  const image = formData.get("highlightImage");
+  if (image instanceof File && image.size > 0) {
+    try {
+      if (existing.highlightImageKey) {
+        try {
+          await fs.unlink(resolveDataKey(existing.highlightImageKey));
+        } catch {
+          /* ignore missing */
+        }
+      }
+      const key = await saveHighlightImage({
+        familyId: family.id,
+        sessionId,
+        file: image,
+      });
+      await prisma.gameSession.update({
+        where: { id: sessionId },
+        data: { highlightImageKey: key },
+      });
+    } catch (error) {
+      console.error("[highlight-upload]", error);
+    }
+  }
+
+  await evaluateAchievementsForSession(sessionId);
+
   revalidatePath("/dashboard");
   revalidatePath("/history");
   revalidatePath(`/history/${sessionId}`);
+  revalidatePath("/reports");
   redirect(`/history/${sessionId}`);
 }
 
-export async function deleteSessionAction(sessionId: string) {
+export async function setIncludeGuestsAction(include: boolean) {
+  await requireFamilyAccess();
+  const jar = await cookies();
+  jar.set(INCLUDE_GUESTS_COOKIE, include ? "1" : "0", {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+  });
+  revalidatePath("/dashboard");
+  revalidatePath("/reports");
+  revalidatePath("/members");
+}
+
+export async function updateSessionHighlightAction(
+  sessionId: string,
+  formData: FormData,
+) {
+  const { session, family, isOwner } = await requireFamilyAccess();
+  const existing = await prisma.gameSession.findFirst({
+    where: { id: sessionId, familyId: family.id },
+  });
+  if (!existing) return { error: "Session not found." };
+  if (
+    !canManageSession({
+      isOwner,
+      userId: session.user.id,
+      createdByUserId: existing.createdByUserId,
+      createdAt: existing.createdAt,
+    })
+  ) {
+    return { error: "You can’t edit this highlight." };
+  }
+
+  const note = String(formData.get("highlightNote") ?? "").trim().slice(0, 2000);
+  const removeImage = formData.get("removeImage") === "1";
+  let highlightImageKey = existing.highlightImageKey;
+
+  if (removeImage && highlightImageKey) {
+    try {
+      await fs.unlink(resolveDataKey(highlightImageKey));
+    } catch {
+      /* ignore */
+    }
+    highlightImageKey = null;
+  }
+
+  const image = formData.get("highlightImage");
+  if (image instanceof File && image.size > 0) {
+    try {
+      if (highlightImageKey) {
+        try {
+          await fs.unlink(resolveDataKey(highlightImageKey));
+        } catch {
+          /* ignore */
+        }
+      }
+      highlightImageKey = await saveHighlightImage({
+        familyId: family.id,
+        sessionId,
+        file: image,
+      });
+    } catch (error) {
+      return {
+        error:
+          error instanceof Error ? error.message : "Could not save photo.",
+      };
+    }
+  }
+
+  await prisma.gameSession.update({
+    where: { id: sessionId },
+    data: {
+      highlightNote: note || null,
+      highlightImageKey,
+    },
+  });
+
+  revalidatePath(`/history/${sessionId}`);
+  revalidatePath("/history");
+  return { success: true };
+}
+
+async function deleteSessionInternal(sessionId: string) {
   const { session, family, isOwner } = await requireFamilyAccess();
 
   const existing = await prisma.gameSession.findFirst({
     where: { id: sessionId, familyId: family.id },
   });
   if (!existing) {
-    throw new Error("Session not found.");
+    return { error: "Session not found." };
   }
 
   if (
@@ -693,15 +912,37 @@ export async function deleteSessionAction(sessionId: string) {
       createdAt: existing.createdAt,
     })
   ) {
-    throw new Error(
-      "Only owners can delete after the 15-minute grace period for the person who recorded it.",
-    );
+    return {
+      error:
+        "Only owners can delete after the 15-minute grace period for the person who recorded it.",
+    };
+  }
+
+  if (existing.highlightImageKey) {
+    try {
+      await fs.unlink(resolveDataKey(existing.highlightImageKey));
+    } catch {
+      /* ignore */
+    }
   }
 
   await prisma.gameSession.delete({ where: { id: sessionId } });
   revalidatePath("/dashboard");
   revalidatePath("/history");
+  revalidatePath("/reports");
+  revalidatePath("/play");
+  return { success: true as const };
+}
+
+export async function deleteSessionAction(sessionId: string) {
+  const result = await deleteSessionInternal(sessionId);
+  if (result.error) throw new Error(result.error);
   redirect("/history");
+}
+
+/** Soft undo after recording — no redirect. */
+export async function undoRecordedSessionAction(sessionId: string) {
+  return deleteSessionInternal(sessionId);
 }
 
 export async function setMemberRoleAction(

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OUTCOME_MODES } from "@/lib/outcome";
 
 export const createFamilySchema = z.object({
   name: z.string().trim().min(1, "Group name is required").max(80),
@@ -20,6 +21,7 @@ export const addMemberSchema = z.object({
     .optional()
     .or(z.literal("")),
   avatarColor: z.string().optional(),
+  isGuest: z.boolean().optional(),
 });
 
 export const updateMemberSchema = z.object({
@@ -32,6 +34,7 @@ export const updateMemberSchema = z.object({
     .optional()
     .or(z.literal("")),
   avatarColor: z.string().optional(),
+  isGuest: z.boolean().optional(),
 });
 
 export const createGameSchema = z.object({
@@ -47,15 +50,18 @@ export const recordSessionSchema = z.object({
   gameId: z.string().min(1),
   playedAt: z.string().min(1),
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
-  winnerId: z.string().min(1, "Pick a winner"),
+  outcomeMode: z.enum(OUTCOME_MODES).default("winner"),
+  winnerIds: z.array(z.string()).default([]),
   participants: z
     .array(
       z.object({
         familyMemberId: z.string().min(1),
         score: z.coerce.number().optional().nullable(),
+        placement: z.coerce.number().int().min(1).optional().nullable(),
       }),
     )
     .min(2, "Select at least 2 players"),
+  highlightNote: z.string().trim().max(2000).optional().or(z.literal("")),
 });
 
 export const GAME_CATEGORIES = [

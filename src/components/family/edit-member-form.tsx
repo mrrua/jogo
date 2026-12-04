@@ -23,6 +23,7 @@ type Props = {
     role: string;
     userId: string | null;
     retiredAt: Date | string | null;
+    isGuest: boolean;
   };
   gamesPlayed: number;
   canEditEmail: boolean;
@@ -42,9 +43,11 @@ export function EditMemberForm({
   const [name, setName] = useState(member.displayName);
   const [email, setEmail] = useState(member.email ?? "");
   const [color, setColor] = useState(member.avatarColor);
+  const [isGuest, setIsGuest] = useState(member.isGuest);
   const retired = Boolean(member.retiredAt);
   const isCoOwner = member.role === "owner" && !isPrimaryMember;
   const isRegularMember = member.role !== "owner";
+  const canBeGuest = !isPrimaryMember && member.role !== "owner";
 
   async function onSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -56,6 +59,7 @@ export function EditMemberForm({
     formData.set("displayName", name);
     formData.set("email", email);
     formData.set("avatarColor", color);
+    formData.set("isGuest", canBeGuest && isGuest ? "1" : "0");
     const result = await updateMemberAction(formData);
     setPending(false);
     if (result?.error) {
@@ -190,6 +194,28 @@ export function EditMemberForm({
           <AvatarColorPicker value={color} onChange={setColor} />
         </div>
       </div>
+
+      <label
+        className={`flex items-start gap-2 text-sm ${
+          canBeGuest ? "" : "opacity-60"
+        }`}
+      >
+        <input
+          type="checkbox"
+          className="mt-0.5 rounded border-[var(--color-border)]"
+          checked={canBeGuest && isGuest}
+          disabled={!canBeGuest || pending}
+          onChange={(e) => setIsGuest(e.target.checked)}
+        />
+        <span>
+          Guest (not auto-selected for new games)
+          {!canBeGuest && (
+            <span className="block text-xs text-[var(--color-muted)]">
+              Owners can’t be guests.
+            </span>
+          )}
+        </span>
+      </label>
 
       {!isPrimaryMember && (
         <div className="rounded-xl border border-[var(--color-border)] p-3 space-y-2">

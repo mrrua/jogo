@@ -3,8 +3,11 @@ import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { EditMemberForm } from "@/components/family/edit-member-form";
 import { Avatar } from "@/components/ui/avatar";
+import { cookies } from "next/headers";
+import { getMemberAchievements } from "@/lib/achievements";
+import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { requireFamilyAccess } from "@/lib/session";
-import { getPlayerStats } from "@/lib/stats";
+import { getHeadToHead, getPlayerStats } from "@/lib/stats";
 import { formatWinPct } from "@/lib/utils";
 
 export const metadata = { title: "Player" };
@@ -15,13 +18,28 @@ export default async function PlayerPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { family, isOwner } = await requireFamilyAccess();
+  const { family, membership, isOwner } = await requireFamilyAccess();
   const stats = await getPlayerStats(id);
 
   if (!stats || stats.member.familyId !== family.id) notFound();
 
   const retired = Boolean(stats.member.retiredAt);
   const isPrimaryMember = stats.member.userId === family.ownerUserId;
+  const viewingSelf = membership.id === stats.member.id;
+  const includeGuests = parseIncludeGuests(
+    (await cookies()).get(INCLUDE_GUESTS_COOKIE)?.value,
+  );
+  const [achievements, h2hRows] = await Promise.all([
+    getMemberAchievements(stats.member.id),
+    viewingSelf
+      ? Promise.resolve([])
+      : getHeadToHead(family.id, membership.id, {
+          // Always include the guest being viewed
+          includeGuests: includeGuests || stats.member.isGuest,
+          againstMemberId: stats.member.id,
+        }),
+  ]);
+  const h2h = h2hRows[0] ?? null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -49,6 +67,7 @@ export default async function PlayerPage({
                 ? ` · ${stats.currentStreak}-game streak`
                 : ""}
               {retired ? " · retired" : ""}
+              {stats.member.isGuest ? " · guest" : ""}
             </p>
           </div>
         </div>
@@ -68,6 +87,7 @@ export default async function PlayerPage({
               role: stats.member.role,
               userId: stats.member.userId,
               retiredAt: stats.member.retiredAt,
+              isGuest: stats.member.isGuest,
             }}
             gamesPlayed={stats.played}
             canEditEmail={!isPrimaryMember && stats.member.role !== "owner"}
@@ -91,6 +111,66 @@ export default async function PlayerPage({
           <p className="text-xs text-[var(--color-muted)]">Played</p>
           <p className="stat-number text-3xl mt-1">{stats.played}</p>
         </div>
+      </section>
+
+      {!viewingSelf && (
+        <section className="neon-panel rounded-3xl p-5">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3 text-[var(--color-cyan)]">
+            vs you
+          </h2>
+          {h2h ? (
+            <div className="flex items-end justify-between gap-3">
+              <p className="font-[family-name:var(--font-display)] text-3xl">
+                <span className="text-[var(--color-teal)]">
+                  You {h2h.yourWins}
+                </span>
+                <span className="text-[var(--color-muted)] font-sans text-xl">
+                  {" – "}
+                </span>
+                <span className="text-[var(--color-amber)]">
+                  {h2h.theirWins} {stats.member.displayName}
+                </span>
+              </p>
+              <p className="text-sm text-[var(--color-muted)]">
+                {h2h.meetings} shared game{h2h.meetings === 1 ? "" : "s"}
+              </p>
+            </div>
+          ) : (
+            <p className="text-[var(--color-muted)]">
+              You haven’t played together yet.
+            </p>
+          )}
+        </section>
+      )}
+
+      <section>
+        <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
+          Achievements
+        </h2>
+        {achievements.length === 0 ? (
+          <p className="text-[var(--color-muted)]">
+            No achievements unlocked yet.
+          </p>
+        ) : (
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {achievements.map((a) => (
+              <li
+                key={a.id}
+                className="rounded-2xl neon-panel px-4 py-3"
+              >
+                <p className="font-semibold text-[var(--color-amber)]">
+                  {a.rule?.title ?? a.ruleId}
+                </p>
+                <p className="text-sm text-[var(--color-muted)]">
+                  {a.rule?.description}
+                </p>
+                <p className="mt-1 text-xs text-[var(--color-muted)]">
+                  {format(a.unlockedAt, "MMM d, yyyy")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section>

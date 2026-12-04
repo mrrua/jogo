@@ -4,7 +4,11 @@ import {
   GameStreakLeaderboard,
   Leaderboard,
 } from "@/components/stats/leaderboard";
+import { cookies } from "next/headers";
+import { GuestStatsToggle } from "@/components/stats/guest-toggle";
 import { Avatar } from "@/components/ui/avatar";
+import { getRecentFamilyAchievements } from "@/lib/achievements";
+import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { competitionRank, rankLabel } from "@/lib/ranking";
 import { requireFamilyAccess } from "@/lib/session";
 import { getFamilyDashboardStats, MIN_GAMES_FOR_WIN_PCT } from "@/lib/stats";
@@ -14,7 +18,13 @@ export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const { family } = await requireFamilyAccess();
-  const stats = await getFamilyDashboardStats(family.id);
+  const includeGuests = parseIncludeGuests(
+    (await cookies()).get(INCLUDE_GUESTS_COOKIE)?.value,
+  );
+  const [stats, achievements] = await Promise.all([
+    getFamilyDashboardStats(family.id, { includeGuests }),
+    getRecentFamilyAchievements(family.id, 6),
+  ]);
   const maxPlayed = stats.mostPlayed[0]?.count ?? 1;
   const hot = stats.hotStreak;
   const mostPlayedScores = stats.mostPlayed.map((g) => g.count);
@@ -35,7 +45,8 @@ export default async function DashboardPage() {
               : `${stats.totalGames} game${stats.totalGames === 1 ? "" : "s"} logged. Who’s got bragging rights?`}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <GuestStatsToggle includeGuests={includeGuests} />
           <Link
             href="/reports"
             className="inline-flex h-12 items-center justify-center rounded-xl border border-[var(--color-border)] px-5 font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)]/50 transition"
@@ -50,6 +61,58 @@ export default async function DashboardPage() {
           </Link>
         </div>
       </header>
+
+      {stats.totalGames === 0 && (
+        <section className="neon-panel neon-panel-hot rounded-3xl p-5 sm:p-6 animate-float-in">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-amber)]">
+            Start your rivalry in 3 steps
+          </h2>
+          <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+            {[
+              {
+                n: 1,
+                title: "Invite",
+                body: "Share a join link or add the people who play with you.",
+                href: "/members",
+                cta: "Add players →",
+              },
+              {
+                n: 2,
+                title: "Record 3 games",
+                body: "Pick a game, choose players, and mark who won.",
+                href: "/play",
+                cta: "Record a game →",
+              },
+              {
+                n: 3,
+                title: "See the rivalry",
+                body: "Streaks, champions, and head-to-heads light up here.",
+                href: "/reports",
+                cta: "Peek at reports →",
+              },
+            ].map((step) => (
+              <li
+                key={step.n}
+                className="rounded-2xl bg-white/[0.03] border border-white/5 p-4"
+              >
+                <p className="stat-number text-3xl text-[var(--color-teal)]">
+                  {step.n}
+                </p>
+                <p className="mt-1 font-semibold">{step.title}</p>
+                <p className="mt-1 text-sm text-[var(--color-muted)]">
+                  {step.body}
+                </p>
+                <Link
+                  href={step.href}
+                  className="mt-3 inline-block text-sm font-semibold text-[var(--color-teal)]"
+                >
+                  {step.cta}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className="grid gap-4 sm:grid-cols-3 animate-float-in [animation-delay:80ms]">
         <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
@@ -85,6 +148,34 @@ export default async function DashboardPage() {
           )}
         </div>
       </section>
+
+      {achievements.length > 0 && (
+        <section>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3 text-[var(--color-amber)]">
+            Recent achievements
+          </h2>
+          <ul className="flex gap-3 overflow-x-auto pb-2">
+            {achievements.map((a) => (
+              <li key={a.id} className="shrink-0">
+                <Link
+                  href={`/players/${a.memberId}`}
+                  className="flex items-center gap-3 rounded-2xl neon-panel px-4 py-3 hover:border-[var(--color-amber)]/50 transition"
+                >
+                  <Avatar name={a.memberName} color={a.memberColor} size="sm" />
+                  <div>
+                    <p className="font-semibold text-[var(--color-amber)]">
+                      {a.rule?.title ?? a.ruleId}
+                    </p>
+                    <p className="text-xs text-[var(--color-muted)]">
+                      {a.memberName} · {format(a.unlockedAt, "MMM d")}
+                    </p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="neon-panel rounded-3xl p-5">

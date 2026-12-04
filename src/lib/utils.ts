@@ -78,3 +78,18 @@ export function memberRoleLabel(
   if (member.role === "owner") return "Co-owner";
   return "Member";
 }
+
+/** Parse a yyyy-MM-dd query value into a local Date (start or end of day). */
+export function parseDateParam(
+  value: string | string[] | null | undefined,
+  edge: "start" | "end",
+): Date | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const [y, m, d] = raw.split("-").map(Number);
+  const date =
+    edge === "start"
+      ? new Date(y!, m! - 1, d!, 0, 0, 0, 0)
+      : new Date(y!, m! - 1, d!, 23, 59, 59, 999);
+  return Number.isNaN(date.getTime()) ? null : date;
+}

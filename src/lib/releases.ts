@@ -7,6 +7,20 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.7.0",
+    date: "2026-12-03",
+    title: "Guests, game modes, highlights, and achievements",
+    highlights: [
+      "Guests: add occasional players who aren’t auto-selected and can be included in stats with one toggle.",
+      "Record games by winner, by score, or by place.",
+      "Add a highlight note and photo to any game, and undo a just-recorded game.",
+      "Achievements unlock as you play and show on player pages and the dashboard.",
+      "Head-to-head “vs you” records on Reports and player pages.",
+      "Reports gain a date range and CSV export.",
+      "Dashboard teaches new groups how to get their first rivalry going.",
+    ],
+  },
+  {
     version: "0.6.0",
     date: "2026-04-02",
     title: "Landing, history faces, and richer reports",

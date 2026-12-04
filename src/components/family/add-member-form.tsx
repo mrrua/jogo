@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function AddMemberForm() {
+export function AddMemberForm({ isGuest = false }: { isGuest?: boolean }) {
+  const idPrefix = isGuest ? "guest" : "member";
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [color, setColor] = useState<string>(AVATAR_COLORS[1]);
@@ -21,6 +22,7 @@ export function AddMemberForm() {
     setError(null);
     const formData = new FormData(e.currentTarget);
     formData.set("avatarColor", color);
+    if (isGuest) formData.set("isGuest", "1");
     const result = await addMemberAction(formData);
     setPending(false);
     if (result?.error) {
@@ -35,30 +37,37 @@ export function AddMemberForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <Label htmlFor="displayName">Name</Label>
+        <Label htmlFor={`${idPrefix}-displayName`}>Name</Label>
         <Input
-          id="displayName"
+          id={`${idPrefix}-displayName`}
           name="displayName"
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <div>
-        <Label htmlFor="email">Invite email (optional)</Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          placeholder="When they sign up, they’ll join this group"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <p className="mt-1 text-xs text-[var(--color-muted)]">
-          Optional for kids. Add one for people who should see shared history
-          after they create an account.
+      {isGuest ? (
+        <p className="text-xs text-[var(--color-muted)]">
+          Guests don’t need an account. They’re left out of new-game
+          pre-selection and stats unless you include them.
         </p>
-      </div>
+      ) : (
+        <div>
+          <Label htmlFor={`${idPrefix}-email`}>Invite email (optional)</Label>
+          <Input
+            id={`${idPrefix}-email`}
+            name="email"
+            type="email"
+            placeholder="When they sign up, they’ll join this group"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            Optional for kids. Add one for people who should see shared history
+            after they create an account.
+          </p>
+        </div>
+      )}
       <div>
         <Label>Avatar color</Label>
         <div className="mt-2">
@@ -71,7 +80,7 @@ export function AddMemberForm() {
         </p>
       )}
       <Button type="submit" disabled={pending}>
-        {pending ? "Adding…" : "Add member"}
+        {pending ? "Adding…" : isGuest ? "Add guest" : "Add member"}
       </Button>
     </form>
   );

@@ -117,6 +117,7 @@ model FamilyMember {
   email       String?
   userId      String?
   role        String    @default("member") // "owner" | "member"
+  isGuest     Boolean   @default(false)
   retiredAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -124,6 +125,7 @@ model FamilyMember {
   family          Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
   user            User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   sessionPlayers  GameSessionPlayer[]
+  achievements    AchievementUnlock[]
 
   @@unique([familyId, email])
   @@index([userId])
@@ -151,24 +153,45 @@ model Game {
 }
 
 model GameSession {
-  id               String   @id @default(cuid())
-  familyId         String
-  gameId           String
-  gameNameSnapshot String
-  playedAt         DateTime
-  notes            String?
-  createdByUserId  String
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                 String   @id @default(cuid())
+  familyId           String
+  gameId             String
+  gameNameSnapshot   String
+  playedAt           DateTime
+  notes              String?
+  outcomeMode        String   @default("winner") // "winner" | "score" | "place"
+  highlightNote      String?  @db.Text
+  highlightImageKey  String?
+  createdByUserId    String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  family    Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  game      Game                @relation(fields: [gameId], references: [id])
-  createdBy User                @relation("SessionCreator", fields: [createdByUserId], references: [id])
-  players   GameSessionPlayer[]
+  family       Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  game         Game                @relation(fields: [gameId], references: [id])
+  createdBy    User                @relation("SessionCreator", fields: [createdByUserId], references: [id])
+  players      GameSessionPlayer[]
+  achievements AchievementUnlock[]
 
   @@index([familyId, playedAt])
   @@index([gameId])
   @@map("game_session")
+}
+
+model AchievementUnlock {
+  id             String   @id @default(cuid())
+  familyId       String
+  familyMemberId String
+  ruleId         String
+  sessionId      String?
+  unlockedAt     DateTime @default(now())
+
+  member  FamilyMember @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+  session GameSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@unique([familyMemberId, ruleId])
+  @@index([familyId])
+  @@index([sessionId])
+  @@map("achievement_unlock")
 }
 
 model GameSessionPlayer {

@@ -73,8 +73,10 @@ function computeCurrentStreak(
 
 export async function getFamilyDashboardStats(
   familyId: string,
+  options?: { includeGuests?: boolean },
 ): Promise<FamilyDashboardStats> {
-  const [sessions, members] = await Promise.all([
+  const includeGuests = options?.includeGuests ?? false;
+  const [sessions, allMembers] = await Promise.all([
     prisma.gameSession.findMany({
       where: { familyId },
       include: {
@@ -88,6 +90,9 @@ export async function getFamilyDashboardStats(
       orderBy: { displayName: "asc" },
     }),
   ]);
+  const members = includeGuests
+    ? allMembers
+    : allMembers.filter((m) => !m.isGuest);
 
   const gameCounts = new Map<string, { name: string; count: number }>();
   const winsByGame = new Map<
@@ -479,19 +484,118 @@ export type ReportStats = {
   } | null;
 };
 
-export async function getReportStats(familyId: string): Promise<ReportStats> {
-  const [stats, sessions] = await Promise.all([
-    getFamilyDashboardStats(familyId),
+export type HeadToHeadRow = {
+  memberId: string;
+  displayName: string;
+  avatarColor: string;
+  meetings: number;
+  theirWins: number;
+  yourWins: number;
+};
+
+export async function getHeadToHead(
+  familyId: string,
+  viewerMemberId: string,
+  options?: { includeGuests?: boolean; againstMemberId?: string },
+): Promise<HeadToHeadRow[]> {
+  const includeGuests = options?.includeGuests ?? false;
+  const [sessions, members] = await Promise.all([
     prisma.gameSession.findMany({
       where: { familyId },
+      include: { players: true },
+    }),
+    prisma.familyMember.findMany({ where: { familyId } }),
+  ]);
+
+  const memberMap = new Map(members.map((m) => [m.id, m]));
+  const rows = new Map<
+    string,
+    { meetings: number; theirWins: number; yourWins: number }
+  >();
+
+  for (const session of sessions) {
+    const you = session.players.find((p) => p.familyMemberId === viewerMemberId);
+    if (!you) continue;
+    for (const other of session.players) {
+      if (other.familyMemberId === viewerMemberId) continue;
+      if (
+        options?.againstMemberId &&
+        other.familyMemberId !== options.againstMemberId
+      ) {
+        continue;
+      }
+      const meta = memberMap.get(other.familyMemberId);
+      if (!meta) continue;
+      if (!includeGuests && meta.isGuest) continue;
+      const entry = rows.get(other.familyMemberId) ?? {
+        meetings: 0,
+        theirWins: 0,
+        yourWins: 0,
+      };
+      entry.meetings += 1;
+      if (you.isWinner) entry.yourWins += 1;
+      if (other.isWinner) entry.theirWins += 1;
+      rows.set(other.familyMemberId, entry);
+    }
+  }
+
+  return [...rows.entries()]
+    .map(([memberId, stats]) => {
+      const m = memberMap.get(memberId)!;
+      return {
+        memberId,
+        displayName: m.displayName,
+        avatarColor: m.avatarColor,
+        ...stats,
+      };
+    })
+    .filter((r) => r.meetings > 0)
+    .sort(
+      (a, b) =>
+        b.meetings - a.meetings ||
+        a.displayName.localeCompare(b.displayName),
+    );
+}
+
+export async function getReportStats(
+  familyId: string,
+  options?: {
+    includeGuests?: boolean;
+    from?: Date | null;
+    to?: Date | null;
+  },
+): Promise<ReportStats> {
+  const includeGuests = options?.includeGuests ?? false;
+  const from = options?.from ?? null;
+  const to = options?.to ?? null;
+
+  const dateFilter =
+    from || to
+      ? {
+          playedAt: {
+            ...(from ? { gte: from } : {}),
+            ...(to ? { lte: to } : {}),
+          },
+        }
+      : {};
+
+  const [members, sessions] = await Promise.all([
+    prisma.familyMember.findMany({ where: { familyId } }),
+    prisma.gameSession.findMany({
+      where: { familyId, ...dateFilter },
       include: { players: true },
       orderBy: { playedAt: "desc" },
     }),
   ]);
+  const memberMeta = new Map(members.map((m) => [m.id, m]));
+  const guestSet = new Set(
+    members.filter((m) => m.isGuest).map((m) => m.id),
+  );
 
   const gameCounts = new Map<string, { gameId: string; name: string; count: number }>();
   const nightsMap = new Map<string, ReportNight>();
   const calendarMap = new Map<string, number>();
+  const memberAgg = new Map<string, { played: number; wins: number }>();
   const pairwise = new Map<
     string,
     {
@@ -531,11 +635,34 @@ export async function getReportStats(familyId: string): Promise<ReportStats> {
     });
     nightsMap.set(dateKey, night);
 
+    for (const player of session.players) {
+      if (!includeGuests && guestSet.has(player.familyMemberId)) continue;
+      const agg = memberAgg.get(player.familyMemberId) ?? {
+        played: 0,
+        wins: 0,
+      };
+      agg.played += 1;
+      if (player.isWinner) agg.wins += 1;
+      memberAgg.set(player.familyMemberId, agg);
+    }
+
     const winnerId = winner?.familyMemberId;
     for (let i = 0; i < session.players.length; i += 1) {
       for (let j = i + 1; j < session.players.length; j += 1) {
         const left = session.players[i]!;
         const right = session.players[j]!;
+        if (
+          !includeGuests &&
+          (guestSet.has(left.familyMemberId) ||
+            guestSet.has(right.familyMemberId))
+        ) {
+          continue;
+        }
+        // Only count decisive H2H (one of the pair won)
+        const leftWon = left.familyMemberId === winnerId;
+        const rightWon = right.familyMemberId === winnerId;
+        if (!leftWon && !rightWon) continue;
+
         const ordered =
           left.familyMemberId < right.familyMemberId
             ? [left, right]
@@ -562,15 +689,26 @@ export async function getReportStats(familyId: string): Promise<ReportStats> {
     }
   }
 
-  // Build calendar for last 12 weeks (local dates)
+  // Build calendar for last 12 weeks (local dates), or range span if filtered
   const calendarDays: { dateKey: string; count: number }[] = [];
-  const today = new Date();
-  today.setHours(12, 0, 0, 0);
-  for (let i = 83; i >= 0; i -= 1) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const dateKey = localDateKey(d);
-    calendarDays.push({ dateKey, count: calendarMap.get(dateKey) ?? 0 });
+  if (from || to) {
+    const start = from ? new Date(from) : new Date(sessions.at(-1)?.playedAt ?? Date.now());
+    const end = to ? new Date(to) : new Date();
+    start.setHours(12, 0, 0, 0);
+    end.setHours(12, 0, 0, 0);
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const dateKey = localDateKey(d);
+      calendarDays.push({ dateKey, count: calendarMap.get(dateKey) ?? 0 });
+    }
+  } else {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    for (let i = 83; i >= 0; i -= 1) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const dateKey = localDateKey(d);
+      calendarDays.push({ dateKey, count: calendarMap.get(dateKey) ?? 0 });
+    }
   }
 
   const topRivalryEntry = [...pairwise.values()]
@@ -581,22 +719,28 @@ export async function getReportStats(familyId: string): Promise<ReportStats> {
         Math.abs(b.aWins - b.bWins) - Math.abs(a.aWins - a.bWins),
     )[0];
 
-  return {
-    totalGames: stats.totalGames,
-    memberBreakdown: stats.memberStats
-      .filter((m) => m.played > 0)
-      .sort(
-        (a, b) =>
-          b.wins - a.wins || a.displayName.localeCompare(b.displayName),
-      )
-      .map((m) => ({
-        memberId: m.memberId,
+  const memberBreakdown = [...memberAgg.entries()]
+    .map(([memberId, agg]) => {
+      const m = memberMeta.get(memberId);
+      if (!m) return null;
+      return {
+        memberId,
         displayName: m.displayName,
         avatarColor: m.avatarColor,
-        played: m.played,
-        wins: m.wins,
-        winPct: m.winPct,
-      })),
+        played: agg.played,
+        wins: agg.wins,
+        winPct: agg.played === 0 ? 0 : agg.wins / agg.played,
+      };
+    })
+    .filter((m): m is NonNullable<typeof m> => m != null)
+    .sort(
+      (a, b) =>
+        b.wins - a.wins || a.displayName.localeCompare(b.displayName),
+    );
+
+  return {
+    totalGames: sessions.length,
+    memberBreakdown,
     gameBreakdown: [...gameCounts.values()].sort((a, b) =>
       a.name.localeCompare(b.name),
     ),

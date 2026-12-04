@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { RecordGameForm } from "@/components/play/record-game-form";
 import { prisma } from "@/lib/db";
+import { isOutcomeMode } from "@/lib/outcome";
 import { canManageSession } from "@/lib/permissions";
 import { requireFamilyAccess } from "@/lib/session";
 
@@ -45,10 +46,10 @@ export default async function EditSessionPage({
     redirect(`/history/${id}`);
   }
 
-  const winner = gameSession.players.find((p) => p.isWinner);
+  const winners = gameSession.players.filter((p) => p.isWinner);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <div>
         <Link
           href={`/history/${id}`}
@@ -71,16 +72,22 @@ export default async function EditSessionPage({
           id: m.id,
           displayName: m.displayName,
           avatarColor: m.avatarColor,
+          isGuest: m.isGuest,
         }))}
         initial={{
           id: gameSession.id,
           gameId: gameSession.gameId,
           playedAt: toLocalInputValue(gameSession.playedAt),
           notes: gameSession.notes ?? "",
-          winnerId: winner?.familyMemberId ?? "",
+          highlightNote: gameSession.highlightNote ?? "",
+          outcomeMode: isOutcomeMode(gameSession.outcomeMode)
+            ? gameSession.outcomeMode
+            : "winner",
+          winnerIds: winners.map((w) => w.familyMemberId),
           participants: gameSession.players.map((p) => ({
             familyMemberId: p.familyMemberId,
             score: p.score,
+            placement: p.placement,
           })),
         }}
       />

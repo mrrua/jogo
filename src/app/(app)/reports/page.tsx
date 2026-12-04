@@ -2,15 +2,43 @@ import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { ActivityCalendar } from "@/components/stats/activity-calendar";
 import { PieChart } from "@/components/stats/pie-chart";
+import { cookies } from "next/headers";
+import { GuestStatsToggle } from "@/components/stats/guest-toggle";
+import { Avatar } from "@/components/ui/avatar";
+import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { requireFamilyAccess } from "@/lib/session";
-import { getReportStats } from "@/lib/stats";
-import { formatWinPct } from "@/lib/utils";
+import { getHeadToHead, getReportStats } from "@/lib/stats";
+import { formatWinPct, parseDateParam } from "@/lib/utils";
 
 export const metadata = { title: "Reports" };
 
-export default async function ReportsPage() {
-  const { family } = await requireFamilyAccess();
-  const report = await getReportStats(family.id);
+export default async function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string | string[]; to?: string | string[] }>;
+}) {
+  const { family, membership } = await requireFamilyAccess();
+  const sp = await searchParams;
+  const includeGuests = parseIncludeGuests(
+    (await cookies()).get(INCLUDE_GUESTS_COOKIE)?.value,
+  );
+  const from = parseDateParam(sp.from, "start");
+  const to = parseDateParam(sp.to, "end");
+  const fromValue = from ? format(from, "yyyy-MM-dd") : "";
+  const toValue = to ? format(to, "yyyy-MM-dd") : "";
+  const hasRange = Boolean(from || to);
+
+  const [report, headToHead] = await Promise.all([
+    getReportStats(family.id, { includeGuests, from, to }),
+    getHeadToHead(family.id, membership.id, { includeGuests }),
+  ]);
+
+  const exportParams = new URLSearchParams();
+  if (fromValue) exportParams.set("from", fromValue);
+  if (toValue) exportParams.set("to", toValue);
+  const exportHref = `/api/export/sessions.csv${
+    exportParams.size > 0 ? `?${exportParams.toString()}` : ""
+  }`;
 
   const winsSlices = report.memberBreakdown.map((m) => ({
     label: m.displayName,
@@ -48,6 +76,69 @@ export default async function ReportsPage() {
         </p>
       </header>
 
+      <section className="neon-panel rounded-3xl p-5 space-y-4">
+        <form
+          method="get"
+          className="flex flex-col gap-3 sm:flex-row sm:items-end"
+        >
+          <div className="flex-1">
+            <label
+              htmlFor="report-from"
+              className="block text-sm font-medium text-[var(--color-ink-soft)] mb-1"
+            >
+              From
+            </label>
+            <input
+              id="report-from"
+              type="date"
+              name="from"
+              defaultValue={fromValue}
+              className="w-full h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)] focus:shadow-[var(--glow-lime)]"
+            />
+          </div>
+          <div className="flex-1">
+            <label
+              htmlFor="report-to"
+              className="block text-sm font-medium text-[var(--color-ink-soft)] mb-1"
+            >
+              To
+            </label>
+            <input
+              id="report-to"
+              type="date"
+              name="to"
+              defaultValue={toValue}
+              className="w-full h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)] focus:shadow-[var(--glow-lime)]"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 transition"
+            >
+              Apply
+            </button>
+            {hasRange && (
+              <Link
+                href="/reports"
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-[var(--color-border)] px-4 text-sm font-semibold text-[var(--color-ink-soft)] hover:border-[var(--color-cyan)]/50 transition"
+              >
+                Clear
+              </Link>
+            )}
+          </div>
+        </form>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <GuestStatsToggle includeGuests={includeGuests} />
+          <a
+            href={exportHref}
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-[var(--color-cyan)]/40 px-4 text-sm font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)] hover:shadow-[var(--glow-cyan)] transition"
+          >
+            Export CSV
+          </a>
+        </div>
+      </section>
+
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
           <p className="text-sm font-bold uppercase tracking-wide opacity-70">
@@ -68,7 +159,9 @@ export default async function ReportsPage() {
           </p>
         </div>
         <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-          <p className="text-sm text-[var(--color-muted)]">Nights (12 wks)</p>
+          <p className="text-sm text-[var(--color-muted)]">
+            {hasRange ? "Nights (range)" : "Nights (12 wks)"}
+          </p>
           <p className="stat-number mt-2 text-5xl">{nightsPlayed}</p>
         </div>
       </section>
@@ -165,6 +258,75 @@ export default async function ReportsPage() {
                   </Link>
                 </li>
               ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="neon-panel rounded-3xl p-5">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-cyan)]">
+          Head-to-head vs you
+        </h2>
+        <p className="mb-4 text-sm text-[var(--color-muted)]">
+          Every game you shared with each rival (all time)
+        </p>
+        {headToHead.length === 0 ? (
+          <p className="text-sm text-[var(--color-muted)]">
+            Play a game together to start a rivalry.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {headToHead.map((row) => {
+              const leading =
+                row.yourWins > row.theirWins
+                  ? "you"
+                  : row.theirWins > row.yourWins
+                    ? "them"
+                    : "tie";
+              return (
+                <li key={row.memberId}>
+                  <Link
+                    href={`/players/${row.memberId}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] border border-white/5 px-3 py-3 hover:border-[var(--color-teal)]/50 transition"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Avatar
+                        name={row.displayName}
+                        color={row.avatarColor}
+                        size="sm"
+                      />
+                      <span className="font-semibold truncate">
+                        {row.displayName}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm tabular-nums text-right">
+                      <span
+                        className={`font-bold ${
+                          leading === "you"
+                            ? "text-[var(--color-teal)]"
+                            : "text-[var(--color-ink-soft)]"
+                        }`}
+                      >
+                        You {row.yourWins}
+                      </span>
+                      <span className="text-[var(--color-muted)]"> – </span>
+                      <span
+                        className={`font-bold ${
+                          leading === "them"
+                            ? "text-[var(--color-amber)]"
+                            : "text-[var(--color-ink-soft)]"
+                        }`}
+                      >
+                        {row.theirWins} Them
+                      </span>
+                      <span className="block text-xs text-[var(--color-muted)]">
+                        {row.meetings} shared game
+                        {row.meetings === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
