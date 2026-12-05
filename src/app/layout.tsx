@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import Script from "next/script";
 import { Outfit, Syne } from "next/font/google";
+import { BRAND } from "@/lib/brand";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import "./globals.css";
 
@@ -16,13 +17,39 @@ const syne = Syne({
   weight: ["600", "700", "800"],
 });
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl),
+  applicationName: BRAND.name,
   title: {
-    default: "Jogo — Game Night Tracker",
+    default: BRAND.title,
     template: "%s · Jogo",
   },
-  description:
-    "Track game nights, record winners, and discover friendly rivalries over time — for family, friends, work, or any group.",
+  description: BRAND.description,
+  openGraph: {
+    type: "website",
+    siteName: BRAND.name,
+    title: BRAND.title,
+    description: BRAND.description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: BRAND.title,
+    description: BRAND.description,
+  },
+  appleWebApp: {
+    capable: true,
+    title: BRAND.name,
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: BRAND.background,
+  colorScheme: "dark light",
+  viewportFit: "cover",
 };
 
 const themeBootScript = `(function(){try{var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=([^;]+)/);var t=m?decodeURIComponent(m[1]):"neon";if(t!=="neon"&&t!=="light"&&t!=="dark")t="neon";document.documentElement.setAttribute("data-theme",t);}catch(e){document.documentElement.setAttribute("data-theme","neon");}})();`;

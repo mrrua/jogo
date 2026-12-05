@@ -4,10 +4,10 @@ import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
 import { sendPasswordResetEmail } from "@/lib/email";
 
-async function linkFamilyMemberships(userId: string, email: string) {
+async function linkMemberships(userId: string, email: string) {
   const normalized = email.trim().toLowerCase();
   // Do not auto-relink retired / left members — they must rejoin via invite.
-  const matches = await prisma.familyMember.findMany({
+  const matches = await prisma.member.findMany({
     where: {
       email: normalized,
       userId: null,
@@ -17,7 +17,7 @@ async function linkFamilyMemberships(userId: string, email: string) {
 
   if (matches.length === 0) return;
 
-  await prisma.familyMember.updateMany({
+  await prisma.member.updateMany({
     where: {
       email: normalized,
       userId: null,
@@ -57,7 +57,7 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          await linkFamilyMemberships(user.id, user.email);
+          await linkMemberships(user.id, user.email);
         },
       },
     },

@@ -7,6 +7,20 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.9.0",
+    date: "2026-12-05",
+    title: "Teams, co-op, ratings, and a faster History",
+    highlights: [
+      "Team games: split players into teams and pick the winning team. Best teams and partners show on the Scoreboard and Reports.",
+      "Co-op games: record whether the group beat the game. Co-op results get their own record and stay out of head-to-head stats.",
+      "Ratings: an Elo-style rating for every player, with each game’s rating change and a rating history on player pages.",
+      "History loads 25 games at a time, filters apply as you change them, and search covers game names, notes, and highlights.",
+      "Owners can import past games from a CSV file (the same format as the Reports export), with a preview before anything is saved.",
+      "Add Jogo to your phone’s home screen with its own icon, and shared links show a proper preview card.",
+      "Games page loads much faster, plus friendlier loading and not-found pages.",
+    ],
+  },
+  {
     version: "0.8.0",
     date: "2026-12-04",
     title: "Nights, year calendar, and personal stats",

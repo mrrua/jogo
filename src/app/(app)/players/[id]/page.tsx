@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
-import { EditMemberForm } from "@/components/family/edit-member-form";
+import { EditMemberForm } from "@/components/members/edit-member-form";
 import { Avatar } from "@/components/ui/avatar";
 import { cookies } from "next/headers";
 import { getMemberAchievements } from "@/lib/achievements";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 import { getHeadToHead, getPlayerStats } from "@/lib/stats";
-import { formatWinPct } from "@/lib/utils";
+import { Sparkline } from "@/components/stats/sparkline";
+import { PROVISIONAL_GAMES, formatRatingDelta } from "@/lib/ratings";
+import { cn, formatWinPct } from "@/lib/utils";
 
 export const metadata = { title: "Player" };
 
@@ -18,13 +20,13 @@ export default async function PlayerPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { family, membership, isOwner } = await requireFamilyAccess();
+  const { group, membership, isOwner } = await requireGroupAccess();
   const stats = await getPlayerStats(id);
 
-  if (!stats || stats.member.familyId !== family.id) notFound();
+  if (!stats || stats.member.groupId !== group.id) notFound();
 
   const retired = Boolean(stats.member.retiredAt);
-  const isPrimaryMember = stats.member.userId === family.ownerUserId;
+  const isPrimaryMember = stats.member.userId === group.ownerUserId;
   const viewingSelf = membership.id === stats.member.id;
   const includeGuests = parseIncludeGuests(
     (await cookies()).get(INCLUDE_GUESTS_COOKIE)?.value,
@@ -33,7 +35,7 @@ export default async function PlayerPage({
     getMemberAchievements(stats.member.id),
     viewingSelf
       ? Promise.resolve([])
-      : getHeadToHead(family.id, membership.id, {
+      : getHeadToHead(group.id, membership.id, {
           // Always include the guest being viewed
           includeGuests: includeGuests || stats.member.isGuest,
           againstMemberId: stats.member.id,
@@ -96,7 +98,20 @@ export default async function PlayerPage({
         </section>
       )}
 
-      <section className="grid grid-cols-3 gap-3">
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-[var(--color-teal)]/40 bg-[var(--color-panel)] p-4">
+          <p className="text-xs text-[var(--color-muted)]">
+            Rating{stats.rating?.provisional ? " · provisional" : ""}
+          </p>
+          <p className="stat-number text-3xl mt-1 text-[var(--color-teal)]">
+            {stats.rating ? Math.round(stats.rating.rating) : "—"}
+          </p>
+          {stats.rating && (
+            <p className="text-xs text-[var(--color-muted)] mt-0.5">
+              Peak {Math.round(stats.rating.peak)}
+            </p>
+          )}
+        </div>
         <div className="rounded-2xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-4 shadow-[var(--glow-lime)]">
           <p className="text-xs font-bold uppercase tracking-wide opacity-70">Wins</p>
           <p className="stat-number text-3xl mt-1">{stats.wins}</p>
@@ -112,6 +127,38 @@ export default async function PlayerPage({
           <p className="stat-number text-3xl mt-1">{stats.played}</p>
         </div>
       </section>
+
+      {(stats.ratingHistory.length >= 2 || stats.coop.played > 0) && (
+        <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 space-y-3">
+          {stats.ratingHistory.length >= 2 && (
+            <div>
+              <p className="text-sm text-[var(--color-muted)] mb-2">
+                Rating over {stats.ratingHistory.length} rated games
+                {stats.rating?.provisional
+                  ? ` (settles after ${PROVISIONAL_GAMES})`
+                  : ""}
+              </p>
+              <Sparkline
+                values={stats.ratingHistory}
+                label={`${stats.member.displayName}'s rating history`}
+              />
+            </div>
+          )}
+          {stats.coop.played > 0 && (
+            <p className="text-sm">
+              <span className="text-[var(--color-muted)]">Co-op: </span>
+              <span className="font-bold text-[var(--color-teal)]">
+                {stats.coop.wins} won
+              </span>
+              <span className="text-[var(--color-muted)]">
+                {" "}
+                · {stats.coop.played - stats.coop.wins} lost (not counted in
+                wins above)
+              </span>
+            </p>
+          )}
+        </section>
+      )}
 
       {!viewingSelf && (
         <section className="neon-panel rounded-3xl p-5">
@@ -246,14 +293,28 @@ export default async function PlayerPage({
                       {row.score != null ? ` · score ${row.score}` : ""}
                     </p>
                   </div>
-                  <span
-                    className={`text-sm font-medium ${
-                      row.isWinner
-                        ? "text-[var(--color-teal)]"
-                        : "text-[var(--color-muted)]"
-                    }`}
-                  >
-                    {row.isWinner ? "Won" : "Lost"}
+                  <span className="flex items-center gap-3 shrink-0">
+                    {row.ratingDelta != null && (
+                      <span className="text-xs tabular-nums text-[var(--color-muted)]">
+                        {formatRatingDelta(row.ratingDelta)}
+                      </span>
+                    )}
+                    <span
+                      className={cn(
+                        "text-sm font-medium",
+                        row.isWinner
+                          ? "text-[var(--color-teal)]"
+                          : "text-[var(--color-muted)]",
+                      )}
+                    >
+                      {row.outcomeMode === "coop"
+                        ? row.isWinner
+                          ? "Co-op win"
+                          : "Co-op loss"
+                        : row.isWinner
+                          ? "Won"
+                          : "Lost"}
+                    </span>
                   </span>
                 </Link>
               </li>

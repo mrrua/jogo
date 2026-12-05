@@ -1,4 +1,4 @@
-import { createFamilyAction } from "@/lib/actions";
+import { createGroupAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,7 @@ export function CreateGroupForm({
   defaultDisplayName: string;
 }) {
   return (
-    <form action={createFamilyAction} className="space-y-3">
+    <form action={createGroupAction} className="space-y-3">
       <input type="hidden" name="next" value="/members" />
       <div>
         <Label htmlFor="group-name">Group name</Label>

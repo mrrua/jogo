@@ -8,13 +8,16 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { achievementById } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
-import { outcomeModeLabel, isOutcomeMode } from "@/lib/outcome";
+import { outcomeModeLabel, isOutcomeMode, teamLabel } from "@/lib/outcome";
+import { formatRatingDelta } from "@/lib/ratings";
+import { getGroupRatings } from "@/lib/stats";
+import { cn } from "@/lib/utils";
 import {
   SESSION_EDIT_GRACE_MS,
   canManageSession,
   sessionGraceRemainingMs,
 } from "@/lib/permissions";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 
 export const metadata = { title: "Session" };
 
@@ -27,13 +30,13 @@ export default async function SessionDetailPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const { family, isOwner, session: authSession } = await requireFamilyAccess();
+  const { group, isOwner, session: authSession } = await requireGroupAccess();
 
   const gameSession = await prisma.gameSession.findFirst({
-    where: { id, familyId: family.id },
+    where: { id, groupId: group.id },
     include: {
       players: {
-        include: { familyMember: true },
+        include: { member: true },
         orderBy: [{ placement: "asc" }, { isWinner: "desc" }, { score: "desc" }],
       },
       game: true,
@@ -59,12 +62,35 @@ export default async function SessionDetailPage({
     ? gameSession.outcomeMode
     : "winner";
 
-  const unlocks = await prisma.achievementUnlock.findMany({
-    where: { sessionId: gameSession.id },
-    include: {
-      member: { select: { displayName: true } },
-    },
-  });
+  const [unlocks, ratings] = await Promise.all([
+    prisma.achievementUnlock.findMany({
+      where: { sessionId: gameSession.id },
+      include: {
+        member: { select: { displayName: true } },
+      },
+    }),
+    mode === "coop" ? Promise.resolve(null) : getGroupRatings(group.id),
+  ]);
+  const deltas = ratings?.deltasBySession.get(gameSession.id);
+
+  type PlayerRow = (typeof gameSession.players)[number];
+  const groups: { label: string | null; won: boolean; players: PlayerRow[] }[] =
+    mode === "team"
+      ? [...new Set(gameSession.players.map((p) => p.team ?? 0))]
+          .sort((a, b) => a - b)
+          .map((team) => {
+            const players = gameSession.players.filter(
+              (p) => (p.team ?? 0) === team,
+            );
+            return {
+              label: team === 0 ? "No team" : teamLabel(team),
+              won: players.some((p) => p.isWinner),
+              players,
+            };
+          })
+          .sort((a, b) => Number(b.won) - Number(a.won))
+      : [{ label: null, won: false, players: gameSession.players }];
+  const coopWon = gameSession.players.some((p) => p.isWinner);
 
   return (
     <div className="space-y-6">
@@ -92,48 +118,115 @@ export default async function SessionDetailPage({
         </p>
       </div>
 
-      <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
-        <ul className="divide-y divide-white/5">
-          {gameSession.players.map((player) => (
-            <li
-              key={player.id}
-              className="flex items-center justify-between gap-3 px-4 py-3.5"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Avatar
-                  name={player.familyMember.displayName}
-                  color={player.familyMember.avatarColor}
-                />
-                <div className="min-w-0">
-                  <Link
-                    href={`/players/${player.familyMemberId}`}
-                    className="font-medium hover:text-[var(--color-teal)]"
-                  >
-                    {player.memberNameSnapshot}
-                    {player.familyMember.isGuest ? (
-                      <span className="ml-2 text-xs text-[var(--color-muted)]">
-                        guest
+      {mode === "coop" && (
+        <section
+          className={cn(
+            "rounded-3xl p-5 border",
+            coopWon
+              ? "neon-panel border-[var(--color-teal)]/50"
+              : "bg-[var(--color-panel)] border-[var(--color-border)]",
+          )}
+        >
+          <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-muted)]">
+            Co-op result
+          </p>
+          <p
+            className={cn(
+              "mt-1 font-[family-name:var(--font-display)] text-3xl",
+              coopWon ? "text-[var(--color-teal)]" : "text-[var(--color-ink-soft)]",
+            )}
+          >
+            {coopWon ? "The group won" : "The game won this time"}
+          </p>
+        </section>
+      )}
+
+      {groups.map((g) => (
+        <section
+          key={g.label ?? "all"}
+          className={cn(
+            "rounded-3xl border bg-[var(--color-panel)] overflow-hidden",
+            g.won
+              ? "border-[var(--color-amber)]/50"
+              : "border-[var(--color-border)]",
+          )}
+        >
+          {g.label && (
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5">
+              <h2 className="font-bold">{g.label}</h2>
+              {g.won && (
+                <span className="text-sm font-bold text-[var(--color-amber)]">
+                  Winners
+                </span>
+              )}
+            </div>
+          )}
+          <ul className="divide-y divide-white/5">
+            {g.players.map((player) => {
+              const delta = deltas?.get(player.memberId);
+              return (
+                <li
+                  key={player.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3.5"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar
+                      name={player.member.displayName}
+                      color={player.member.avatarColor}
+                    />
+                    <div className="min-w-0">
+                      <Link
+                        href={`/players/${player.memberId}`}
+                        className="font-medium hover:text-[var(--color-teal)]"
+                      >
+                        {player.memberNameSnapshot}
+                        {player.member.isGuest ? (
+                          <span className="ml-2 text-xs text-[var(--color-muted)]">
+                            guest
+                          </span>
+                        ) : null}
+                      </Link>
+                      <p className="text-sm text-[var(--color-muted)]">
+                        {mode === "coop" ? (
+                          "Played"
+                        ) : player.isWinner ? (
+                          <span className="text-[var(--color-teal)]">Winner</span>
+                        ) : mode !== "team" && player.placement != null ? (
+                          `Place ${player.placement}`
+                        ) : (
+                          "—"
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0">
+                    {delta != null && (
+                      <span
+                        className={cn(
+                          "text-xs tabular-nums",
+                          Math.round(delta) > 0
+                            ? "text-[var(--color-teal)]"
+                            : Math.round(delta) < 0
+                              ? "text-[var(--color-amber)]"
+                              : "text-[var(--color-muted)]",
+                        )}
+                        title="Rating change from this game"
+                      >
+                        {formatRatingDelta(delta)}
                       </span>
-                    ) : null}
-                  </Link>
-                  <p className="text-sm text-[var(--color-muted)]">
-                    {player.isWinner ? (
-                      <span className="text-[var(--color-teal)]">Winner</span>
-                    ) : player.placement != null ? (
-                      `Place ${player.placement}`
-                    ) : (
-                      "—"
                     )}
-                  </p>
-                </div>
-              </div>
-              <span className="tabular-nums text-[var(--color-ink-soft)]">
-                {player.score == null ? "—" : player.score}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+                    {player.score != null && (
+                      <span className="tabular-nums text-[var(--color-ink-soft)]">
+                        {player.score}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
 
       {gameSession.notes && (
         <section>

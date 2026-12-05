@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   createGameAction,
   recordSessionAction,
   updateSessionAction,
 } from "@/lib/actions";
 import {
+  MAX_TEAMS,
   OUTCOME_MODES,
   outcomeModeLabel,
+  teamLabel,
   type OutcomeMode,
 } from "@/lib/outcome";
 import { GAME_CATEGORIES } from "@/lib/validations";
@@ -41,10 +43,19 @@ type InitialSession = {
   highlightNote?: string;
   winnerIds: string[];
   participants: {
-    familyMemberId: string;
+    memberId: string;
     score: number | null;
     placement: number | null;
+    team?: number | null;
   }[];
+};
+
+const OUTCOME_HELP: Record<OutcomeMode, string> = {
+  winner: "Tap the winner (or several for a tie).",
+  score: "Enter scores; the highest score wins.",
+  place: "Give everyone a finishing place.",
+  team: "Split players into teams and pick the team that won.",
+  coop: "Everyone plays together against the game. Doesn’t count toward head-to-head stats.",
 };
 
 function toLocalInputValue(date: Date) {
@@ -73,20 +84,20 @@ export function RecordGameForm({
   const [gameId, setGameId] = useState(initial?.gameId ?? "");
   const [showAddGame, setShowAddGame] = useState(false);
   const [selected, setSelected] = useState<string[]>(
-    initial?.participants.map((p) => p.familyMemberId) ??
+    initial?.participants.map((p) => p.memberId) ??
       rosterMembers.map((m) => m.id),
   );
   const [scores, setScores] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const p of initial?.participants ?? []) {
-      map[p.familyMemberId] = p.score == null ? "" : String(p.score);
+      map[p.memberId] = p.score == null ? "" : String(p.score);
     }
     return map;
   });
   const [placements, setPlacements] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const p of initial?.participants ?? []) {
-      map[p.familyMemberId] =
+      map[p.memberId] =
         p.placement == null ? "" : String(p.placement);
     }
     return map;
@@ -97,15 +108,65 @@ export function RecordGameForm({
   const [outcomeMode, setOutcomeMode] = useState<OutcomeMode>(
     initial?.outcomeMode ?? "winner",
   );
+  const [teams, setTeams] = useState<Record<string, number>>(() => {
+    const map: Record<string, number> = {};
+    for (const p of initial?.participants ?? []) {
+      if (p.team != null) map[p.memberId] = p.team;
+    }
+    return map;
+  });
+  const [teamCount, setTeamCount] = useState(() =>
+    Math.max(2, ...Object.values(teams)),
+  );
+  const [winningTeam, setWinningTeam] = useState<number | null>(() => {
+    if (initial?.outcomeMode !== "team") return null;
+    const winner = initial.participants.find((p) =>
+      initial.winnerIds.includes(p.memberId),
+    );
+    return winner?.team ?? null;
+  });
+  const [coopResult, setCoopResult] = useState<"won" | "lost" | null>(() => {
+    if (initial?.outcomeMode !== "coop") return null;
+    return initial.winnerIds.length > 0 ? "won" : "lost";
+  });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [addGameError, setAddGameError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (initial || !gameId) return;
-    const remembered = lastOutcomeByGame[gameId];
-    if (remembered) setOutcomeMode(remembered);
-  }, [gameId, initial, lastOutcomeByGame]);
+  function selectGame(id: string) {
+    setGameId(id);
+    if (initial) return;
+    const remembered = lastOutcomeByGame[id];
+    if (remembered) changeMode(remembered);
+  }
+
+  function changeMode(mode: OutcomeMode) {
+    setOutcomeMode(mode);
+    if (mode === "team") {
+      // Deal unassigned players onto teams alternately so there's a starting split.
+      setTeams((prev) => {
+        const next = { ...prev };
+        let i = 0;
+        for (const id of selected) {
+          if (next[id] == null) next[id] = (i % teamCount) + 1;
+          i += 1;
+        }
+        return next;
+      });
+    }
+  }
+
+  function setScore(id: string, value: string) {
+    const nextScores = { ...scores, [id]: value };
+    setScores(nextScores);
+    // Auto-suggest the top scorer(s) as winners.
+    const numeric = selected
+      .map((sid) => ({ id: sid, score: Number(nextScores[sid]) }))
+      .filter((x) => nextScores[x.id]?.trim() && Number.isFinite(x.score));
+    if (numeric.length === 0) return;
+    const best = Math.max(...numeric.map((x) => x.score));
+    setWinnerIds(numeric.filter((x) => x.score === best).map((x) => x.id));
+  }
 
   const filteredGames = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -124,13 +185,19 @@ export function RecordGameForm({
   const selectedMembers = members.filter((m) => selected.includes(m.id));
 
   function toggleMember(id: string) {
-    setSelected((prev) => {
-      const next = prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : [...prev, id];
-      setWinnerIds((w) => w.filter((wid) => next.includes(wid)));
-      return next;
-    });
+    const next = selected.includes(id)
+      ? selected.filter((x) => x !== id)
+      : [...selected, id];
+    setSelected(next);
+    setWinnerIds((w) => w.filter((wid) => next.includes(wid)));
+    if (outcomeMode === "team" && !selected.includes(id) && teams[id] == null) {
+      // New player joins the smallest team.
+      const sizes = Array.from({ length: teamCount }, (_, i) => ({
+        team: i + 1,
+        size: next.filter((x) => teams[x] === i + 1).length,
+      })).sort((a, b) => a.size - b.size || a.team - b.team);
+      setTeams((prev) => ({ ...prev, [id]: sizes[0]!.team }));
+    }
   }
 
   function toggleWinner(id: string) {
@@ -152,7 +219,7 @@ export function RecordGameForm({
       setGames((prev) =>
         [...prev, result.game!].sort((a, b) => a.name.localeCompare(b.name)),
       );
-      setGameId(result.game.id);
+      selectGame(result.game.id);
       setQuery("");
       setShowAddGame(false);
     }
@@ -165,8 +232,11 @@ export function RecordGameForm({
       setError("Pick a game.");
       return;
     }
-    if (selected.length < 2) {
-      setError("Select at least 2 players.");
+    const minPlayers = outcomeMode === "coop" ? 1 : 2;
+    if (selected.length < minPlayers) {
+      setError(
+        minPlayers === 1 ? "Select at least 1 player." : "Select at least 2 players.",
+      );
       return;
     }
 
@@ -177,6 +247,15 @@ export function RecordGameForm({
       formData.append("participantIds", id);
       formData.set(`score_${id}`, scores[id] ?? "");
       formData.set(`placement_${id}`, placements[id] ?? "");
+      if (outcomeMode === "team" && teams[id] != null) {
+        formData.set(`team_${id}`, String(teams[id]));
+      }
+    }
+    if (outcomeMode === "team" && winningTeam != null) {
+      formData.set("winningTeam", String(winningTeam));
+    }
+    if (outcomeMode === "coop" && coopResult) {
+      formData.set("coopResult", coopResult);
     }
     for (const id of winnerIds) {
       formData.append("winnerIds", id);
@@ -190,16 +269,7 @@ export function RecordGameForm({
     });
   }
 
-  // Auto-suggest winners from scores
-  useEffect(() => {
-    if (outcomeMode !== "score" || initial) return;
-    const numeric = selected
-      .map((id) => ({ id, score: Number(scores[id]) }))
-      .filter((s) => scores[s.id]?.trim() && Number.isFinite(s.score));
-    if (numeric.length === 0) return;
-    const best = Math.max(...numeric.map((s) => s.score));
-    setWinnerIds(numeric.filter((s) => s.score === best).map((s) => s.id));
-  }, [outcomeMode, scores, selected, initial]);
+  const teamsInUse = Array.from({ length: teamCount }, (_, i) => i + 1);
 
   return (
     <div className="space-y-8">
@@ -216,7 +286,7 @@ export function RecordGameForm({
             <button
               key={game.id}
               type="button"
-              onClick={() => setGameId(game.id)}
+              onClick={() => selectGame(game.id)}
               className={cn(
                 "rounded-full px-3 py-1.5 text-sm border transition",
                 gameId === game.id
@@ -303,7 +373,7 @@ export function RecordGameForm({
               <button
                 key={mode}
                 type="button"
-                onClick={() => setOutcomeMode(mode)}
+                onClick={() => changeMode(mode)}
                 className={cn(
                   "rounded-full px-3 py-1.5 text-sm border transition",
                   outcomeMode === mode
@@ -316,7 +386,8 @@ export function RecordGameForm({
             ))}
           </div>
           <p className="text-xs text-[var(--color-muted)]">
-            Remembers the last mode you used for this game.
+            {OUTCOME_HELP[outcomeMode]} Remembers the last mode you used for
+            this game.
           </p>
         </section>
 
@@ -424,12 +495,7 @@ export function RecordGameForm({
                     className="max-w-28"
                     inputMode="decimal"
                     value={scores[member.id] ?? ""}
-                    onChange={(e) =>
-                      setScores((prev) => ({
-                        ...prev,
-                        [member.id]: e.target.value,
-                      }))
-                    }
+                    onChange={(e) => setScore(member.id, e.target.value)}
                   />
                 </div>
               ))}
@@ -467,6 +533,135 @@ export function RecordGameForm({
             <p className="text-xs text-[var(--color-muted)]">
               Same place number = tie. Lowest place wins the crown.
             </p>
+          </section>
+        )}
+
+        {outcomeMode === "team" && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <Label>Teams</Label>
+              <div className="flex items-center gap-2 text-sm">
+                <button
+                  type="button"
+                  disabled={teamCount <= 2}
+                  onClick={() => {
+                    const removed = teamCount;
+                    setTeamCount(teamCount - 1);
+                    setTeams((prev) => {
+                      const next = { ...prev };
+                      for (const [id, t] of Object.entries(next)) {
+                        if (t === removed) next[id] = 1;
+                      }
+                      return next;
+                    });
+                    if (winningTeam === removed) setWinningTeam(null);
+                  }}
+                  className="rounded-full border border-[var(--color-border)] px-3 py-1 disabled:opacity-40"
+                >
+                  − Team
+                </button>
+                <button
+                  type="button"
+                  disabled={teamCount >= MAX_TEAMS}
+                  onClick={() => setTeamCount(teamCount + 1)}
+                  className="rounded-full border border-[var(--color-border)] px-3 py-1 disabled:opacity-40"
+                >
+                  + Team
+                </button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {selectedMembers.map((member) => (
+                <div
+                  key={member.id}
+                  className="flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    <Avatar
+                      name={member.displayName}
+                      color={member.avatarColor}
+                      size="sm"
+                    />
+                    {member.displayName}
+                  </span>
+                  <div className="flex gap-1" role="radiogroup" aria-label={`${member.displayName}'s team`}>
+                    {teamsInUse.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        role="radio"
+                        aria-checked={teams[member.id] === t}
+                        onClick={() =>
+                          setTeams((prev) => ({ ...prev, [member.id]: t }))
+                        }
+                        className={cn(
+                          "h-9 w-9 rounded-full border text-sm font-bold transition",
+                          teams[member.id] === t
+                            ? "bg-[var(--color-cyan)]/20 border-[var(--color-cyan)] text-[var(--color-cyan)]"
+                            : "bg-[var(--color-panel)] border-[var(--color-border)] text-[var(--color-muted)]",
+                        )}
+                      >
+                        {String.fromCharCode(64 + t)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2">
+              <Label>Winning team</Label>
+              <div className="flex flex-wrap gap-2">
+                {teamsInUse.map((t) => {
+                  const names = selectedMembers
+                    .filter((m) => teams[m.id] === t)
+                    .map((m) => m.displayName);
+                  if (names.length === 0) return null;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setWinningTeam(t)}
+                      className={cn(
+                        "rounded-2xl px-3 py-2 text-left text-sm border transition",
+                        winningTeam === t
+                          ? "bg-[var(--color-amber)] border-[var(--color-amber)] text-white font-bold shadow-[var(--glow-pink)]"
+                          : "bg-[var(--color-panel)] border-[var(--color-border)]",
+                      )}
+                    >
+                      <span className="block font-bold">{teamLabel(t)}</span>
+                      <span className="block text-xs opacity-80">
+                        {names.join(", ")}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {outcomeMode === "coop" && (
+          <section className="space-y-3">
+            <Label>How did the group do?</Label>
+            <div className="flex flex-wrap gap-2">
+              {(["won", "lost"] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setCoopResult(r)}
+                  className={cn(
+                    "rounded-full px-4 py-2 text-sm border transition",
+                    coopResult === r
+                      ? r === "won"
+                        ? "bg-[var(--color-teal)] border-[var(--color-teal)] text-[var(--color-on-primary)] font-bold shadow-[var(--glow-lime)]"
+                        : "bg-[var(--color-ink-soft)]/20 border-[var(--color-ink-soft)] font-bold"
+                      : "bg-[var(--color-panel)] border-[var(--color-border)]",
+                  )}
+                >
+                  {r === "won" ? "We won" : "The game won"}
+                </button>
+              ))}
+            </div>
           </section>
         )}
 

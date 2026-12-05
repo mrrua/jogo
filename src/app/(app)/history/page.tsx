@@ -1,167 +1,206 @@
 import Link from "next/link";
 import { format } from "date-fns";
+import { HistoryFilters } from "@/components/history/history-filters";
+import { OutcomeBadge } from "@/components/history/outcome-badge";
 import { PlayerStack } from "@/components/history/player-stack";
 import { prisma } from "@/lib/db";
-import { requireFamilyAccess } from "@/lib/session";
+import { describeResult } from "@/lib/outcome";
+import { requireGroupAccess } from "@/lib/session";
+import type { Prisma } from "@/generated/prisma/client";
 
 export const metadata = { title: "History" };
+
+const PAGE_SIZE = 25;
+
+type Params = {
+  q?: string;
+  game?: string;
+  member?: string;
+  from?: string;
+  to?: string;
+  page?: string;
+};
+
+function validDate(value?: string) {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
 
 export default async function HistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ game?: string; member?: string; from?: string; to?: string }>;
+  searchParams: Promise<Params>;
 }) {
-  const { family } = await requireFamilyAccess();
+  const { group, isOwner } = await requireGroupAccess();
   const params = await searchParams;
+  const q = params.q?.trim().slice(0, 100) ?? "";
+  const from = validDate(params.from);
+  const to = validDate(params.to);
+  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
 
-  const [games, members, sessions] = await Promise.all([
+  const where: Prisma.GameSessionWhereInput = {
+    groupId: group.id,
+    ...(params.game ? { gameId: params.game } : {}),
+    ...(from || to
+      ? {
+          playedAt: {
+            ...(from ? { gte: new Date(`${from}T00:00:00`) } : {}),
+            ...(to ? { lte: new Date(`${to}T23:59:59`) } : {}),
+          },
+        }
+      : {}),
+    ...(params.member
+      ? { players: { some: { memberId: params.member } } }
+      : {}),
+    ...(q
+      ? {
+          OR: [
+            { gameNameSnapshot: { contains: q } },
+            { notes: { contains: q } },
+            { highlightNote: { contains: q } },
+          ],
+        }
+      : {}),
+  };
+
+  const [games, members, total, sessions] = await Promise.all([
     prisma.game.findMany({
-      where: {
-        sessions: { some: { familyId: family.id } },
-      },
+      where: { sessions: { some: { groupId: group.id } } },
       orderBy: { name: "asc" },
+      select: { id: true, name: true },
     }),
-    prisma.familyMember.findMany({
-      where: { familyId: family.id },
+    prisma.member.findMany({
+      where: { groupId: group.id },
       orderBy: { displayName: "asc" },
+      select: { id: true, displayName: true },
     }),
+    prisma.gameSession.count({ where }),
     prisma.gameSession.findMany({
-      where: {
-        familyId: family.id,
-        ...(params.game ? { gameId: params.game } : {}),
-        ...(params.from || params.to
-          ? {
-              playedAt: {
-                ...(params.from ? { gte: new Date(params.from) } : {}),
-                ...(params.to ? { lte: new Date(`${params.to}T23:59:59`) } : {}),
-              },
-            }
-          : {}),
-        ...(params.member
-          ? { players: { some: { familyMemberId: params.member } } }
-          : {}),
-      },
+      where,
       include: {
         players: {
-          include: {
-            familyMember: { select: { avatarColor: true } },
-          },
+          include: { member: { select: { avatarColor: true } } },
         },
       },
       orderBy: { playedAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
     }),
   ]);
 
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageHref = (n: number) => {
+    const sp = new URLSearchParams();
+    for (const key of ["q", "game", "member", "from", "to"] as const) {
+      const v = params[key];
+      if (v) sp.set(key, v);
+    }
+    if (n > 1) sp.set("page", String(n));
+    const qs = sp.toString();
+    return qs ? `/history?${qs}` : "/history";
+  };
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
-          Game history
-        </h1>
-        <p className="mt-2 text-[var(--color-muted)]">
-          Look back at every night on the table (or couch).
-        </p>
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
+            Game history
+          </h1>
+          <p className="mt-2 text-[var(--color-muted)]">
+            Look back at every night on the table (or couch).
+          </p>
+        </div>
+        {isOwner && (
+          <Link
+            href="/history/import"
+            className="text-sm font-semibold text-[var(--color-teal)] whitespace-nowrap"
+          >
+            Import from CSV →
+          </Link>
+        )}
       </header>
 
-      <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
-        <label className="text-sm">
-          <span className="text-[var(--color-muted)]">Game</span>
-          <select
-            name="game"
-            defaultValue={params.game ?? ""}
-            className="mt-1 w-full h-10 rounded-xl border border-[var(--color-border)] px-2 bg-[var(--color-panel)]"
-          >
-            <option value="">All games</option>
-            {games.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="text-[var(--color-muted)]">Player</span>
-          <select
-            name="member"
-            defaultValue={params.member ?? ""}
-            className="mt-1 w-full h-10 rounded-xl border border-[var(--color-border)] px-2 bg-[var(--color-panel)]"
-          >
-            <option value="">Everyone</option>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="text-[var(--color-muted)]">From</span>
-          <input
-            type="date"
-            name="from"
-            defaultValue={params.from ?? ""}
-            className="mt-1 w-full h-10 rounded-xl border border-[var(--color-border)] px-2 bg-[var(--color-panel)]"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="text-[var(--color-muted)]">To</span>
-          <input
-            type="date"
-            name="to"
-            defaultValue={params.to ?? ""}
-            className="mt-1 w-full h-10 rounded-xl border border-[var(--color-border)] px-2 bg-[var(--color-panel)]"
-          />
-        </label>
-        <div className="sm:col-span-2 lg:col-span-4">
-          <button
-            type="submit"
-            className="h-10 rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
-          >
-            Apply filters
-          </button>
-        </div>
-      </form>
+      <HistoryFilters
+        games={games}
+        members={members.map((m) => ({ id: m.id, name: m.displayName }))}
+        values={{
+          q,
+          game: params.game ?? "",
+          member: params.member ?? "",
+          from: from ?? "",
+          to: to ?? "",
+        }}
+      />
 
       {sessions.length === 0 ? (
-        <p className="text-[var(--color-muted)]">No sessions match these filters.</p>
+        <p className="text-[var(--color-muted)]">No games match these filters.</p>
       ) : (
-        <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
-          {sessions.map((session) => {
-            const winner = session.players.find((p) => p.isWinner);
-            return (
-              <li key={session.id}>
-                <Link
-                  href={`/history/${session.id}`}
-                  className="block px-4 py-4 hover:bg-white/[0.04]"
-                >
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="font-medium text-lg truncate">
-                        {session.gameNameSnapshot}
-                      </p>
-                      <p className="text-sm text-[var(--color-muted)]">
-                        {format(session.playedAt, "EEEE, MMM d · h:mm a")}
-                      </p>
-                      {winner && (
-                        <p className="mt-1 text-sm font-semibold text-[var(--color-amber)]">
-                          {winner.memberNameSnapshot} won
+        <>
+          <p className="text-sm text-[var(--color-muted)]">
+            {total} game{total === 1 ? "" : "s"}
+            {pageCount > 1 ? ` · page ${page} of ${pageCount}` : ""}
+          </p>
+          <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+            {sessions.map((session) => {
+              const result = describeResult(session.outcomeMode, session.players);
+              const coopWon = session.players.some((p) => p.isWinner);
+              return (
+                <li key={session.id}>
+                  <Link
+                    href={`/history/${session.id}`}
+                    className="block px-4 py-4 hover:bg-white/[0.04]"
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="font-medium text-lg truncate flex items-center gap-2">
+                          <span className="truncate">{session.gameNameSnapshot}</span>
+                          <OutcomeBadge mode={session.outcomeMode} coopWon={coopWon} />
                         </p>
-                      )}
+                        <p className="text-sm text-[var(--color-muted)]">
+                          {format(session.playedAt, "EEEE, MMM d, yyyy · h:mm a")}
+                        </p>
+                        {result && (
+                          <p className="mt-1 text-sm font-semibold text-[var(--color-amber)] truncate">
+                            {result}
+                          </p>
+                        )}
+                      </div>
+                      <PlayerStack
+                        players={session.players.map((p) => ({
+                          id: p.id,
+                          name: p.memberNameSnapshot,
+                          color: p.member.avatarColor,
+                          isWinner: p.isWinner,
+                        }))}
+                      />
                     </div>
-                    <PlayerStack
-                      players={session.players.map((p) => ({
-                        id: p.id,
-                        name: p.memberNameSnapshot,
-                        color: p.familyMember.avatarColor,
-                        isWinner: p.isWinner,
-                      }))}
-                    />
-                  </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {pageCount > 1 && (
+            <nav className="flex items-center justify-between text-sm font-semibold" aria-label="Pages">
+              {page > 1 ? (
+                <Link href={pageHref(page - 1)} className="text-[var(--color-teal)]">
+                  ← Newer
                 </Link>
-              </li>
-            );
-          })}
-        </ul>
+              ) : (
+                <span />
+              )}
+              <span className="text-[var(--color-muted)] font-normal">
+                Page {page} of {pageCount}
+              </span>
+              {page < pageCount ? (
+                <Link href={pageHref(page + 1)} className="text-[var(--color-teal)]">
+                  Older →
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
+        </>
       )}
     </div>
   );

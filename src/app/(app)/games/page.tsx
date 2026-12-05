@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { prisma } from "@/lib/db";
-import { requireFamilyAccess } from "@/lib/session";
-import { getGameStats } from "@/lib/stats";
+import { requireGroupAccess } from "@/lib/session";
+import { getGroupGameSummaries } from "@/lib/stats";
 import { GAME_CATEGORIES } from "@/lib/validations";
 
 export const metadata = { title: "Games" };
@@ -15,10 +15,12 @@ export default async function GamesPage({
 }: {
   searchParams: Promise<{ q?: string; all?: string }>;
 }) {
-  const { family } = await requireFamilyAccess();
+  const { group } = await requireGroupAccess();
   const params = await searchParams;
   const q = params.q?.trim().toLowerCase() ?? "";
   const showAll = params.all === "1" || q.length > 0;
+
+  const statsMap = await getGroupGameSummaries(group.id);
 
   const games = await prisma.game.findMany({
     where: q
@@ -28,21 +30,13 @@ export default async function GamesPage({
             { category: { contains: params.q!.trim() } },
           ],
         }
-      : undefined,
+      : showAll
+        ? undefined
+        : { id: { in: [...statsMap.keys()] } },
     orderBy: { name: "asc" },
   });
 
-  const statsByGame = await Promise.all(
-    games.map(async (game) => ({
-      gameId: game.id,
-      stats: await getGameStats(family.id, game.id),
-    })),
-  );
-  const statsMap = new Map(statsByGame.map((s) => [s.gameId, s.stats]));
-
-  const visibleGames = showAll
-    ? games
-    : games.filter((game) => (statsMap.get(game.id)?.timesPlayed ?? 0) > 0);
+  const visibleGames = games;
 
   return (
     <div className="space-y-8">

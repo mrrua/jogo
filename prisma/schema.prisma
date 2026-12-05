@@ -20,10 +20,10 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  sessions      Session[]
-  accounts      Account[]
-  ownedFamilies Family[]       @relation("FamilyOwner")
-  memberships   FamilyMember[]
+  sessions        Session[]
+  accounts        Account[]
+  ownedGroups     Group[]       @relation("GroupOwner")
+  memberships     Member[]
   sessionsCreated GameSession[] @relation("SessionCreator")
 
   @@unique([email])
@@ -77,25 +77,26 @@ model Verification {
 
 // ─── Jogo domain ───────────────────────────────────────────────
 
-model Family {
+/// A game night group. Table keeps its original name.
+model Group {
   id          String   @id @default(cuid())
   name        String
   ownerUserId String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  owner       User               @relation("FamilyOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
-  members     FamilyMember[]
+  owner       User              @relation("GroupOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  members     Member[]
   sessions    GameSession[]
-  inviteLinks FamilyInviteLink[]
+  inviteLinks GroupInviteLink[]
 
   @@index([ownerUserId])
   @@map("family")
 }
 
-model FamilyInviteLink {
+model GroupInviteLink {
   id              String    @id @default(cuid())
-  familyId        String
+  groupId         String    @map("familyId")
   token           String    @unique
   createdByUserId String
   expiresAt       DateTime?
@@ -103,15 +104,15 @@ model FamilyInviteLink {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
-  @@index([familyId])
+  @@index([groupId])
   @@map("family_invite_link")
 }
 
-model FamilyMember {
+model Member {
   id          String    @id @default(cuid())
-  familyId    String
+  groupId     String    @map("familyId")
   displayName String
   avatarColor String    @default("#0F5C5C")
   email       String?
@@ -122,14 +123,14 @@ model FamilyMember {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  family          Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  user            User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
-  sessionPlayers  GameSessionPlayer[]
-  achievements    AchievementUnlock[]
+  group          Group               @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user           User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionPlayers GameSessionPlayer[]
+  achievements   AchievementUnlock[]
 
-  @@unique([familyId, email])
+  @@unique([groupId, email])
   @@index([userId])
-  @@index([familyId])
+  @@index([groupId])
   @@map("family_member")
 }
 
@@ -153,43 +154,43 @@ model Game {
 }
 
 model GameSession {
-  id                 String   @id @default(cuid())
-  familyId           String
-  gameId             String
-  gameNameSnapshot   String
-  playedAt           DateTime
-  notes              String?
-  outcomeMode        String   @default("winner") // "winner" | "score" | "place"
-  highlightNote      String?  @db.Text
-  highlightImageKey  String?
-  createdByUserId    String
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  id                String   @id @default(cuid())
+  groupId           String   @map("familyId")
+  gameId            String
+  gameNameSnapshot  String
+  playedAt          DateTime
+  notes             String?
+  outcomeMode       String   @default("winner") // "winner" | "score" | "place" | "team" | "coop"
+  highlightNote     String?  @db.Text
+  highlightImageKey String?
+  createdByUserId   String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  family       Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  group        Group               @relation(fields: [groupId], references: [id], onDelete: Cascade)
   game         Game                @relation(fields: [gameId], references: [id])
   createdBy    User                @relation("SessionCreator", fields: [createdByUserId], references: [id])
   players      GameSessionPlayer[]
   achievements AchievementUnlock[]
 
-  @@index([familyId, playedAt])
+  @@index([groupId, playedAt])
   @@index([gameId])
   @@map("game_session")
 }
 
 model AchievementUnlock {
-  id             String   @id @default(cuid())
-  familyId       String
-  familyMemberId String
-  ruleId         String
-  sessionId      String?
-  unlockedAt     DateTime @default(now())
+  id         String   @id @default(cuid())
+  groupId    String   @map("familyId")
+  memberId   String   @map("familyMemberId")
+  ruleId     String
+  sessionId  String?
+  unlockedAt DateTime @default(now())
 
-  member  FamilyMember @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+  member  Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
   session GameSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
 
-  @@unique([familyMemberId, ruleId])
-  @@index([familyId])
+  @@unique([memberId, ruleId])
+  @@index([groupId])
   @@index([sessionId])
   @@map("achievement_unlock")
 }
@@ -197,16 +198,18 @@ model AchievementUnlock {
 model GameSessionPlayer {
   id                 String  @id @default(cuid())
   sessionId          String
-  familyMemberId     String
+  memberId           String  @map("familyMemberId")
   memberNameSnapshot String
   score              Float?
   placement          Int?
   isWinner           Boolean @default(false)
+  /// Team number (1, 2, …) for team games; null otherwise.
+  team               Int?
 
-  session      GameSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  familyMember FamilyMember @relation(fields: [familyMemberId], references: [id])
+  session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  member  Member      @relation(fields: [memberId], references: [id])
 
   @@index([sessionId])
-  @@index([familyMemberId])
+  @@index([memberId])
   @@map("game_session_player")
 }

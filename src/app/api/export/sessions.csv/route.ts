@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { prisma } from "@/lib/db";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 import { parseDateParam } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ function csvCell(value: unknown) {
 }
 
 export async function GET(request: Request) {
-  const { family } = await requireFamilyAccess();
+  const { group } = await requireGroupAccess();
   const url = new URL(request.url);
   const from = parseDateParam(url.searchParams.get("from"), "start");
   const to = parseDateParam(url.searchParams.get("to"), "end");
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const [sessions, members] = await Promise.all([
     prisma.gameSession.findMany({
       where: {
-        familyId: family.id,
+        groupId: group.id,
         ...(from || to
           ? {
               playedAt: {
@@ -39,8 +39,8 @@ export async function GET(request: Request) {
       include: { players: true },
       orderBy: { playedAt: "asc" },
     }),
-    prisma.familyMember.findMany({
-      where: { familyId: family.id },
+    prisma.member.findMany({
+      where: { groupId: group.id },
       select: { id: true, isGuest: true },
     }),
   ]);
@@ -54,6 +54,7 @@ export async function GET(request: Request) {
     "winners",
     "scores",
     "placements",
+    "teams",
     "notes",
     "highlightNote",
   ];
@@ -61,7 +62,7 @@ export async function GET(request: Request) {
 
   for (const session of sessions) {
     const players = session.players
-      .filter((p) => includeGuests || !guestIds.has(p.familyMemberId))
+      .filter((p) => includeGuests || !guestIds.has(p.memberId))
       .sort((a, b) => a.memberNameSnapshot.localeCompare(b.memberNameSnapshot));
     if (players.length === 0) continue;
 
@@ -82,6 +83,10 @@ export async function GET(request: Request) {
         players
           .filter((p) => p.placement != null)
           .map((p) => `${p.memberNameSnapshot}: ${p.placement}`)
+          .join("; "),
+        players
+          .filter((p) => p.team != null)
+          .map((p) => `${p.memberNameSnapshot}: ${p.team}`)
           .join("; "),
         session.notes,
         session.highlightNote,

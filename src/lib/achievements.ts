@@ -1,4 +1,6 @@
+import { localDateKey } from "@/lib/calendar";
 import { prisma } from "@/lib/db";
+import { isCompetitiveMode } from "@/lib/outcome";
 
 export type AchievementRule = {
   id: string;
@@ -52,17 +54,20 @@ export const ACHIEVEMENT_RULES: AchievementRule[] = [
     title: "Champion material",
     description: "Reached 20 all-time wins.",
   },
+  {
+    id: "team_player",
+    title: "Team player",
+    description: "Won 3 team games.",
+  },
+  {
+    id: "coop_hero",
+    title: "Saved the world",
+    description: "Won 5 co-op games together.",
+  },
 ];
 
 export function achievementById(id: string) {
   return ACHIEVEMENT_RULES.find((r) => r.id === id) ?? null;
-}
-
-function localDateKey(date: Date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
 }
 
 /** Evaluate and persist new unlocks for a session. Returns newly unlocked rows. */
@@ -73,28 +78,29 @@ export async function evaluateAchievementsForSession(sessionId: string) {
   });
   if (!session) return [];
 
-  const familyId = session.familyId;
-  const playerIds = session.players.map((p) => p.familyMemberId);
+  const groupId = session.groupId;
+  const competitiveSession = isCompetitiveMode(session.outcomeMode);
+  const playerIds = session.players.map((p) => p.memberId);
   const winnerIds = new Set(
-    session.players.filter((p) => p.isWinner).map((p) => p.familyMemberId),
+    session.players.filter((p) => p.isWinner).map((p) => p.memberId),
   );
 
   const [allSessions, existing] = await Promise.all([
     prisma.gameSession.findMany({
-      where: { familyId },
+      where: { groupId },
       include: { players: true },
       orderBy: { playedAt: "asc" },
     }),
     prisma.achievementUnlock.findMany({
-      where: { familyMemberId: { in: playerIds } },
-      select: { familyMemberId: true, ruleId: true },
+      where: { memberId: { in: playerIds } },
+      select: { memberId: true, ruleId: true },
     }),
   ]);
 
-  const have = new Set(existing.map((e) => `${e.familyMemberId}::${e.ruleId}`));
+  const have = new Set(existing.map((e) => `${e.memberId}::${e.ruleId}`));
   const toCreate: {
-    familyId: string;
-    familyMemberId: string;
+    groupId: string;
+    memberId: string;
     ruleId: string;
     sessionId: string;
   }[] = [];
@@ -103,17 +109,26 @@ export async function evaluateAchievementsForSession(sessionId: string) {
     const key = `${memberId}::${ruleId}`;
     if (have.has(key)) return;
     have.add(key);
-    toCreate.push({ familyId, familyMemberId: memberId, ruleId, sessionId });
+    toCreate.push({ groupId, memberId: memberId, ruleId, sessionId });
   };
+
+  // Co-op wins are shared with the game, so they don't feed win-based rules.
+  const competitive = allSessions.filter((s) =>
+    isCompetitiveMode(s.outcomeMode),
+  );
+  const wonBy = (s: (typeof allSessions)[number], memberId: string) =>
+    s.players.some((p) => p.memberId === memberId && p.isWinner);
 
   // Per-member aggregates up to and including this session
   for (const memberId of playerIds) {
-    const theirSessions = allSessions.filter((s) =>
-      s.players.some((p) => p.familyMemberId === memberId),
+    const played = allSessions.filter((s) =>
+      s.players.some((p) => p.memberId === memberId),
+    ).length;
+    const theirSessions = competitive.filter((s) =>
+      s.players.some((p) => p.memberId === memberId),
     );
-    const played = theirSessions.length;
     const wins = theirSessions.filter((s) =>
-      s.players.some((p) => p.familyMemberId === memberId && p.isWinner),
+      s.players.some((p) => p.memberId === memberId && p.isWinner),
     ).length;
 
     // current overall streak ending at latest session for this member
@@ -121,7 +136,7 @@ export async function evaluateAchievementsForSession(sessionId: string) {
     for (let i = theirSessions.length - 1; i >= 0; i -= 1) {
       const s = theirSessions[i]!;
       const won = s.players.some(
-        (p) => p.familyMemberId === memberId && p.isWinner,
+        (p) => p.memberId === memberId && p.isWinner,
       );
       if (!won) break;
       streak += 1;
@@ -133,35 +148,54 @@ export async function evaluateAchievementsForSession(sessionId: string) {
     if (played >= 10) mark(memberId, "ten_games");
     if (wins >= 20) mark(memberId, "twenty_wins");
     if (session.players.length >= 5) mark(memberId, "social_butterfly");
+
+    const teamWins = theirSessions.filter(
+      (s) => s.outcomeMode === "team" && wonBy(s, memberId),
+    ).length;
+    if (teamWins >= 3) mark(memberId, "team_player");
+    const coopWins = allSessions.filter(
+      (s) => s.outcomeMode === "coop" && wonBy(s, memberId),
+    ).length;
+    if (coopWins >= 5) mark(memberId, "coop_hero");
+  }
+
+  if (!competitiveSession) {
+    if (toCreate.length > 0) {
+      await prisma.achievementUnlock.createMany({
+        data: toCreate,
+        skipDuplicates: true,
+      });
+    }
+    return toCreate;
   }
 
   // Night sweep
   const nightKey = localDateKey(session.playedAt);
-  const nightSessions = allSessions.filter(
+  const nightSessions = competitive.filter(
     (s) => localDateKey(s.playedAt) === nightKey,
   );
   if (nightSessions.length >= 2) {
     for (const memberId of playerIds) {
       const playedNight = nightSessions.filter((s) =>
-        s.players.some((p) => p.familyMemberId === memberId),
+        s.players.some((p) => p.memberId === memberId),
       );
       if (playedNight.length < 2) continue;
       const swept = playedNight.every((s) =>
-        s.players.some((p) => p.familyMemberId === memberId && p.isWinner),
+        s.players.some((p) => p.memberId === memberId && p.isWinner),
       );
       if (swept) mark(memberId, "night_sweep");
     }
   }
 
   // Crown steal + underdog (need prior wins in this game / overall)
-  const priorSameGame = allSessions.filter(
+  const priorSameGame = competitive.filter(
     (s) => s.gameId === session.gameId && s.id !== session.id,
   );
   const champWins = new Map<string, number>();
   for (const s of priorSameGame) {
     for (const p of s.players) {
       if (!p.isWinner) continue;
-      champWins.set(p.familyMemberId, (champWins.get(p.familyMemberId) ?? 0) + 1);
+      champWins.set(p.memberId, (champWins.get(p.memberId) ?? 0) + 1);
     }
   }
   let reigning: string | null = null;
@@ -174,26 +208,29 @@ export async function evaluateAchievementsForSession(sessionId: string) {
   }
 
   const overallWins = new Map<string, number>();
-  for (const s of allSessions) {
+  for (const s of competitive) {
     if (s.id === session.id) continue;
     for (const p of s.players) {
       if (!p.isWinner) continue;
       overallWins.set(
-        p.familyMemberId,
-        (overallWins.get(p.familyMemberId) ?? 0) + 1,
+        p.memberId,
+        (overallWins.get(p.memberId) ?? 0) + 1,
       );
     }
   }
 
   for (const winnerId of winnerIds) {
-    if (reigning && reigning !== winnerId && champWins.has(reigning)) {
+    if (reigning && !winnerIds.has(reigning) && champWins.has(reigning)) {
       // Beat reigning champ if they also played
       if (playerIds.includes(reigning)) mark(winnerId, "crown_steal");
     }
     const myWins = overallWins.get(winnerId) ?? 0;
+    const myTeam = session.players.find((p) => p.memberId === winnerId)?.team;
     for (const other of session.players) {
-      if (other.familyMemberId === winnerId) continue;
-      const theirWins = overallWins.get(other.familyMemberId) ?? 0;
+      if (other.memberId === winnerId) continue;
+      if (other.isWinner) continue;
+      if (myTeam != null && other.team === myTeam) continue;
+      const theirWins = overallWins.get(other.memberId) ?? 0;
       if (theirWins > myWins) {
         mark(winnerId, "underdog");
         break;
@@ -211,9 +248,9 @@ export async function evaluateAchievementsForSession(sessionId: string) {
   return toCreate;
 }
 
-export async function getMemberAchievements(familyMemberId: string) {
+export async function getMemberAchievements(memberId: string) {
   const rows = await prisma.achievementUnlock.findMany({
-    where: { familyMemberId },
+    where: { memberId },
     orderBy: { unlockedAt: "desc" },
   });
   return rows.map((r) => ({
@@ -222,9 +259,9 @@ export async function getMemberAchievements(familyMemberId: string) {
   }));
 }
 
-export async function getRecentFamilyAchievements(familyId: string, take = 8) {
+export async function getRecentGroupAchievements(groupId: string, take = 8) {
   const rows = await prisma.achievementUnlock.findMany({
-    where: { familyId },
+    where: { groupId },
     include: {
       member: { select: { displayName: true, avatarColor: true } },
     },
@@ -238,6 +275,6 @@ export async function getRecentFamilyAchievements(familyId: string, take = 8) {
     unlockedAt: r.unlockedAt,
     memberName: r.member.displayName,
     memberColor: r.member.avatarColor,
-    memberId: r.familyMemberId,
+    memberId: r.memberId,
   }));
 }

@@ -4,12 +4,19 @@ import { cookies } from "next/headers";
 import { ActivityCalendar } from "@/components/stats/activity-calendar";
 import { PieChart } from "@/components/stats/pie-chart";
 import { GuestStatsToggle } from "@/components/stats/guest-toggle";
-import { Avatar } from "@/components/ui/avatar";
-import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
-import { requireFamilyAccess } from "@/lib/session";
 import {
-  getFamilyCalendarYears,
-  getFamilyYearCalendar,
+  BestTeams,
+  CoopRecord,
+  RatingLeaderboard,
+} from "@/components/stats/team-stats";
+import { Avatar } from "@/components/ui/avatar";
+import { OutcomeBadge } from "@/components/history/outcome-badge";
+import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
+import { requireGroupAccess } from "@/lib/session";
+import {
+  getGroupCalendarYears,
+  getGroupRatings,
+  getGroupYearCalendar,
   getHeadToHead,
   getPersonalStats,
   getReportStats,
@@ -30,7 +37,7 @@ export default async function ReportsPage({
     to?: string | string[];
   }>;
 }) {
-  const { family, membership, session } = await requireFamilyAccess();
+  const { group, membership, session } = await requireGroupAccess();
   const sp = await searchParams;
   const tabRaw = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
   const tab = tabRaw === "you" ? "you" : "group";
@@ -45,20 +52,20 @@ export default async function ReportsPage({
   const toValue = to ? format(to, "yyyy-MM-dd") : "";
   const hasRange = Boolean(from || to);
 
-  const allMemberships = await prisma.familyMember.findMany({
+  const allMemberships = await prisma.member.findMany({
     where: { userId: session.user.id, retiredAt: null },
-    include: { family: { select: { id: true, name: true } } },
+    include: { group: { select: { id: true, name: true } } },
     orderBy: { createdAt: "asc" },
   });
 
   const groupFilter =
     groupFilterRaw &&
     groupFilterRaw !== "all" &&
-    allMemberships.some((m) => m.familyId === groupFilterRaw)
+    allMemberships.some((m) => m.groupId === groupFilterRaw)
       ? groupFilterRaw
       : null;
 
-  const calendarYears = await getFamilyCalendarYears(family.id);
+  const calendarYears = await getGroupCalendarYears(group.id);
   const selectedYear = yearRaw
     ? Number(yearRaw)
     : calendarYears[0] ?? new Date().getFullYear();
@@ -66,20 +73,40 @@ export default async function ReportsPage({
     ? selectedYear
     : calendarYears[0] ?? new Date().getFullYear();
 
-  const [report, headToHead, calendar, personal] = await Promise.all([
+  const [report, headToHead, calendar, personal, ratings, groupMembers] =
+    await Promise.all([
     tab === "group"
-      ? getReportStats(family.id, { includeGuests, from, to })
+      ? getReportStats(group.id, { includeGuests, from, to })
       : Promise.resolve(null),
     tab === "group"
-      ? getHeadToHead(family.id, membership.id, { includeGuests })
+      ? getHeadToHead(group.id, membership.id, { includeGuests })
       : Promise.resolve([]),
     tab === "group"
-      ? getFamilyYearCalendar(family.id, year)
+      ? getGroupYearCalendar(group.id, year)
       : Promise.resolve(null),
     tab === "you"
-      ? getPersonalStats(session.user.id, { familyId: groupFilter })
+      ? getPersonalStats(session.user.id, { groupId: groupFilter })
       : Promise.resolve(null),
+    tab === "group" ? getGroupRatings(group.id) : Promise.resolve(null),
+    tab === "group"
+      ? prisma.member.findMany({
+          where: { groupId: group.id },
+          select: { id: true, displayName: true, avatarColor: true, isGuest: true },
+        })
+      : Promise.resolve([]),
   ]);
+
+  const visibleMembers = groupMembers.filter((m) => includeGuests || !m.isGuest);
+  const people = new Map(
+    visibleMembers.map((m) => [m.id, { name: m.displayName, color: m.avatarColor }]),
+  );
+  const ratingRows = visibleMembers
+    .map((m) => {
+      const r = ratings?.byMember.get(m.id);
+      return r ? { ...r, displayName: m.displayName, avatarColor: m.avatarColor } : null;
+    })
+    .filter((r): r is NonNullable<typeof r> => r != null)
+    .sort((a, b) => b.rating - a.rating);
 
   const exportParams = new URLSearchParams();
   if (fromValue) exportParams.set("from", fromValue);
@@ -100,7 +127,7 @@ export default async function ReportsPage({
     <div className="space-y-10">
       <header>
         <p className="text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-cyan)] mb-2">
-          {family.name}
+          {group.name}
         </p>
         <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
           Reports
@@ -154,8 +181,8 @@ export default async function ReportsPage({
               >
                 <option value="all">Overall (all groups)</option>
                 {allMemberships.map((m) => (
-                  <option key={m.familyId} value={m.familyId}>
-                    {m.family.name}
+                  <option key={m.groupId} value={m.groupId}>
+                    {m.group.name}
                   </option>
                 ))}
               </select>
@@ -194,12 +221,12 @@ export default async function ReportsPage({
               </h2>
               <ul className="space-y-3">
                 {personal.groups.map((g) => (
-                  <li key={g.familyId}>
+                  <li key={g.groupId}>
                     <Link
-                      href={`/reports?tab=you&group=${g.familyId}`}
+                      href={`/reports?tab=you&group=${g.groupId}`}
                       className="flex items-center justify-between gap-3 rounded-xl px-2 py-2 hover:bg-white/5"
                     >
-                      <span className="font-semibold">{g.familyName}</span>
+                      <span className="font-semibold">{g.groupName}</span>
                       <span className="text-sm tabular-nums text-[var(--color-muted)]">
                         {g.wins}W · {formatWinPct(g.wins, g.played)} ·{" "}
                         {g.played} played
@@ -233,7 +260,7 @@ export default async function ReportsPage({
                       {a.description}
                     </p>
                     <p className="mt-2 text-xs text-[var(--color-muted)]">
-                      {a.familyName} ·{" "}
+                      {a.groupName} ·{" "}
                       {format(a.unlockedAt, "MMM d, yyyy")}
                     </p>
                   </li>
@@ -259,7 +286,7 @@ export default async function ReportsPage({
                       <div>
                         <p className="font-medium">{row.gameName}</p>
                         <p className="text-sm text-[var(--color-muted)]">
-                          {row.familyName} ·{" "}
+                          {row.groupName} ·{" "}
                           {format(row.playedAt, "MMM d, yyyy")}
                         </p>
                       </div>
@@ -499,6 +526,17 @@ export default async function ReportsPage({
             )}
           </section>
 
+          <section className="grid gap-4 lg:grid-cols-2 items-start">
+            <RatingLeaderboard
+              rows={ratingRows}
+              subtitle="All-time, regardless of the date range. Beating stronger players earns more."
+            />
+            <div className="space-y-4">
+              <BestTeams stats={report.teamCoop} people={people} />
+              <CoopRecord stats={report.teamCoop} />
+            </div>
+          </section>
+
           <section>
             <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4 text-[var(--color-cyan)]">
               Head-to-head vs you
@@ -581,11 +619,12 @@ export default async function ReportsPage({
                             href={`/history/${s.id}`}
                             className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-white/[0.04] transition"
                           >
-                            <span className="font-medium truncate">
-                              {s.gameName}
+                            <span className="font-medium truncate flex items-center gap-2">
+                              <span className="truncate">{s.gameName}</span>
+                              <OutcomeBadge mode={s.outcomeMode} coopWon={s.coopWon} />
                             </span>
                             <span className="shrink-0 text-sm">
-                              {s.winnerName ? (
+                              {s.outcomeMode === "coop" ? null : s.winnerName ? (
                                 <span className="font-semibold text-[var(--color-amber)]">
                                   {s.winnerName}
                                 </span>

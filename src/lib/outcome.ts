@@ -1,4 +1,10 @@
-export const OUTCOME_MODES = ["winner", "score", "place"] as const;
+export const OUTCOME_MODES = [
+  "winner",
+  "score",
+  "place",
+  "team",
+  "coop",
+] as const;
 export type OutcomeMode = (typeof OUTCOME_MODES)[number];
 
 export function isOutcomeMode(value: unknown): value is OutcomeMode {
@@ -11,7 +17,24 @@ export function isOutcomeMode(value: unknown): value is OutcomeMode {
 export function outcomeModeLabel(mode: OutcomeMode) {
   if (mode === "score") return "By score";
   if (mode === "place") return "By place";
+  if (mode === "team") return "Teams";
+  if (mode === "coop") return "Co-op";
   return "Winner only";
+}
+
+/** Co-op games are everyone vs. the game: they don't count in head-to-head stats. */
+export function isCompetitiveMode(mode: string) {
+  return mode !== "coop";
+}
+
+export function asOutcomeMode(value: unknown): OutcomeMode {
+  return isOutcomeMode(value) ? value : "winner";
+}
+
+export const MAX_TEAMS = 6;
+
+export function teamLabel(team: number) {
+  return `Team ${String.fromCharCode(64 + team)}`;
 }
 
 /** Derive winners + placements from mode inputs. */
@@ -21,12 +44,34 @@ export function resolveOutcomes(input: {
   winnerIds: string[];
   scores: Record<string, number | null>;
   placements: Record<string, number | null>;
+  teams?: Record<string, number | null>;
+  winningTeam?: number | null;
+  coopWon?: boolean | null;
 }): {
   winners: Set<string>;
   placementById: Record<string, number | null>;
   error?: string;
 } {
   const { mode, participantIds, winnerIds, scores, placements } = input;
+
+  if (mode === "coop") {
+    if (participantIds.length < 1) {
+      return { winners: new Set(), placementById: {}, error: "Select at least 1 player" };
+    }
+    if (input.coopWon == null) {
+      return {
+        winners: new Set(),
+        placementById: {},
+        error: "Did the group win or lose?",
+      };
+    }
+    const placementById: Record<string, number | null> = {};
+    for (const id of participantIds) placementById[id] = null;
+    return {
+      winners: new Set(input.coopWon ? participantIds : []),
+      placementById,
+    };
+  }
 
   if (participantIds.length < 2) {
     return {
@@ -103,6 +148,42 @@ export function resolveOutcomes(input: {
     return { winners: new Set(winners), placementById };
   }
 
+  if (mode === "team") {
+    const teams = input.teams ?? {};
+    const missing = participantIds.filter((id) => teams[id] == null);
+    if (missing.length > 0) {
+      return {
+        winners: new Set(),
+        placementById: {},
+        error: "Put every player on a team",
+      };
+    }
+    const distinct = new Set(participantIds.map((id) => teams[id]!));
+    if (distinct.size < 2) {
+      return {
+        winners: new Set(),
+        placementById: {},
+        error: "Use at least 2 teams",
+      };
+    }
+    const winningTeam = input.winningTeam ?? null;
+    if (winningTeam == null || !distinct.has(winningTeam)) {
+      return {
+        winners: new Set(),
+        placementById: {},
+        error: "Pick the winning team",
+      };
+    }
+    const placementById: Record<string, number | null> = {};
+    const winners = new Set<string>();
+    for (const id of participantIds) {
+      const won = teams[id] === winningTeam;
+      placementById[id] = won ? 1 : 2;
+      if (won) winners.add(id);
+    }
+    return { winners, placementById };
+  }
+
   // place mode
   const placementById: Record<string, number | null> = {};
   for (const id of participantIds) {
@@ -122,4 +203,25 @@ export function resolveOutcomes(input: {
   );
   const winners = placed.filter((id) => placementById[id] === bestPlace);
   return { winners: new Set(winners), placementById };
+}
+
+/** One-line result for lists, e.g. "Ana won", "Team A won", "Won together". */
+export function describeResult(
+  mode: string,
+  players: { memberNameSnapshot: string; isWinner: boolean; team?: number | null }[],
+): string | null {
+  const winners = players.filter((p) => p.isWinner);
+  if (mode === "coop") {
+    return winners.length > 0 ? "Won together" : "Lost to the game";
+  }
+  if (winners.length === 0) return null;
+  const names = winners.map((p) => p.memberNameSnapshot);
+  const joined =
+    names.length <= 2
+      ? names.join(" & ")
+      : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+  if (mode === "team" && winners[0]?.team != null) {
+    return `${teamLabel(winners[0].team)} won · ${joined}`;
+  }
+  return `${joined} won`;
 }

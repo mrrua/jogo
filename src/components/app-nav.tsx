@@ -23,7 +23,7 @@ export function AppNav({
 }: {
   groupName: string;
   groupId: string;
-  groups: { familyId: string; name: string }[];
+  groups: { groupId: string; name: string }[];
 }) {
   const pathname = usePathname();
 

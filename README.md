@@ -53,6 +53,14 @@ Owners can create a **join link** on the Members page. Anyone with the link can 
 - Members / co-owners can **leave** a group (become an ex-member: history kept, login unlinked; no auto-rejoin)
 - The primary owner can’t leave without transferring ownership first
 
+## Recording games
+
+Each game is recorded in one of five ways: **winner only**, **by score**, **by place**, **teams** (players split into teams; the winning team's players all win), or **co-op** (everyone vs. the game; won or lost together). Co-op games are kept out of wins, win %, streaks, head-to-head and ratings, and have their own co-op record instead.
+
+**Ratings** are Elo-style (start 1000, K = 32), replayed from the group's full history whenever they're shown, so edits and deletes are reflected immediately. Every pair of sides in a game counts as a head-to-head result; team games use each team's average rating. Players are "provisional" until 5 rated games.
+
+**Import:** owners can import past games at `/history/import` from a CSV in the same format as the Reports export.
+
 ## Email (Brevo)
 
 Set in `.env`:

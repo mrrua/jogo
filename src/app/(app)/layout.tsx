@@ -1,17 +1,17 @@
 import { AppNav } from "@/components/app-nav";
 import { prisma } from "@/lib/db";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 
 export default async function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { family, session } = await requireFamilyAccess();
+  const { group, session } = await requireGroupAccess();
 
-  const memberships = await prisma.familyMember.findMany({
+  const memberships = await prisma.member.findMany({
     where: { userId: session.user.id },
-    include: { family: true },
+    include: { group: true },
     orderBy: { createdAt: "asc" },
   });
 
@@ -22,11 +22,11 @@ export default async function AppLayout({
       <div className="theme-bloom pointer-events-none fixed bottom-0 left-[-15%] h-80 w-80 rounded-full bg-[var(--color-cyan)]/12 blur-3xl" />
       <div className="relative z-10">
         <AppNav
-          groupName={family.name}
-          groupId={family.id}
+          groupName={group.name}
+          groupId={group.id}
           groups={memberships.map((m) => ({
-            familyId: m.familyId,
-            name: m.family.name,
+            groupId: m.groupId,
+            name: m.group.name,
           }))}
         />
         <main className="mx-auto max-w-6xl px-4 py-6 pb-32 md:pb-10">

@@ -1,12 +1,12 @@
 import Link from "next/link";
-import type { FamilyMember } from "@/generated/prisma/client";
-import { AddMemberForm } from "@/components/family/add-member-form";
-import { JoinLinkPanel } from "@/components/family/join-link-panel";
+import type { Member } from "@/generated/prisma/client";
+import { AddMemberForm } from "@/components/members/add-member-form";
+import { JoinLinkPanel } from "@/components/members/join-link-panel";
 import { Avatar } from "@/components/ui/avatar";
 import { prisma } from "@/lib/db";
 import { getActiveInviteLink } from "@/lib/join";
-import { requireFamilyAccess } from "@/lib/session";
-import { memberRoleLabel, sortFamilyMembers } from "@/lib/utils";
+import { requireGroupAccess } from "@/lib/session";
+import { memberRoleLabel, sortMembers } from "@/lib/utils";
 
 export const metadata = { title: "Members" };
 
@@ -16,7 +16,7 @@ function MemberList({
   currentMemberId,
   isOwner,
 }: {
-  members: FamilyMember[];
+  members: Member[];
   ownerUserId: string;
   currentMemberId: string;
   isOwner: boolean;
@@ -74,15 +74,15 @@ function MemberList({
 }
 
 export default async function MembersPage() {
-  const { family, membership, isOwner } = await requireFamilyAccess();
+  const { group, membership, isOwner } = await requireGroupAccess();
 
   const [rawMembers, activeInvite] = await Promise.all([
-    prisma.familyMember.findMany({
-      where: { familyId: family.id },
+    prisma.member.findMany({
+      where: { groupId: group.id },
     }),
-    isOwner ? getActiveInviteLink(family.id) : Promise.resolve(null),
+    isOwner ? getActiveInviteLink(group.id) : Promise.resolve(null),
   ]);
-  const members = sortFamilyMembers(rawMembers, family.ownerUserId);
+  const members = sortMembers(rawMembers, group.ownerUserId);
   const regularMembers = members.filter((m) => !m.isGuest);
   const guests = members.filter((m) => m.isGuest);
 
@@ -90,7 +90,7 @@ export default async function MembersPage() {
     <div className="space-y-10">
       <header>
         <p className="text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-cyan)] mb-2">
-          {family.name}
+          {group.name}
         </p>
         <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
           Members
@@ -104,7 +104,7 @@ export default async function MembersPage() {
       <section className="space-y-4">
         <MemberList
           members={regularMembers}
-          ownerUserId={family.ownerUserId}
+          ownerUserId={group.ownerUserId}
           currentMemberId={membership.id}
           isOwner={isOwner}
         />
@@ -128,7 +128,7 @@ export default async function MembersPage() {
         ) : (
           <MemberList
             members={guests}
-            ownerUserId={family.ownerUserId}
+            ownerUserId={group.ownerUserId}
             currentMemberId={membership.id}
             isOwner={isOwner}
           />

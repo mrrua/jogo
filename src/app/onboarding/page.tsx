@@ -1,17 +1,17 @@
 import { redirect } from "next/navigation";
-import { createFamilyAction } from "@/lib/actions";
+import { createGroupAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { readJoinTokenCookie } from "@/lib/join";
-import { getActiveFamilyId, requireUser } from "@/lib/session";
+import { getActiveGroupId, requireUser } from "@/lib/session";
 
 export const metadata = { title: "Create your group" };
 
 export default async function OnboardingPage() {
   const session = await requireUser();
-  const familyId = await getActiveFamilyId(session.user.id);
-  if (familyId) redirect("/dashboard");
+  const groupId = await getActiveGroupId(session.user.id);
+  if (groupId) redirect("/dashboard");
 
   const joinToken = await readJoinTokenCookie();
   if (joinToken) redirect(`/join/${joinToken}`);
@@ -27,13 +27,13 @@ export default async function OnboardingPage() {
           Create your group
         </h1>
         <p className="mt-2 text-[var(--color-muted)] mb-8">
-          Name the crew — family, friends, work, whatever — then start logging
+          Name the crew — group, friends, work, whatever — then start logging
           wins. You can add more groups later in Settings. Have a join link?
           Open it instead of creating a new group.
         </p>
 
         <form
-          action={createFamilyAction}
+          action={createGroupAction}
           className="neon-panel rounded-3xl p-6 space-y-4"
         >
           <div>

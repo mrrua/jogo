@@ -1,10 +1,28 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { acceptJoinInviteAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { findInviteByToken, setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
 
-export const metadata = { title: "Join group" };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}): Promise<Metadata> {
+  const { token } = await params;
+  const invite = await findInviteByToken(token);
+  if (!invite) return { title: "Join group", robots: { index: false } };
+  const title = `Join ${invite.group.name} on Jogo`;
+  const description = `You're invited to track game nights with ${invite.group.name}: winners, streaks, and rivalries.`;
+  return {
+    title,
+    description,
+    robots: { index: false },
+    openGraph: { title, description },
+    twitter: { title, description },
+  };
+}
 
 export default async function JoinGroupPage({
   params,
@@ -52,7 +70,7 @@ export default async function JoinGroupPage({
               Join group
             </p>
             <h1 className="font-[family-name:var(--font-display)] text-3xl">
-              {invite.family.name}
+              {invite.group.name}
             </h1>
             <p className="mt-2 text-[var(--color-muted)]">
               Signed in as {session.user.email}. Join this game night group to
@@ -61,7 +79,7 @@ export default async function JoinGroupPage({
           </div>
           <form action={acceptJoinInviteAction.bind(null, token)}>
             <Button type="submit" className="w-full" size="lg">
-              Join {invite.family.name}
+              Join {invite.group.name}
             </Button>
           </form>
         </div>
@@ -78,7 +96,7 @@ export default async function JoinGroupPage({
             You’re invited
           </p>
           <h1 className="font-[family-name:var(--font-display)] text-3xl">
-            {invite.family.name}
+            {invite.group.name}
           </h1>
           <p className="mt-2 text-[var(--color-muted)]">
             Create an account or sign in to join this game night group.

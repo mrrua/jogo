@@ -4,7 +4,7 @@ import { RecordGameForm } from "@/components/play/record-game-form";
 import { prisma } from "@/lib/db";
 import { isOutcomeMode } from "@/lib/outcome";
 import { canManageSession } from "@/lib/permissions";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 
 export const metadata = { title: "Edit session" };
 
@@ -19,16 +19,16 @@ export default async function EditSessionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { family, isOwner, session } = await requireFamilyAccess();
+  const { group, isOwner, session } = await requireGroupAccess();
 
   const [gameSession, games, members] = await Promise.all([
     prisma.gameSession.findFirst({
-      where: { id, familyId: family.id },
+      where: { id, groupId: group.id },
       include: { players: true },
     }),
     prisma.game.findMany({ orderBy: { name: "asc" } }),
-    prisma.familyMember.findMany({
-      where: { familyId: family.id },
+    prisma.member.findMany({
+      where: { groupId: group.id },
       orderBy: { displayName: "asc" },
     }),
   ]);
@@ -83,11 +83,12 @@ export default async function EditSessionPage({
           outcomeMode: isOutcomeMode(gameSession.outcomeMode)
             ? gameSession.outcomeMode
             : "winner",
-          winnerIds: winners.map((w) => w.familyMemberId),
+          winnerIds: winners.map((w) => w.memberId),
           participants: gameSession.players.map((p) => ({
-            familyMemberId: p.familyMemberId,
+            memberId: p.memberId,
             score: p.score,
             placement: p.placement,
+            team: p.team,
           })),
         }}
       />

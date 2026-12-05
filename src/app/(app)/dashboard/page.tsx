@@ -6,35 +6,50 @@ import {
 } from "@/components/stats/leaderboard";
 import { cookies } from "next/headers";
 import { GuestStatsToggle } from "@/components/stats/guest-toggle";
+import { OutcomeBadge } from "@/components/history/outcome-badge";
+import {
+  BestTeams,
+  CoopRecord,
+  RatingLeaderboard,
+} from "@/components/stats/team-stats";
 import { Avatar } from "@/components/ui/avatar";
-import { getRecentFamilyAchievements } from "@/lib/achievements";
+import { getRecentGroupAchievements } from "@/lib/achievements";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { competitionRank, rankLabel } from "@/lib/ranking";
-import { requireFamilyAccess } from "@/lib/session";
-import { getFamilyDashboardStats, MIN_GAMES_FOR_WIN_PCT } from "@/lib/stats";
+import { requireGroupAccess } from "@/lib/session";
+import { getGroupDashboardStats, MIN_GAMES_FOR_WIN_PCT } from "@/lib/stats";
 import { formatWinPct } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
-  const { family } = await requireFamilyAccess();
+  const { group } = await requireGroupAccess();
   const includeGuests = parseIncludeGuests(
     (await cookies()).get(INCLUDE_GUESTS_COOKIE)?.value,
   );
   const [stats, achievements] = await Promise.all([
-    getFamilyDashboardStats(family.id, { includeGuests }),
-    getRecentFamilyAchievements(family.id, 6),
+    getGroupDashboardStats(group.id, { includeGuests }),
+    getRecentGroupAchievements(group.id, 6),
   ]);
   const maxPlayed = stats.mostPlayed[0]?.count ?? 1;
   const hot = stats.hotStreak;
   const mostPlayedScores = stats.mostPlayed.map((g) => g.count);
+  const people = new Map(
+    stats.memberStats.map((m) => [
+      m.memberId,
+      { name: m.displayName, color: m.avatarColor },
+    ]),
+  );
+  const visibleRatings = stats.ratings.filter((r) => people.has(r.memberId));
+  const hasTeamOrCoop =
+    stats.teamCoop.teamGames > 0 || stats.teamCoop.coop.played > 0;
 
   return (
     <div className="space-y-10">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between animate-float-in">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-[var(--color-cyan)] mb-2">
-            {family.name} · Game Night
+            {group.name} · Game Night
           </p>
           <h1 className="font-[family-name:var(--font-display)] text-4xl sm:text-5xl tracking-tight neon-text">
             Scoreboard
@@ -291,6 +306,7 @@ export default async function DashboardPage() {
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
+        <RatingLeaderboard rows={visibleRatings} limit={5} />
         <Leaderboard
           title="All-time wins"
           rows={stats.leaderboards.mostWins}
@@ -320,6 +336,13 @@ export default async function DashboardPage() {
         />
       </section>
 
+      {hasTeamOrCoop && (
+        <section className="grid gap-4 lg:grid-cols-2">
+          <BestTeams stats={stats.teamCoop} people={people} limit={3} />
+          <CoopRecord stats={stats.teamCoop} />
+        </section>
+      )}
+
       <section>
         <div className="mb-4 flex items-end justify-between gap-3">
           <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
@@ -344,15 +367,21 @@ export default async function DashboardPage() {
                   href={`/history/${session.id}`}
                   className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04] transition"
                 >
-                  <div>
-                    <p className="font-semibold">{session.gameName}</p>
-                    <p className="text-sm text-[var(--color-muted)]">
+                  <div className="min-w-0">
+                    <p className="font-semibold flex items-center gap-2">
+                      <span className="truncate">{session.gameName}</span>
+                      <OutcomeBadge
+                        mode={session.outcomeMode}
+                        coopWon={session.coopWon}
+                      />
+                    </p>
+                    <p className="text-sm text-[var(--color-muted)] truncate">
                       {format(session.playedAt, "MMM d · h:mm a")}
-                      {session.winnerName ? (
+                      {session.winnerName && session.outcomeMode !== "coop" ? (
                         <>
                           {" · "}
                           <span className="text-[var(--color-amber)]">
-                            {session.winnerName} won
+                            {session.winnerName}
                           </span>
                         </>
                       ) : null}

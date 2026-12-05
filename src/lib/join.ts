@@ -2,7 +2,7 @@ import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { INVITE_LINK_TTL_DAYS } from "@/lib/join-constants";
-import { ACTIVE_FAMILY_COOKIE } from "@/lib/session";
+import { ACTIVE_GROUP_COOKIE } from "@/lib/session";
 import { AVATAR_COLORS } from "@/lib/utils";
 
 export const JOIN_TOKEN_COOKIE = "jogo_join_token";
@@ -27,9 +27,9 @@ export function isInviteLinkActive(link: {
   return true;
 }
 
-export async function getActiveInviteLink(familyId: string) {
-  const links = await prisma.familyInviteLink.findMany({
-    where: { familyId, revokedAt: null },
+export async function getActiveInviteLink(groupId: string) {
+  const links = await prisma.groupInviteLink.findMany({
+    where: { groupId, revokedAt: null },
     orderBy: { createdAt: "desc" },
     take: 5,
   });
@@ -37,9 +37,9 @@ export async function getActiveInviteLink(familyId: string) {
 }
 
 export async function findInviteByToken(token: string) {
-  const link = await prisma.familyInviteLink.findUnique({
+  const link = await prisma.groupInviteLink.findUnique({
     where: { token },
-    include: { family: true },
+    include: { group: true },
   });
   if (!link || !isInviteLinkActive(link)) return null;
   return link;
@@ -78,16 +78,16 @@ export async function acceptInviteForUser(input: {
   }
 
   const email = input.userEmail.trim().toLowerCase();
-  const existing = await prisma.familyMember.findFirst({
+  const existing = await prisma.member.findFirst({
     where: {
-      familyId: link.familyId,
+      groupId: link.groupId,
       OR: [{ userId: input.userId }, ...(email ? [{ email }] : [])],
     },
   });
 
   if (existing) {
     if (!existing.userId) {
-      await prisma.familyMember.update({
+      await prisma.member.update({
         where: { id: existing.id },
         data: {
           userId: input.userId,
@@ -96,18 +96,18 @@ export async function acceptInviteForUser(input: {
         },
       });
     } else if (existing.retiredAt) {
-      await prisma.familyMember.update({
+      await prisma.member.update({
         where: { id: existing.id },
         data: { retiredAt: null },
       });
     }
   } else {
-    const memberCount = await prisma.familyMember.count({
-      where: { familyId: link.familyId },
+    const memberCount = await prisma.member.count({
+      where: { groupId: link.groupId },
     });
-    await prisma.familyMember.create({
+    await prisma.member.create({
       data: {
-        familyId: link.familyId,
+        groupId: link.groupId,
         displayName: input.userName.trim() || email.split("@")[0] || "Player",
         email,
         userId: input.userId,
@@ -118,11 +118,11 @@ export async function acceptInviteForUser(input: {
   }
 
   const cookieStore = await cookies();
-  cookieStore.set(ACTIVE_FAMILY_COOKIE, link.familyId, {
+  cookieStore.set(ACTIVE_GROUP_COOKIE, link.groupId, {
     path: "/",
     sameSite: "lax",
   });
   await clearJoinTokenCookie();
 
-  return { success: true as const, familyId: link.familyId, familyName: link.family.name };
+  return { success: true as const, groupId: link.groupId, groupName: link.group.name };
 }

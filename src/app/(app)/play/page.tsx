@@ -1,23 +1,23 @@
 import { RecordGameForm } from "@/components/play/record-game-form";
 import { prisma } from "@/lib/db";
 import { isOutcomeMode, type OutcomeMode } from "@/lib/outcome";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 import { getQuickPickGames } from "@/lib/stats";
 
 export const metadata = { title: "Record a game" };
 
 export default async function PlayPage() {
-  const { family } = await requireFamilyAccess();
+  const { group } = await requireGroupAccess();
 
   const [games, members, quickPickGames, recentSessions] = await Promise.all([
     prisma.game.findMany({ orderBy: { name: "asc" } }),
-    prisma.familyMember.findMany({
-      where: { familyId: family.id, retiredAt: null },
+    prisma.member.findMany({
+      where: { groupId: group.id, retiredAt: null },
       orderBy: { displayName: "asc" },
     }),
-    getQuickPickGames(family.id),
+    getQuickPickGames(group.id),
     prisma.gameSession.findMany({
-      where: { familyId: family.id },
+      where: { groupId: group.id },
       select: { gameId: true, outcomeMode: true, playedAt: true },
       orderBy: { playedAt: "desc" },
       take: 200,

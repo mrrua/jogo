@@ -4,10 +4,12 @@ export function Avatar({
   name,
   color,
   size = "md",
+  className,
 }: {
   name: string;
   color: string;
   size?: "sm" | "md" | "lg";
+  className?: string;
 }) {
   const sizes = {
     sm: "h-8 w-8 text-xs",
@@ -20,6 +22,7 @@ export function Avatar({
       className={cn(
         "inline-flex items-center justify-center rounded-full font-semibold text-white shrink-0",
         sizes[size],
+        className,
       )}
       style={{ backgroundColor: color }}
       aria-hidden

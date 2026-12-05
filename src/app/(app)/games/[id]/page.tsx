@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { describeResult } from "@/lib/outcome";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { Avatar } from "@/components/ui/avatar";
 import { prisma } from "@/lib/db";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 import { getGameStats } from "@/lib/stats";
 import { formatWinPct } from "@/lib/utils";
 
@@ -15,17 +16,17 @@ export default async function GameDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { family } = await requireFamilyAccess();
+  const { group } = await requireGroupAccess();
 
   const game = await prisma.game.findUnique({ where: { id } });
   if (!game) notFound();
 
-  const stats = await getGameStats(family.id, game.id);
+  const stats = await getGameStats(group.id, game.id);
   const memberIds = stats.breakdown.map((b) => b.memberId);
   const members =
     memberIds.length === 0
       ? []
-      : await prisma.familyMember.findMany({
+      : await prisma.member.findMany({
           where: { id: { in: memberIds } },
           select: { id: true, avatarColor: true, displayName: true },
         });
@@ -61,9 +62,22 @@ export default async function GameDetailPage({
           </p>
           <p className="stat-number text-3xl mt-1">{stats.timesPlayed}</p>
         </div>
+        {stats.isCoopOnly ? (
+        <div className="col-span-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
+          <p className="text-xs text-[var(--color-muted)]">Co-op record</p>
+          <p className="mt-1 font-[family-name:var(--font-display)] text-2xl">
+            <span className="text-[var(--color-teal)]">{stats.coop.wins} won</span>
+            <span className="text-[var(--color-muted)]"> · </span>
+            {stats.coop.played - stats.coop.wins} lost
+          </p>
+        </div>
+        ) : (
         <div className="col-span-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
           <p className="text-xs text-[var(--color-muted)]">
             Top winner{stats.topWinners.length > 1 ? "s" : ""}
+            {stats.coop.played > 0
+              ? ` · co-op ${stats.coop.wins}–${stats.coop.played - stats.coop.wins}`
+              : ""}
           </p>
           {stats.topWinners.length > 0 ? (
             <p className="mt-1 font-[family-name:var(--font-display)] text-2xl">
@@ -76,6 +90,7 @@ export default async function GameDetailPage({
             <p className="mt-1 text-[var(--color-muted)]">No plays yet</p>
           )}
         </div>
+        )}
       </section>
 
       <section>
@@ -102,7 +117,9 @@ export default async function GameDetailPage({
                     <div className="min-w-0">
                       <p className="font-medium truncate">{row.name}</p>
                       <p className="text-sm text-[var(--color-muted)]">
-                        {row.wins} wins · {formatWinPct(row.wins, row.played)}
+                        {stats.isCoopOnly
+                          ? `${row.played} co-op game${row.played === 1 ? "" : "s"}`
+                          : `${row.wins} wins · ${formatWinPct(row.wins, row.played)}`}
                         {row.avgScore != null
                           ? ` · avg ${row.avgScore.toFixed(1)}`
                           : ""}
@@ -128,7 +145,7 @@ export default async function GameDetailPage({
         ) : (
           <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
             {stats.recent.map((session) => {
-              const winner = session.players.find((p) => p.isWinner);
+              const result = describeResult(session.outcomeMode, session.players);
               return (
                 <li key={session.id}>
                   <Link
@@ -141,9 +158,7 @@ export default async function GameDetailPage({
                       </p>
                       <p className="text-sm text-[var(--color-muted)]">
                         {session.players.length} players
-                        {winner
-                          ? ` · ${winner.memberNameSnapshot} won`
-                          : ""}
+                        {result ? ` · ${result}` : ""}
                       </p>
                     </div>
                     <span className="text-sm font-medium text-[var(--color-teal)]">

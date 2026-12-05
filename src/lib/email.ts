@@ -84,9 +84,9 @@ export async function sendPasswordResetEmail(to: string, url: string) {
   });
 }
 
-export async function sendFamilyInviteEmail(input: {
+export async function sendGroupInviteEmail(input: {
   to: string;
-  familyName: string;
+  groupName: string;
   memberName: string;
   inviterName: string;
 }) {
@@ -96,12 +96,12 @@ export async function sendFamilyInviteEmail(input: {
 
   return sendEmail({
     to: input.to,
-    subject: `You're invited to ${input.familyName} on Jogo`,
-    text: `${input.inviterName} added you to ${input.familyName} on Jogo as ${input.memberName}. Sign up with this email to join: ${signupUrl}`,
+    subject: `You're invited to ${input.groupName} on Jogo`,
+    text: `${input.inviterName} added you to ${input.groupName} on Jogo as ${input.memberName}. Sign up with this email to join: ${signupUrl}`,
     html: `
       <div style="font-family: sans-serif; line-height: 1.5;">
         <h1 style="margin-bottom: 8px;">You're on the roster</h1>
-        <p><strong>${input.inviterName}</strong> added <strong>${input.memberName}</strong> to <strong>${input.familyName}</strong> on Jogo.</p>
+        <p><strong>${input.inviterName}</strong> added <strong>${input.memberName}</strong> to <strong>${input.groupName}</strong> on Jogo.</p>
         <p>Create an account with <strong>${input.to}</strong> to see the group's games and stats.</p>
         <p><a href="${signupUrl}" style="display:inline-block;padding:12px 18px;background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;">Join Jogo</a></p>
       </div>

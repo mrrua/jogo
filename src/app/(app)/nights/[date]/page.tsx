@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { OutcomeBadge } from "@/components/history/outcome-badge";
+import { describeResult } from "@/lib/outcome";
 import { notFound } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { PlayerStack } from "@/components/history/player-stack";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 import { getNightDetail } from "@/lib/stats";
 
 export const metadata = { title: "Game night" };
@@ -13,11 +15,11 @@ export default async function NightPage({
   params: Promise<{ date: string }>;
 }) {
   const { date } = await params;
-  const { family } = await requireFamilyAccess();
+  const { group } = await requireGroupAccess();
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
 
-  const night = await getNightDetail(family.id, date);
+  const night = await getNightDetail(group.id, date);
   if (!night) notFound();
 
   const label = format(parseISO(date), "EEEE, MMMM d, yyyy");
@@ -32,7 +34,7 @@ export default async function NightPage({
           ← Reports
         </Link>
         <p className="mt-3 text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-cyan)]">
-          {family.name} · Game night
+          {group.name} · Game night
         </p>
         <h1 className="mt-2 font-[family-name:var(--font-display)] text-4xl tracking-tight neon-text">
           {label}
@@ -59,7 +61,7 @@ export default async function NightPage({
       ) : (
         <ul className="space-y-3">
           {night.sessions.map((session) => {
-            const winners = session.players.filter((p) => p.isWinner);
+            const result = describeResult(session.outcomeMode, session.players);
             return (
               <li key={session.id}>
                 <Link
@@ -68,19 +70,20 @@ export default async function NightPage({
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="font-semibold text-lg truncate">
-                        {session.gameNameSnapshot}
+                      <p className="font-semibold text-lg truncate flex items-center gap-2">
+                        <span className="truncate">{session.gameNameSnapshot}</span>
+                        <OutcomeBadge
+                          mode={session.outcomeMode}
+                          coopWon={session.players.some((p) => p.isWinner)}
+                        />
                       </p>
                       <p className="text-sm text-[var(--color-muted)]">
                         {format(session.playedAt, "h:mm a")}
-                        {winners.length > 0 ? (
+                        {result && session.outcomeMode !== "coop" ? (
                           <>
                             {" · "}
                             <span className="text-[var(--color-amber)] font-semibold">
-                              {winners
-                                .map((w) => w.memberNameSnapshot)
-                                .join(", ")}{" "}
-                              won
+                              {result}
                             </span>
                           </>
                         ) : null}
@@ -95,7 +98,7 @@ export default async function NightPage({
                       players={session.players.map((p) => ({
                         id: p.id,
                         name: p.memberNameSnapshot,
-                        color: p.familyMember.avatarColor,
+                        color: p.member.avatarColor,
                         isWinner: p.isWinner,
                       }))}
                     />

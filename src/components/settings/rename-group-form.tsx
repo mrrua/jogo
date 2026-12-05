@@ -2,15 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { renameFamilyAction } from "@/lib/actions";
+import { renameGroupAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export function RenameGroupForm({
-  familyId,
+  groupId,
   initialName,
 }: {
-  familyId: string;
+  groupId: string;
   initialName: string;
 }) {
   const router = useRouter();
@@ -23,9 +23,9 @@ export function RenameGroupForm({
     setPending(true);
     setError(null);
     const formData = new FormData();
-    formData.set("familyId", familyId);
+    formData.set("groupId", groupId);
     formData.set("name", name);
-    const result = await renameFamilyAction(formData);
+    const result = await renameGroupAction(formData);
     setPending(false);
     if (result?.error) {
       setError(result.error);

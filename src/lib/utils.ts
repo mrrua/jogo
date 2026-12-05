@@ -36,7 +36,7 @@ export function initials(name: string) {
 }
 
 /** Primary owner, then co-owners, active before retired, then name. */
-export function sortFamilyMembers<
+export function sortMembers<
   T extends {
     role: string;
     displayName: string;

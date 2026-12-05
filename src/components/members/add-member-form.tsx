@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { addMemberAction } from "@/lib/actions";
 import { AVATAR_COLORS } from "@/lib/utils";
-import { AvatarColorPicker } from "@/components/family/avatar-color-picker";
+import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

@@ -9,7 +9,7 @@ import {
   unretireMemberAction,
   updateMemberAction,
 } from "@/lib/actions";
-import { AvatarColorPicker } from "@/components/family/avatar-color-picker";
+import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

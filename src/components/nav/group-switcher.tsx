@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { setActiveFamilyAction } from "@/lib/actions";
+import { setActiveGroupAction } from "@/lib/actions";
 import { cn } from "@/lib/utils";
 
 type GroupOption = {
-  familyId: string;
+  groupId: string;
   name: string;
 };
 
@@ -53,9 +53,9 @@ export function GroupSwitcher({
             className="absolute right-0 top-full mt-2 z-50 min-w-[11rem] rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-1 shadow-lg"
           >
             {groups.map((group) => {
-              const active = group.familyId === activeGroupId;
+              const active = group.groupId === activeGroupId;
               return (
-                <li key={group.familyId}>
+                <li key={group.groupId}>
                   {active ? (
                     <span
                       className={cn(
@@ -67,7 +67,7 @@ export function GroupSwitcher({
                     </span>
                   ) : (
                     <form
-                      action={setActiveFamilyAction.bind(null, group.familyId)}
+                      action={setActiveGroupAction.bind(null, group.groupId)}
                     >
                       <button
                         type="submit"

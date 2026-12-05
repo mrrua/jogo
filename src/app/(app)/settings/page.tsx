@@ -6,35 +6,35 @@ import { RenameGroupForm } from "@/components/settings/rename-group-form";
 import { TransferOwnershipForm } from "@/components/settings/transfer-ownership-form";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemePicker } from "@/components/theme-picker";
-import { setActiveFamilyAction } from "@/lib/actions";
+import { setActiveGroupAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const { session, family, membership, isPrimaryOwner } =
-    await requireFamilyAccess();
+  const { session, group, membership, isPrimaryOwner } =
+    await requireGroupAccess();
   const cookieStore = await cookies();
   const theme = parseTheme(cookieStore.get(THEME_COOKIE)?.value);
 
   const [groups, coOwners] = await Promise.all([
-    prisma.familyMember.findMany({
+    prisma.member.findMany({
       where: { userId: session.user.id },
-      include: { family: true },
+      include: { group: true },
       orderBy: { createdAt: "asc" },
     }),
     isPrimaryOwner
-      ? prisma.familyMember.findMany({
+      ? prisma.member.findMany({
           where: {
-            familyId: family.id,
+            groupId: group.id,
             role: "owner",
             retiredAt: null,
             AND: [
               { userId: { not: null } },
-              { userId: { not: family.ownerUserId } },
+              { userId: { not: group.ownerUserId } },
             ],
           },
           orderBy: { displayName: "asc" },
@@ -66,23 +66,23 @@ export default async function SettingsPage() {
             Groups
           </h2>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Separate scoreboards for family, work, friends, or any game night
+            Separate scoreboards for group, work, friends, or any game night
             crew. Switch anytime — stats stay with each group.
           </p>
         </div>
 
         <ul className="divide-y divide-white/5 rounded-2xl border border-[var(--color-border)] overflow-hidden">
           {groups.map((g) => {
-            const active = g.familyId === family.id;
+            const active = g.groupId === group.id;
             const owns =
-              g.role === "owner" || g.family.ownerUserId === session.user.id;
-            const primary = g.family.ownerUserId === session.user.id;
+              g.role === "owner" || g.group.ownerUserId === session.user.id;
+            const primary = g.group.ownerUserId === session.user.id;
             return (
               <li key={g.id} className="bg-[var(--color-panel)] px-4 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold truncate">
-                      {g.family.name}
+                      {g.group.name}
                       {active && (
                         <span className="ml-2 text-xs font-bold uppercase tracking-wide text-[var(--color-teal)]">
                           Active
@@ -107,7 +107,7 @@ export default async function SettingsPage() {
                         Members
                       </Link>
                     ) : (
-                      <form action={setActiveFamilyAction.bind(null, g.familyId)}>
+                      <form action={setActiveGroupAction.bind(null, g.groupId)}>
                         <input type="hidden" name="next" value="/settings" />
                         <Button type="submit" size="sm" variant="secondary">
                           Switch
@@ -122,8 +122,8 @@ export default async function SettingsPage() {
                       Rename group
                     </summary>
                     <RenameGroupForm
-                      familyId={g.familyId}
-                      initialName={g.family.name}
+                      groupId={g.groupId}
+                      initialName={g.group.name}
                     />
                   </details>
                 )}
@@ -139,7 +139,7 @@ export default async function SettingsPage() {
                 )}
                 {active && !primary && (
                   <div className="mt-3">
-                    <LeaveGroupButton groupName={g.family.name} />
+                    <LeaveGroupButton groupName={g.group.name} />
                   </div>
                 )}
               </li>

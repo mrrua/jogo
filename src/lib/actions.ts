@@ -10,12 +10,12 @@ import { ensureDataSubdir, resolveDataKey } from "@/lib/data-dir";
 import { prisma } from "@/lib/db";
 import { INCLUDE_GUESTS_COOKIE } from "@/lib/guests";
 import {
-  ACTIVE_FAMILY_COOKIE,
+  ACTIVE_GROUP_COOKIE,
   getSession,
-  requireFamilyAccess,
+  requireGroupAccess,
   requireUser,
 } from "@/lib/session";
-import { sendFamilyInviteEmail } from "@/lib/email";
+import { sendGroupInviteEmail } from "@/lib/email";
 import {
   acceptInviteForUser,
   createInviteToken,
@@ -26,10 +26,10 @@ import { canManageSession } from "@/lib/permissions";
 import { AVATAR_COLORS, normalizeGameName } from "@/lib/utils";
 import {
   addMemberSchema,
-  createFamilySchema,
+  createGroupSchema,
   createGameSchema,
   recordSessionSchema,
-  renameFamilySchema,
+  renameGroupSchema,
   updateMemberSchema,
 } from "@/lib/validations";
 
@@ -42,7 +42,7 @@ const HIGHLIGHT_TYPES = new Set([
 ]);
 
 async function saveHighlightImage(input: {
-  familyId: string;
+  groupId: string;
   sessionId: string;
   file: File;
 }) {
@@ -60,15 +60,15 @@ async function saveHighlightImage(input: {
         : input.file.type === "image/gif"
           ? "gif"
           : "jpg";
-  const dir = await ensureDataSubdir("highlights", input.familyId);
+  const dir = await ensureDataSubdir("highlights", input.groupId);
   const filename = `${input.sessionId}.${ext}`;
   const absolute = path.join(/*turbopackIgnore: true*/ dir, filename);
   const buffer = Buffer.from(await input.file.arrayBuffer());
   await fs.writeFile(absolute, buffer);
-  return path.join("highlights", input.familyId, filename);
+  return path.join("highlights", input.groupId, filename);
 }
 
-function parseSessionForm(formData: FormData, familyId: string) {
+function parseSessionForm(formData: FormData, groupId: string) {
   const participantIds = formData.getAll("participantIds").map(String);
   const winnerIds = formData.getAll("winnerIds").map(String);
   // Back-compat single winner field
@@ -80,6 +80,7 @@ function parseSessionForm(formData: FormData, familyId: string) {
   const participants = participantIds.map((id) => {
     const rawScore = formData.get(`score_${id}`);
     const rawPlace = formData.get(`placement_${id}`);
+    const rawTeam = Number(formData.get(`team_${id}`));
     const score =
       rawScore === null || String(rawScore).trim() === ""
         ? null
@@ -89,13 +90,17 @@ function parseSessionForm(formData: FormData, familyId: string) {
         ? null
         : Number(rawPlace);
     return {
-      familyMemberId: id,
+      memberId: id,
       score: Number.isFinite(score as number) ? (score as number) : null,
       placement: Number.isFinite(placement as number)
         ? (placement as number)
         : null,
+      team: Number.isInteger(rawTeam) && rawTeam >= 1 ? rawTeam : null,
     };
   });
+
+  const rawWinningTeam = Number(formData.get("winningTeam"));
+  const rawCoop = formData.get("coopResult");
 
   const modeRaw = formData.get("outcomeMode");
   const outcomeMode: OutcomeMode = isOutcomeMode(modeRaw)
@@ -103,7 +108,7 @@ function parseSessionForm(formData: FormData, familyId: string) {
     : "winner";
 
   return recordSessionSchema.safeParse({
-    familyId,
+    groupId,
     gameId: formData.get("gameId"),
     playedAt: formData.get("playedAt"),
     notes: formData.get("notes") ?? "",
@@ -111,6 +116,36 @@ function parseSessionForm(formData: FormData, familyId: string) {
     winnerIds,
     participants,
     highlightNote: formData.get("highlightNote") ?? "",
+    winningTeam:
+      Number.isInteger(rawWinningTeam) && rawWinningTeam >= 1
+        ? rawWinningTeam
+        : null,
+    coopWon: rawCoop === "won" ? true : rawCoop === "lost" ? false : null,
+  });
+}
+
+type ParsedSession = NonNullable<
+  ReturnType<typeof parseSessionForm>["data"]
+>;
+
+function resolveParsedOutcomes(data: ParsedSession) {
+  const scores: Record<string, number | null> = {};
+  const placements: Record<string, number | null> = {};
+  const teams: Record<string, number | null> = {};
+  for (const p of data.participants) {
+    scores[p.memberId] = p.score ?? null;
+    placements[p.memberId] = p.placement ?? null;
+    teams[p.memberId] = p.team ?? null;
+  }
+  return resolveOutcomes({
+    mode: data.outcomeMode,
+    participantIds: data.participants.map((p) => p.memberId),
+    winnerIds: data.winnerIds,
+    scores,
+    placements,
+    teams,
+    winningTeam: data.winningTeam ?? null,
+    coopWon: data.coopWon ?? null,
   });
 }
 
@@ -120,9 +155,9 @@ function normalizeEmail(email?: string | null) {
   return trimmed.length === 0 ? null : trimmed;
 }
 
-export async function createFamilyAction(formData: FormData) {
+export async function createGroupAction(formData: FormData) {
   const session = await requireUser();
-  const parsed = createFamilySchema.safeParse({
+  const parsed = createGroupSchema.safeParse({
     name: formData.get("name"),
     ownerDisplayName: formData.get("ownerDisplayName"),
   });
@@ -131,11 +166,11 @@ export async function createFamilyAction(formData: FormData) {
     throw new Error(parsed.error.issues[0]?.message ?? "Invalid input");
   }
 
-  const memberCount = await prisma.familyMember.count({
+  const memberCount = await prisma.member.count({
     where: { userId: session.user.id },
   });
 
-  const family = await prisma.family.create({
+  const group = await prisma.group.create({
     data: {
       name: parsed.data.name,
       ownerUserId: session.user.id,
@@ -152,7 +187,7 @@ export async function createFamilyAction(formData: FormData) {
   });
 
   const cookieStore = await cookies();
-  cookieStore.set(ACTIVE_FAMILY_COOKIE, family.id, {
+  cookieStore.set(ACTIVE_GROUP_COOKIE, group.id, {
     path: "/",
     sameSite: "lax",
   });
@@ -171,35 +206,35 @@ export async function createFamilyAction(formData: FormData) {
   redirect("/dashboard");
 }
 
-export async function renameFamilyAction(formData: FormData) {
+export async function renameGroupAction(formData: FormData) {
   const session = await requireUser();
-  const parsed = renameFamilySchema.safeParse({
-    familyId: formData.get("familyId"),
+  const parsed = renameGroupSchema.safeParse({
+    groupId: formData.get("groupId"),
     name: formData.get("name"),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const membership = await prisma.familyMember.findFirst({
+  const membership = await prisma.member.findFirst({
     where: {
-      familyId: parsed.data.familyId,
+      groupId: parsed.data.groupId,
       userId: session.user.id,
     },
-    include: { family: true },
+    include: { group: true },
   });
   if (!membership) {
     return { error: "Group not found." };
   }
   const isOwner =
     membership.role === "owner" ||
-    membership.family.ownerUserId === session.user.id;
+    membership.group.ownerUserId === session.user.id;
   if (!isOwner) {
     return { error: "Only the group owner can rename it." };
   }
 
-  await prisma.family.update({
-    where: { id: parsed.data.familyId },
+  await prisma.group.update({
+    where: { id: parsed.data.groupId },
     data: { name: parsed.data.name },
   });
 
@@ -211,7 +246,7 @@ export async function renameFamilyAction(formData: FormData) {
 }
 
 export async function addMemberAction(formData: FormData) {
-  const { session, family, isOwner } = await requireFamilyAccess();
+  const { session, group, isOwner } = await requireGroupAccess();
   if (!isOwner) {
     return { error: "Only the group owner can add members." };
   }
@@ -220,7 +255,7 @@ export async function addMemberAction(formData: FormData) {
     formData.get("isGuest") === "1" || formData.get("isGuest") === "true";
 
   const parsed = addMemberSchema.safeParse({
-    familyId: family.id,
+    groupId: group.id,
     displayName: formData.get("displayName"),
     email: formData.get("email") ?? "",
     avatarColor: formData.get("avatarColor") ?? undefined,
@@ -233,16 +268,16 @@ export async function addMemberAction(formData: FormData) {
 
   const email = normalizeEmail(parsed.data.email);
   if (email) {
-    const clash = await prisma.familyMember.findFirst({
-      where: { familyId: family.id, email },
+    const clash = await prisma.member.findFirst({
+      where: { groupId: group.id, email },
     });
     if (clash) {
       return { error: "That email is already linked to a member." };
     }
   }
 
-  const memberCount = await prisma.familyMember.count({
-    where: { familyId: family.id },
+  const memberCount = await prisma.member.count({
+    where: { groupId: group.id },
   });
 
   let linkedUserId: string | null = null;
@@ -251,9 +286,9 @@ export async function addMemberAction(formData: FormData) {
     if (existingUser) linkedUserId = existingUser.id;
   }
 
-  await prisma.familyMember.create({
+  await prisma.member.create({
     data: {
-      familyId: family.id,
+      groupId: group.id,
       displayName: parsed.data.displayName,
       email,
       userId: linkedUserId,
@@ -267,9 +302,9 @@ export async function addMemberAction(formData: FormData) {
 
   if (email && !linkedUserId) {
     try {
-      await sendFamilyInviteEmail({
+      await sendGroupInviteEmail({
         to: email,
-        familyName: family.name,
+        groupName: group.name,
         memberName: parsed.data.displayName,
         inviterName: session.user.name || "A group member",
       });
@@ -279,14 +314,13 @@ export async function addMemberAction(formData: FormData) {
   }
 
   revalidatePath("/members");
-  revalidatePath("/family");
   revalidatePath("/play");
   revalidatePath("/dashboard");
   return { success: true };
 }
 
 export async function updateMemberAction(formData: FormData) {
-  const { family, isOwner } = await requireFamilyAccess();
+  const { group, isOwner } = await requireGroupAccess();
   if (!isOwner) {
     return { error: "Only the group owner can edit members." };
   }
@@ -307,16 +341,16 @@ export async function updateMemberAction(formData: FormData) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const member = await prisma.familyMember.findFirst({
-    where: { id: parsed.data.memberId, familyId: family.id },
+  const member = await prisma.member.findFirst({
+    where: { id: parsed.data.memberId, groupId: group.id },
   });
   if (!member) return { error: "Member not found." };
 
   const email = normalizeEmail(parsed.data.email);
   if (email) {
-    const clash = await prisma.familyMember.findFirst({
+    const clash = await prisma.member.findFirst({
       where: {
-        familyId: family.id,
+        groupId: group.id,
         email,
         NOT: { id: member.id },
       },
@@ -340,7 +374,7 @@ export async function updateMemberAction(formData: FormData) {
     linkedUserId = member.userId;
   }
 
-  await prisma.familyMember.update({
+  await prisma.member.update({
     where: { id: member.id },
     data: {
       displayName: parsed.data.displayName,
@@ -354,7 +388,6 @@ export async function updateMemberAction(formData: FormData) {
   });
 
   revalidatePath("/members");
-  revalidatePath("/family");
   revalidatePath(`/players/${member.id}`);
   revalidatePath("/play");
   revalidatePath("/dashboard");
@@ -362,26 +395,25 @@ export async function updateMemberAction(formData: FormData) {
 }
 
 export async function retireMemberAction(memberId: string) {
-  const { family, isOwner } = await requireFamilyAccess();
+  const { group, isOwner } = await requireGroupAccess();
   if (!isOwner) {
     return { error: "Only the group owner can retire members." };
   }
 
-  const member = await prisma.familyMember.findFirst({
-    where: { id: memberId, familyId: family.id },
+  const member = await prisma.member.findFirst({
+    where: { id: memberId, groupId: group.id },
   });
   if (!member) return { error: "Member not found." };
   if (member.role === "owner") {
     return { error: "The group owner can’t be retired." };
   }
 
-  await prisma.familyMember.update({
+  await prisma.member.update({
     where: { id: member.id },
     data: { retiredAt: new Date() },
   });
 
   revalidatePath("/members");
-  revalidatePath("/family");
   revalidatePath(`/players/${member.id}`);
   revalidatePath("/play");
   revalidatePath("/dashboard");
@@ -389,23 +421,22 @@ export async function retireMemberAction(memberId: string) {
 }
 
 export async function unretireMemberAction(memberId: string) {
-  const { family, isOwner } = await requireFamilyAccess();
+  const { group, isOwner } = await requireGroupAccess();
   if (!isOwner) {
     return { error: "Only the group owner can unretire members." };
   }
 
-  const member = await prisma.familyMember.findFirst({
-    where: { id: memberId, familyId: family.id },
+  const member = await prisma.member.findFirst({
+    where: { id: memberId, groupId: group.id },
   });
   if (!member) return { error: "Member not found." };
 
-  await prisma.familyMember.update({
+  await prisma.member.update({
     where: { id: member.id },
     data: { retiredAt: null },
   });
 
   revalidatePath("/members");
-  revalidatePath("/family");
   revalidatePath(`/players/${member.id}`);
   revalidatePath("/play");
   revalidatePath("/dashboard");
@@ -413,13 +444,13 @@ export async function unretireMemberAction(memberId: string) {
 }
 
 export async function deleteMemberAction(memberId: string) {
-  const { family, isOwner } = await requireFamilyAccess();
+  const { group, isOwner } = await requireGroupAccess();
   if (!isOwner) {
     return { error: "Only the group owner can remove members." };
   }
 
-  const member = await prisma.familyMember.findFirst({
-    where: { id: memberId, familyId: family.id },
+  const member = await prisma.member.findFirst({
+    where: { id: memberId, groupId: group.id },
   });
   if (!member) return { error: "Member not found." };
   if (member.role === "owner") {
@@ -427,7 +458,7 @@ export async function deleteMemberAction(memberId: string) {
   }
 
   const gamesPlayed = await prisma.gameSessionPlayer.count({
-    where: { familyMemberId: member.id },
+    where: { memberId: member.id },
   });
   if (gamesPlayed > 0) {
     return {
@@ -435,29 +466,28 @@ export async function deleteMemberAction(memberId: string) {
     };
   }
 
-  await prisma.familyMember.delete({ where: { id: member.id } });
+  await prisma.member.delete({ where: { id: member.id } });
 
   revalidatePath("/members");
-  revalidatePath("/family");
   revalidatePath("/play");
   revalidatePath("/dashboard");
   return { success: true };
 }
 
 export async function createJoinLinkAction() {
-  const { session, family, isOwner } = await requireFamilyAccess();
+  const { session, group, isOwner } = await requireGroupAccess();
   if (!isOwner) {
     return { error: "Only the group owner can create join links." };
   }
 
-  await prisma.familyInviteLink.updateMany({
-    where: { familyId: family.id, revokedAt: null },
+  await prisma.groupInviteLink.updateMany({
+    where: { groupId: group.id, revokedAt: null },
     data: { revokedAt: new Date() },
   });
 
-  const link = await prisma.familyInviteLink.create({
+  const link = await prisma.groupInviteLink.create({
     data: {
-      familyId: family.id,
+      groupId: group.id,
       token: createInviteToken(),
       createdByUserId: session.user.id,
       expiresAt: inviteExpiresAt(),
@@ -469,13 +499,13 @@ export async function createJoinLinkAction() {
 }
 
 export async function revokeJoinLinkAction() {
-  const { family, isOwner } = await requireFamilyAccess();
+  const { group, isOwner } = await requireGroupAccess();
   if (!isOwner) {
     return { error: "Only the group owner can revoke join links." };
   }
 
-  await prisma.familyInviteLink.updateMany({
-    where: { familyId: family.id, revokedAt: null },
+  await prisma.groupInviteLink.updateMany({
+    where: { groupId: group.id, revokedAt: null },
     data: { revokedAt: new Date() },
   });
 
@@ -506,20 +536,20 @@ export async function acceptJoinInviteAction(
   redirect("/dashboard");
 }
 
-export async function setActiveFamilyAction(
-  familyId: string,
+export async function setActiveGroupAction(
+  groupId: string,
   formData?: FormData,
 ) {
   const session = await requireUser();
-  const membership = await prisma.familyMember.findFirst({
-    where: { familyId, userId: session.user.id },
+  const membership = await prisma.member.findFirst({
+    where: { groupId, userId: session.user.id },
   });
   if (!membership) {
     throw new Error("You are not a member of that group.");
   }
 
   const cookieStore = await cookies();
-  cookieStore.set(ACTIVE_FAMILY_COOKIE, familyId, {
+  cookieStore.set(ACTIVE_GROUP_COOKIE, groupId, {
     path: "/",
     sameSite: "lax",
   });
@@ -531,7 +561,7 @@ export async function setActiveFamilyAction(
 }
 
 export async function createGameAction(formData: FormData) {
-  await requireFamilyAccess();
+  await requireGroupAccess();
 
   const parsed = createGameSchema.safeParse({
     name: formData.get("name"),
@@ -599,35 +629,22 @@ export async function searchGamesAction(query: string) {
 }
 
 export async function recordSessionAction(formData: FormData) {
-  const { session, family } = await requireFamilyAccess();
+  const { session, group } = await requireGroupAccess();
 
-  const parsed = parseSessionForm(formData, family.id);
+  const parsed = parseSessionForm(formData, group.id);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const scores: Record<string, number | null> = {};
-  const placements: Record<string, number | null> = {};
-  for (const p of parsed.data.participants) {
-    scores[p.familyMemberId] = p.score ?? null;
-    placements[p.familyMemberId] = p.placement ?? null;
-  }
-
-  const outcomes = resolveOutcomes({
-    mode: parsed.data.outcomeMode,
-    participantIds: parsed.data.participants.map((p) => p.familyMemberId),
-    winnerIds: parsed.data.winnerIds,
-    scores,
-    placements,
-  });
+  const outcomes = resolveParsedOutcomes(parsed.data);
   if (outcomes.error) return { error: outcomes.error };
 
   const [game, members] = await Promise.all([
     prisma.game.findUnique({ where: { id: parsed.data.gameId } }),
-    prisma.familyMember.findMany({
+    prisma.member.findMany({
       where: {
-        familyId: family.id,
-        id: { in: parsed.data.participants.map((p) => p.familyMemberId) },
+        groupId: group.id,
+        id: { in: parsed.data.participants.map((p) => p.memberId) },
       },
     }),
   ]);
@@ -645,7 +662,7 @@ export async function recordSessionAction(formData: FormData) {
 
   const created = await prisma.gameSession.create({
     data: {
-      familyId: family.id,
+      groupId: group.id,
       gameId: game.id,
       gameNameSnapshot: game.name,
       playedAt,
@@ -655,11 +672,12 @@ export async function recordSessionAction(formData: FormData) {
       createdByUserId: session.user.id,
       players: {
         create: parsed.data.participants.map((p) => ({
-          familyMemberId: p.familyMemberId,
-          memberNameSnapshot: memberMap.get(p.familyMemberId)!.displayName,
+          memberId: p.memberId,
+          memberNameSnapshot: memberMap.get(p.memberId)!.displayName,
           score: p.score ?? null,
-          isWinner: outcomes.winners.has(p.familyMemberId),
-          placement: outcomes.placementById[p.familyMemberId] ?? null,
+          isWinner: outcomes.winners.has(p.memberId),
+          placement: outcomes.placementById[p.memberId] ?? null,
+          team: parsed.data.outcomeMode === "team" ? (p.team ?? null) : null,
         })),
       },
     },
@@ -669,7 +687,7 @@ export async function recordSessionAction(formData: FormData) {
   if (image instanceof File && image.size > 0) {
     try {
       const key = await saveHighlightImage({
-        familyId: family.id,
+        groupId: group.id,
         sessionId: created.id,
         file: image,
       });
@@ -692,10 +710,10 @@ export async function recordSessionAction(formData: FormData) {
 }
 
 export async function updateSessionAction(sessionId: string, formData: FormData) {
-  const { session, family, isOwner } = await requireFamilyAccess();
+  const { session, group, isOwner } = await requireGroupAccess();
 
   const existing = await prisma.gameSession.findFirst({
-    where: { id: sessionId, familyId: family.id },
+    where: { id: sessionId, groupId: group.id },
   });
   if (!existing) return { error: "Session not found." };
 
@@ -713,33 +731,20 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
     };
   }
 
-  const parsed = parseSessionForm(formData, family.id);
+  const parsed = parseSessionForm(formData, group.id);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const scores: Record<string, number | null> = {};
-  const placements: Record<string, number | null> = {};
-  for (const p of parsed.data.participants) {
-    scores[p.familyMemberId] = p.score ?? null;
-    placements[p.familyMemberId] = p.placement ?? null;
-  }
-
-  const outcomes = resolveOutcomes({
-    mode: parsed.data.outcomeMode,
-    participantIds: parsed.data.participants.map((p) => p.familyMemberId),
-    winnerIds: parsed.data.winnerIds,
-    scores,
-    placements,
-  });
+  const outcomes = resolveParsedOutcomes(parsed.data);
   if (outcomes.error) return { error: outcomes.error };
 
   const [game, members] = await Promise.all([
     prisma.game.findUnique({ where: { id: parsed.data.gameId } }),
-    prisma.familyMember.findMany({
+    prisma.member.findMany({
       where: {
-        familyId: family.id,
-        id: { in: parsed.data.participants.map((p) => p.familyMemberId) },
+        groupId: group.id,
+        id: { in: parsed.data.participants.map((p) => p.memberId) },
       },
     }),
   ]);
@@ -768,11 +773,12 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
         highlightNote: parsed.data.highlightNote || null,
         players: {
           create: parsed.data.participants.map((p) => ({
-            familyMemberId: p.familyMemberId,
-            memberNameSnapshot: memberMap.get(p.familyMemberId)!.displayName,
+            memberId: p.memberId,
+            memberNameSnapshot: memberMap.get(p.memberId)!.displayName,
             score: p.score ?? null,
-            isWinner: outcomes.winners.has(p.familyMemberId),
-            placement: outcomes.placementById[p.familyMemberId] ?? null,
+            isWinner: outcomes.winners.has(p.memberId),
+            placement: outcomes.placementById[p.memberId] ?? null,
+            team: parsed.data.outcomeMode === "team" ? (p.team ?? null) : null,
           })),
         },
       },
@@ -790,7 +796,7 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
         }
       }
       const key = await saveHighlightImage({
-        familyId: family.id,
+        groupId: group.id,
         sessionId,
         file: image,
       });
@@ -813,7 +819,7 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
 }
 
 export async function setIncludeGuestsAction(include: boolean) {
-  await requireFamilyAccess();
+  await requireGroupAccess();
   const jar = await cookies();
   jar.set(INCLUDE_GUESTS_COOKIE, include ? "1" : "0", {
     path: "/",
@@ -829,9 +835,9 @@ export async function updateSessionHighlightAction(
   sessionId: string,
   formData: FormData,
 ) {
-  const { session, family, isOwner } = await requireFamilyAccess();
+  const { session, group, isOwner } = await requireGroupAccess();
   const existing = await prisma.gameSession.findFirst({
-    where: { id: sessionId, familyId: family.id },
+    where: { id: sessionId, groupId: group.id },
   });
   if (!existing) return { error: "Session not found." };
   if (
@@ -869,7 +875,7 @@ export async function updateSessionHighlightAction(
         }
       }
       highlightImageKey = await saveHighlightImage({
-        familyId: family.id,
+        groupId: group.id,
         sessionId,
         file: image,
       });
@@ -895,10 +901,10 @@ export async function updateSessionHighlightAction(
 }
 
 async function deleteSessionInternal(sessionId: string) {
-  const { session, family, isOwner } = await requireFamilyAccess();
+  const { session, group, isOwner } = await requireGroupAccess();
 
   const existing = await prisma.gameSession.findFirst({
-    where: { id: sessionId, familyId: family.id },
+    where: { id: sessionId, groupId: group.id },
   });
   if (!existing) {
     return { error: "Session not found." };
@@ -949,18 +955,18 @@ export async function setMemberRoleAction(
   memberId: string,
   role: "owner" | "member",
 ) {
-  const { family, isOwner } = await requireFamilyAccess();
+  const { group, isOwner } = await requireGroupAccess();
   if (!isOwner) {
     return { error: "Only owners can change member roles." };
   }
 
-  const member = await prisma.familyMember.findFirst({
-    where: { id: memberId, familyId: family.id },
+  const member = await prisma.member.findFirst({
+    where: { id: memberId, groupId: group.id },
   });
   if (!member) return { error: "Member not found." };
 
   const isPrimary =
-    Boolean(member.userId) && member.userId === family.ownerUserId;
+    Boolean(member.userId) && member.userId === group.ownerUserId;
   if (isPrimary) {
     return { error: "The primary owner’s role can’t be changed." };
   }
@@ -976,7 +982,7 @@ export async function setMemberRoleAction(
     }
   }
 
-  await prisma.familyMember.update({
+  await prisma.member.update({
     where: { id: member.id },
     data: { role },
   });
@@ -992,7 +998,7 @@ export async function setMemberRoleAction(
  * Primary owners must transfer ownership first.
  */
 export async function leaveGroupAction() {
-  const { session, membership, isPrimaryOwner } = await requireFamilyAccess();
+  const { session, membership, isPrimaryOwner } = await requireGroupAccess();
 
   if (isPrimaryOwner) {
     return {
@@ -1001,7 +1007,7 @@ export async function leaveGroupAction() {
     };
   }
 
-  await prisma.familyMember.update({
+  await prisma.member.update({
     where: { id: membership.id },
     data: {
       role: "member",
@@ -1010,19 +1016,19 @@ export async function leaveGroupAction() {
     },
   });
 
-  const remaining = await prisma.familyMember.findFirst({
+  const remaining = await prisma.member.findFirst({
     where: { userId: session.user.id, retiredAt: null },
     orderBy: { createdAt: "asc" },
   });
 
   const cookieStore = await cookies();
   if (remaining) {
-    cookieStore.set(ACTIVE_FAMILY_COOKIE, remaining.familyId, {
+    cookieStore.set(ACTIVE_GROUP_COOKIE, remaining.groupId, {
       path: "/",
       sameSite: "lax",
     });
   } else {
-    cookieStore.delete(ACTIVE_FAMILY_COOKIE);
+    cookieStore.delete(ACTIVE_GROUP_COOKIE);
   }
 
   revalidatePath("/", "layout");
@@ -1032,13 +1038,13 @@ export async function leaveGroupAction() {
 }
 
 export async function transferPrimaryOwnershipAction(memberId: string) {
-  const { family, isPrimaryOwner } = await requireFamilyAccess();
+  const { group, isPrimaryOwner } = await requireGroupAccess();
   if (!isPrimaryOwner) {
     return { error: "Only the primary owner can transfer ownership." };
   }
 
-  const member = await prisma.familyMember.findFirst({
-    where: { id: memberId, familyId: family.id },
+  const member = await prisma.member.findFirst({
+    where: { id: memberId, groupId: group.id },
   });
   if (!member) return { error: "Member not found." };
   if (!member.userId) {
@@ -1050,20 +1056,20 @@ export async function transferPrimaryOwnershipAction(memberId: string) {
   if (member.retiredAt) {
     return { error: "That member is retired." };
   }
-  if (member.userId === family.ownerUserId) {
+  if (member.userId === group.ownerUserId) {
     return { error: "They’re already the primary owner." };
   }
 
   await prisma.$transaction([
-    prisma.family.update({
-      where: { id: family.id },
+    prisma.group.update({
+      where: { id: group.id },
       data: { ownerUserId: member.userId },
     }),
     // Keep the previous primary as a co-owner.
-    prisma.familyMember.updateMany({
+    prisma.member.updateMany({
       where: {
-        familyId: family.id,
-        userId: family.ownerUserId,
+        groupId: group.id,
+        userId: group.ownerUserId,
       },
       data: { role: "owner" },
     }),

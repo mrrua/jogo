@@ -1,6 +1,13 @@
 import { buildYearCalendarDays, localDateKey } from "@/lib/calendar";
 import { achievementById } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
+import { describeResult, isCompetitiveMode } from "@/lib/outcome";
+import {
+  computeRatings,
+  computeTeamAndCoopStats,
+  type MemberRating,
+  type TeamAndCoopStats,
+} from "@/lib/ratings";
 
 const MIN_GAMES_FOR_WIN_PCT = 3;
 
@@ -35,7 +42,7 @@ export type GameStreak = {
   streak: number;
 };
 
-export type FamilyDashboardStats = {
+export type GroupDashboardStats = {
   totalGames: number;
   mostPlayed: { gameId: string; name: string; count: number }[];
   gameChampions: GameChampion[];
@@ -51,9 +58,15 @@ export type FamilyDashboardStats = {
     id: string;
     playedAt: Date;
     gameName: string;
+    outcomeMode: string;
+    coopWon: boolean;
     winnerName: string | null;
   }[];
+  ratings: (MemberRating & { displayName: string; avatarColor: string })[];
+  teamCoop: TeamAndCoopStats;
 };
+
+export type RatedMember = GroupDashboardStats["ratings"][number];
 
 function computeCurrentStreak(
   orderedResults: { isWinner: boolean }[],
@@ -66,22 +79,19 @@ function computeCurrentStreak(
   return streak;
 }
 
-export async function getFamilyDashboardStats(
-  familyId: string,
+export async function getGroupDashboardStats(
+  groupId: string,
   options?: { includeGuests?: boolean },
-): Promise<FamilyDashboardStats> {
+): Promise<GroupDashboardStats> {
   const includeGuests = options?.includeGuests ?? false;
   const [sessions, allMembers] = await Promise.all([
     prisma.gameSession.findMany({
-      where: { familyId },
-      include: {
-        players: true,
-        game: true,
-      },
-      orderBy: { playedAt: "desc" },
+      where: { groupId },
+      include: { players: true },
+      orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
     }),
-    prisma.familyMember.findMany({
-      where: { familyId },
+    prisma.member.findMany({
+      where: { groupId },
       orderBy: { displayName: "asc" },
     }),
   ]);
@@ -129,27 +139,30 @@ export async function getFamilyDashboardStats(
     existing.count += 1;
     gameCounts.set(session.gameId, existing);
 
+    // Co-op games count as played titles but not toward wins or streaks.
+    if (!isCompetitiveMode(session.outcomeMode)) continue;
+
     if (!winsByGame.has(session.gameId)) {
       winsByGame.set(session.gameId, new Map());
     }
     const gameWins = winsByGame.get(session.gameId)!;
 
     for (const player of session.players) {
-      const stats = byMember.get(player.familyMemberId);
+      const stats = byMember.get(player.memberId);
       if (!stats) continue;
       stats.played += 1;
       if (player.isWinner) {
         stats.wins += 1;
-        const entry = gameWins.get(player.familyMemberId) ?? {
+        const entry = gameWins.get(player.memberId) ?? {
           name: player.memberNameSnapshot,
           wins: 0,
         };
         entry.wins += 1;
-        gameWins.set(player.familyMemberId, entry);
+        gameWins.set(player.memberId, entry);
       }
       stats.resultsNewestFirst.push({ isWinner: player.isWinner });
 
-      const key = `${player.familyMemberId}::${session.gameId}`;
+      const key = `${player.memberId}::${session.gameId}`;
       const gameResults = resultsByMemberGame.get(key) ?? [];
       gameResults.push({
         isWinner: player.isWinner,
@@ -248,14 +261,31 @@ export async function getFamilyDashboardStats(
       .filter((m) => m.currentStreak > 0)
       .sort((a, b) => b.currentStreak - a.currentStreak)[0] ?? null;
 
-  const recentSessions = sessions.slice(0, 8).map((session) => {
-    const winner = session.players.find((p) => p.isWinner);
-    return {
-      id: session.id,
-      playedAt: session.playedAt,
-      gameName: session.gameNameSnapshot,
-      winnerName: winner?.memberNameSnapshot ?? null,
-    };
+  const recentSessions = sessions.slice(0, 8).map((session) => ({
+    id: session.id,
+    playedAt: session.playedAt,
+    gameName: session.gameNameSnapshot,
+    outcomeMode: session.outcomeMode,
+    coopWon: session.players.some((p) => p.isWinner),
+    winnerName: describeResult(session.outcomeMode, session.players),
+  }));
+
+  const oldestFirst = [...sessions].reverse();
+  const { byMember: ratingMap } = computeRatings(oldestFirst);
+  const ratings = members
+    .map((m) => {
+      const r = ratingMap.get(m.id);
+      if (!r) return null;
+      return { ...r, displayName: m.displayName, avatarColor: m.avatarColor };
+    })
+    .filter((r): r is NonNullable<typeof r> => r != null)
+    .sort((a, b) => b.rating - a.rating);
+
+  const guestIds = new Set(
+    allMembers.filter((m) => m.isGuest).map((m) => m.id),
+  );
+  const teamCoop = computeTeamAndCoopStats(sessions, {
+    excludeMemberIds: includeGuests ? undefined : guestIds,
   });
 
   return {
@@ -271,27 +301,57 @@ export async function getFamilyDashboardStats(
       currentGameStreaks,
     },
     recentSessions,
+    ratings,
+    teamCoop,
   };
 }
 
-export async function getPlayerStats(familyMemberId: string) {
-  const member = await prisma.familyMember.findUnique({
-    where: { id: familyMemberId },
+/** All-time ratings for a group (replayed from history). */
+export async function getGroupRatings(groupId: string) {
+  const sessions = await prisma.gameSession.findMany({
+    where: { groupId, outcomeMode: { not: "coop" } },
+    select: {
+      id: true,
+      outcomeMode: true,
+      players: {
+        select: { memberId: true, isWinner: true, placement: true, team: true },
+      },
+    },
+    orderBy: [{ playedAt: "asc" }, { createdAt: "asc" }],
+  });
+  return computeRatings(sessions);
+}
+
+export async function getPlayerStats(memberId: string) {
+  const member = await prisma.member.findUnique({
+    where: { id: memberId },
   });
   if (!member) return null;
 
-  const participations = await prisma.gameSessionPlayer.findMany({
-    where: { familyMemberId },
-    include: {
-      session: {
-        include: {
-          game: true,
-          players: true,
+  const [allParticipations, ratings] = await Promise.all([
+    prisma.gameSessionPlayer.findMany({
+      where: { memberId },
+      include: {
+        session: {
+          select: {
+            id: true,
+            gameId: true,
+            gameNameSnapshot: true,
+            playedAt: true,
+            outcomeMode: true,
+          },
         },
       },
-    },
-    orderBy: { session: { playedAt: "desc" } },
-  });
+      orderBy: { session: { playedAt: "desc" } },
+    }),
+    getGroupRatings(member.groupId),
+  ]);
+  const participations = allParticipations.filter((p) =>
+    isCompetitiveMode(p.session.outcomeMode),
+  );
+  const coopGames = allParticipations.filter(
+    (p) => p.session.outcomeMode === "coop",
+  );
 
   const played = participations.length;
   const wins = participations.filter((p) => p.isWinner).length;
@@ -332,19 +392,28 @@ export async function getPlayerStats(familyMemberId: string) {
     currentStreak,
     mostFrequent: games.slice(0, 5),
     bestGames,
-    recent: participations.slice(0, 10).map((p) => ({
+    rating: ratings.byMember.get(memberId) ?? null,
+    ratingHistory: ratings.historyByMember.get(memberId) ?? [],
+    coop: {
+      played: coopGames.length,
+      wins: coopGames.filter((p) => p.isWinner).length,
+    },
+    recent: allParticipations.slice(0, 10).map((p) => ({
       sessionId: p.session.id,
       playedAt: p.session.playedAt,
       gameName: p.session.gameNameSnapshot,
+      outcomeMode: p.session.outcomeMode,
       isWinner: p.isWinner,
       score: p.score,
+      ratingDelta:
+        ratings.deltasBySession.get(p.session.id)?.get(memberId) ?? null,
     })),
   };
 }
 
-export async function getGameStats(familyId: string, gameId: string) {
+export async function getGameStats(groupId: string, gameId: string) {
   const sessions = await prisma.gameSession.findMany({
-    where: { familyId, gameId },
+    where: { groupId, gameId },
     include: { players: true },
     orderBy: { playedAt: "desc" },
   });
@@ -354,18 +423,22 @@ export async function getGameStats(familyId: string, gameId: string) {
     { name: string; wins: number; played: number; scores: number[] }
   >();
 
+  const isCoopOnly =
+    sessions.length > 0 && sessions.every((s) => s.outcomeMode === "coop");
+
   for (const session of sessions) {
+    const competitive = isCompetitiveMode(session.outcomeMode);
     for (const player of session.players) {
-      const entry = winCounts.get(player.familyMemberId) ?? {
+      const entry = winCounts.get(player.memberId) ?? {
         name: player.memberNameSnapshot,
         wins: 0,
         played: 0,
         scores: [],
       };
       entry.played += 1;
-      if (player.isWinner) entry.wins += 1;
+      if (player.isWinner && competitive) entry.wins += 1;
       if (player.score != null) entry.scores.push(player.score);
-      winCounts.set(player.familyMemberId, entry);
+      winCounts.set(player.memberId, entry);
     }
   }
 
@@ -388,8 +461,16 @@ export async function getGameStats(familyId: string, gameId: string) {
       ? []
       : breakdown.filter((row) => row.wins === topWins);
 
+  const coopSessions = sessions.filter((s) => s.outcomeMode === "coop");
+
   return {
     timesPlayed: sessions.length,
+    isCoopOnly,
+    coop: {
+      played: coopSessions.length,
+      wins: coopSessions.filter((s) => s.players.some((p) => p.isWinner))
+        .length,
+    },
     mostFrequentWinner: breakdown[0] ?? null,
     topWinners,
     breakdown,
@@ -397,10 +478,70 @@ export async function getGameStats(familyId: string, gameId: string) {
   };
 }
 
+export type GameSummary = {
+  timesPlayed: number;
+  topWinners: { memberId: string; name: string; wins: number }[];
+};
+
+/**
+ * Play counts and top winners for every game a group has played, in two
+ * queries (instead of one stats query per game).
+ */
+export async function getGroupGameSummaries(
+  groupId: string,
+): Promise<Map<string, GameSummary>> {
+  const [counts, winners] = await Promise.all([
+    prisma.gameSession.groupBy({
+      by: ["gameId"],
+      where: { groupId },
+      _count: { _all: true },
+    }),
+    prisma.gameSessionPlayer.findMany({
+      where: {
+        isWinner: true,
+        session: { groupId, outcomeMode: { not: "coop" } },
+      },
+      select: {
+        memberId: true,
+        memberNameSnapshot: true,
+        session: { select: { gameId: true } },
+      },
+    }),
+  ]);
+
+  const winsByGame = new Map<
+    string,
+    Map<string, { name: string; wins: number }>
+  >();
+  for (const w of winners) {
+    const gameMap = winsByGame.get(w.session.gameId) ?? new Map();
+    const entry = gameMap.get(w.memberId) ?? {
+      name: w.memberNameSnapshot,
+      wins: 0,
+    };
+    entry.wins += 1;
+    gameMap.set(w.memberId, entry);
+    winsByGame.set(w.session.gameId, gameMap);
+  }
+
+  const result = new Map<string, GameSummary>();
+  for (const row of counts) {
+    const ranked = [...(winsByGame.get(row.gameId)?.entries() ?? [])]
+      .map(([memberId, v]) => ({ memberId, name: v.name, wins: v.wins }))
+      .sort((a, b) => b.wins - a.wins || a.name.localeCompare(b.name));
+    const top = ranked[0]?.wins ?? 0;
+    result.set(row.gameId, {
+      timesPlayed: row._count._all,
+      topWinners: top === 0 ? [] : ranked.filter((r) => r.wins === top),
+    });
+  }
+  return result;
+}
+
 /** Distinct games for quick-select: up to 5 recent + 5 most played, alpha. */
-export async function getQuickPickGames(familyId: string) {
+export async function getQuickPickGames(groupId: string) {
   const sessions = await prisma.gameSession.findMany({
-    where: { familyId },
+    where: { groupId },
     orderBy: { playedAt: "desc" },
     select: {
       gameId: true,
@@ -445,6 +586,8 @@ export type ReportNight = {
   sessions: {
     id: string;
     gameName: string;
+    outcomeMode: string;
+    coopWon: boolean;
     winnerName: string | null;
     playedAt: Date;
   }[];
@@ -473,6 +616,7 @@ export type ReportStats = {
     bWins: number;
     meetings: number;
   } | null;
+  teamCoop: TeamAndCoopStats;
 };
 
 export type HeadToHeadRow = {
@@ -485,17 +629,17 @@ export type HeadToHeadRow = {
 };
 
 export async function getHeadToHead(
-  familyId: string,
+  groupId: string,
   viewerMemberId: string,
   options?: { includeGuests?: boolean; againstMemberId?: string },
 ): Promise<HeadToHeadRow[]> {
   const includeGuests = options?.includeGuests ?? false;
   const [sessions, members] = await Promise.all([
     prisma.gameSession.findMany({
-      where: { familyId },
+      where: { groupId },
       include: { players: true },
     }),
-    prisma.familyMember.findMany({ where: { familyId } }),
+    prisma.member.findMany({ where: { groupId } }),
   ]);
 
   const memberMap = new Map(members.map((m) => [m.id, m]));
@@ -505,20 +649,23 @@ export async function getHeadToHead(
   >();
 
   for (const session of sessions) {
-    const you = session.players.find((p) => p.familyMemberId === viewerMemberId);
+    if (!isCompetitiveMode(session.outcomeMode)) continue;
+    const you = session.players.find((p) => p.memberId === viewerMemberId);
     if (!you) continue;
     for (const other of session.players) {
-      if (other.familyMemberId === viewerMemberId) continue;
+      if (other.memberId === viewerMemberId) continue;
+      // Teammates aren't opponents.
+      if (you.team != null && other.team === you.team) continue;
       if (
         options?.againstMemberId &&
-        other.familyMemberId !== options.againstMemberId
+        other.memberId !== options.againstMemberId
       ) {
         continue;
       }
-      const meta = memberMap.get(other.familyMemberId);
+      const meta = memberMap.get(other.memberId);
       if (!meta) continue;
       if (!includeGuests && meta.isGuest) continue;
-      const entry = rows.get(other.familyMemberId) ?? {
+      const entry = rows.get(other.memberId) ?? {
         meetings: 0,
         theirWins: 0,
         yourWins: 0,
@@ -526,7 +673,7 @@ export async function getHeadToHead(
       entry.meetings += 1;
       if (you.isWinner) entry.yourWins += 1;
       if (other.isWinner) entry.theirWins += 1;
-      rows.set(other.familyMemberId, entry);
+      rows.set(other.memberId, entry);
     }
   }
 
@@ -549,7 +696,7 @@ export async function getHeadToHead(
 }
 
 export async function getReportStats(
-  familyId: string,
+  groupId: string,
   options?: {
     includeGuests?: boolean;
     from?: Date | null;
@@ -571,9 +718,9 @@ export async function getReportStats(
       : {};
 
   const [members, sessions] = await Promise.all([
-    prisma.familyMember.findMany({ where: { familyId } }),
+    prisma.member.findMany({ where: { groupId } }),
     prisma.gameSession.findMany({
-      where: { familyId, ...dateFilter },
+      where: { groupId, ...dateFilter },
       include: { players: true },
       orderBy: { playedAt: "desc" },
     }),
@@ -615,53 +762,57 @@ export async function getReportStats(
       label: dateKey,
       sessions: [],
     };
-    const winner = session.players.find((p) => p.isWinner);
     night.sessions.push({
       id: session.id,
       gameName: session.gameNameSnapshot,
-      winnerName: winner?.memberNameSnapshot ?? null,
+      outcomeMode: session.outcomeMode,
+      coopWon: session.players.some((p) => p.isWinner),
+      winnerName: describeResult(session.outcomeMode, session.players),
       playedAt: session.playedAt,
     });
     nightsMap.set(dateKey, night);
 
+    if (!isCompetitiveMode(session.outcomeMode)) continue;
+
     for (const player of session.players) {
-      if (!includeGuests && guestSet.has(player.familyMemberId)) continue;
-      const agg = memberAgg.get(player.familyMemberId) ?? {
+      if (!includeGuests && guestSet.has(player.memberId)) continue;
+      const agg = memberAgg.get(player.memberId) ?? {
         played: 0,
         wins: 0,
       };
       agg.played += 1;
       if (player.isWinner) agg.wins += 1;
-      memberAgg.set(player.familyMemberId, agg);
+      memberAgg.set(player.memberId, agg);
     }
 
-    const winnerId = winner?.familyMemberId;
     for (let i = 0; i < session.players.length; i += 1) {
       for (let j = i + 1; j < session.players.length; j += 1) {
         const left = session.players[i]!;
         const right = session.players[j]!;
         if (
           !includeGuests &&
-          (guestSet.has(left.familyMemberId) ||
-            guestSet.has(right.familyMemberId))
+          (guestSet.has(left.memberId) ||
+            guestSet.has(right.memberId))
         ) {
           continue;
         }
-        // Only count decisive H2H (one of the pair won)
-        const leftWon = left.familyMemberId === winnerId;
-        const rightWon = right.familyMemberId === winnerId;
-        if (!leftWon && !rightWon) continue;
+        // Teammates aren't rivals in that game.
+        if (left.team != null && left.team === right.team) continue;
+        // Only count decisive H2H (exactly one of the pair won)
+        const leftWon = left.isWinner;
+        const rightWon = right.isWinner;
+        if (leftWon === rightWon) continue;
 
         const ordered =
-          left.familyMemberId < right.familyMemberId
+          left.memberId < right.memberId
             ? [left, right]
             : [right, left];
         const a = ordered[0]!;
         const b = ordered[1]!;
-        const key = `${a.familyMemberId}::${b.familyMemberId}`;
+        const key = `${a.memberId}::${b.memberId}`;
         const pair = pairwise.get(key) ?? {
-          aId: a.familyMemberId,
-          bId: b.familyMemberId,
+          aId: a.memberId,
+          bId: b.memberId,
           aName: a.memberNameSnapshot,
           bName: b.memberNameSnapshot,
           aWins: 0,
@@ -671,8 +822,8 @@ export async function getReportStats(
         pair.aName = a.memberNameSnapshot;
         pair.bName = b.memberNameSnapshot;
         pair.meetings += 1;
-        if (winnerId === a.familyMemberId) pair.aWins += 1;
-        if (winnerId === b.familyMemberId) pair.bWins += 1;
+        if (a.isWinner) pair.aWins += 1;
+        if (b.isWinner) pair.bWins += 1;
         pairwise.set(key, pair);
       }
     }
@@ -721,12 +872,15 @@ export async function getReportStats(
           meetings: topRivalryEntry.meetings,
         }
       : null,
+    teamCoop: computeTeamAndCoopStats(sessions, {
+      excludeMemberIds: includeGuests ? undefined : guestSet,
+    }),
   };
 }
 
-export async function getFamilyCalendarYears(familyId: string) {
+export async function getGroupCalendarYears(groupId: string) {
   const sessions = await prisma.gameSession.findMany({
-    where: { familyId },
+    where: { groupId },
     select: { playedAt: true },
     orderBy: { playedAt: "asc" },
   });
@@ -739,12 +893,12 @@ export async function getFamilyCalendarYears(familyId: string) {
   return [...years].sort((a, b) => b - a);
 }
 
-export async function getFamilyYearCalendar(familyId: string, year: number) {
+export async function getGroupYearCalendar(groupId: string, year: number) {
   const start = new Date(year, 0, 1, 0, 0, 0, 0);
   const end = new Date(year, 11, 31, 23, 59, 59, 999);
   const sessions = await prisma.gameSession.findMany({
     where: {
-      familyId,
+      groupId,
       playedAt: { gte: start, lte: end },
     },
     select: { playedAt: true },
@@ -759,7 +913,7 @@ export async function getFamilyYearCalendar(familyId: string, year: number) {
   return { year, days, maxCount, nightsPlayed: counts.size };
 }
 
-export async function getNightDetail(familyId: string, dateKey: string) {
+export async function getNightDetail(groupId: string, dateKey: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
   const [y, m, d] = dateKey.split("-").map(Number);
   // Wide UTC window, then filter by local date key
@@ -768,13 +922,13 @@ export async function getNightDetail(familyId: string, dateKey: string) {
 
   const sessions = await prisma.gameSession.findMany({
     where: {
-      familyId,
+      groupId,
       playedAt: { gte: start, lte: end },
     },
     include: {
       players: {
         include: {
-          familyMember: {
+          member: {
             select: { displayName: true, avatarColor: true, isGuest: true },
           },
         },
@@ -797,8 +951,8 @@ export type PersonalStats = {
   wins: number;
   winPct: number;
   groups: {
-    familyId: string;
-    familyName: string;
+    groupId: string;
+    groupName: string;
     memberId: string;
     played: number;
     wins: number;
@@ -810,28 +964,28 @@ export type PersonalStats = {
     title: string;
     description: string;
     unlockedAt: Date;
-    familyName: string;
+    groupName: string;
   }[];
   recent: {
     sessionId: string;
     gameName: string;
     playedAt: Date;
     isWinner: boolean;
-    familyName: string;
+    groupName: string;
   }[];
 };
 
 export async function getPersonalStats(
   userId: string,
-  options?: { familyId?: string | null },
+  options?: { groupId?: string | null },
 ): Promise<PersonalStats> {
-  const memberships = await prisma.familyMember.findMany({
+  const memberships = await prisma.member.findMany({
     where: {
       userId,
       retiredAt: null,
-      ...(options?.familyId ? { familyId: options.familyId } : {}),
+      ...(options?.groupId ? { groupId: options.groupId } : {}),
     },
-    include: { family: { select: { id: true, name: true } } },
+    include: { group: { select: { id: true, name: true } } },
   });
 
   if (memberships.length === 0) {
@@ -846,45 +1000,47 @@ export async function getPersonalStats(
   }
 
   const memberIds = memberships.map((m) => m.id);
-  const familyNameByMember = new Map(
-    memberships.map((m) => [m.id, m.family.name] as const),
+  const groupNameByMember = new Map(
+    memberships.map((m) => [m.id, m.group.name] as const),
   );
-  const familyNameById = new Map(
-    memberships.map((m) => [m.familyId, m.family.name] as const),
+  const groupNameById = new Map(
+    memberships.map((m) => [m.groupId, m.group.name] as const),
   );
 
   const [participations, unlocks] = await Promise.all([
     prisma.gameSessionPlayer.findMany({
-      where: { familyMemberId: { in: memberIds } },
+      where: { memberId: { in: memberIds } },
       include: {
         session: {
           select: {
             id: true,
             gameNameSnapshot: true,
             playedAt: true,
-            familyId: true,
+            groupId: true,
+            outcomeMode: true,
           },
         },
       },
       orderBy: { session: { playedAt: "desc" } },
     }),
     prisma.achievementUnlock.findMany({
-      where: { familyMemberId: { in: memberIds } },
+      where: { memberId: { in: memberIds } },
       orderBy: { unlockedAt: "desc" },
     }),
   ]);
 
   const byGroup = new Map<string, { played: number; wins: number; memberId: string }>();
   for (const m of memberships) {
-    byGroup.set(m.familyId, { played: 0, wins: 0, memberId: m.id });
+    byGroup.set(m.groupId, { played: 0, wins: 0, memberId: m.id });
   }
 
   let played = 0;
   let wins = 0;
   for (const p of participations) {
+    if (!isCompetitiveMode(p.session.outcomeMode)) continue;
     played += 1;
     if (p.isWinner) wins += 1;
-    const g = byGroup.get(p.session.familyId);
+    const g = byGroup.get(p.session.groupId);
     if (g) {
       g.played += 1;
       if (p.isWinner) g.wins += 1;
@@ -893,16 +1049,16 @@ export async function getPersonalStats(
 
   // When filtering to one group, aggregates already scoped via memberships
   const groups = memberships.map((m) => {
-    const g = byGroup.get(m.familyId)!;
+    const g = byGroup.get(m.groupId)!;
     return {
-      familyId: m.familyId,
-      familyName: m.family.name,
+      groupId: m.groupId,
+      groupName: m.group.name,
       memberId: m.id,
       played: g.played,
       wins: g.wins,
       winPct: g.played === 0 ? 0 : g.wins / g.played,
     };
-  }).sort((a, b) => b.played - a.played || a.familyName.localeCompare(b.familyName));
+  }).sort((a, b) => b.played - a.played || a.groupName.localeCompare(b.groupName));
 
   return {
     played,
@@ -917,7 +1073,7 @@ export async function getPersonalStats(
         title: rule?.title ?? u.ruleId,
         description: rule?.description ?? "",
         unlockedAt: u.unlockedAt,
-        familyName: familyNameByMember.get(u.familyMemberId) ?? "Group",
+        groupName: groupNameByMember.get(u.memberId) ?? "Group",
       };
     }),
     recent: participations.slice(0, 12).map((p) => ({
@@ -925,9 +1081,9 @@ export async function getPersonalStats(
       gameName: p.session.gameNameSnapshot,
       playedAt: p.session.playedAt,
       isWinner: p.isWinner,
-      familyName:
-        familyNameById.get(p.session.familyId) ??
-        familyNameByMember.get(p.familyMemberId) ??
+      groupName:
+        groupNameById.get(p.session.groupId) ??
+        groupNameByMember.get(p.memberId) ??
         "Group",
     })),
   };

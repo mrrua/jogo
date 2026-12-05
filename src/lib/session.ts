@@ -12,7 +12,7 @@ export async function getSession() {
 
 async function linkPendingMemberships(userId: string, email: string) {
   // Skip retired/left seats so leaving a group is sticky until an explicit rejoin.
-  await prisma.familyMember.updateMany({
+  await prisma.member.updateMany({
     where: {
       email: email.trim().toLowerCase(),
       userId: null,
@@ -31,15 +31,16 @@ export async function requireUser() {
   return session;
 }
 
-const ACTIVE_FAMILY_COOKIE = "jogo_active_family";
+// Cookie value predates the Group naming; kept so active groups survive upgrades.
+const ACTIVE_GROUP_COOKIE = "jogo_active_family";
 
-export async function getActiveFamilyId(userId: string) {
+export async function getActiveGroupId(userId: string) {
   const cookieStore = await cookies();
-  const preferred = cookieStore.get(ACTIVE_FAMILY_COOKIE)?.value;
+  const preferred = cookieStore.get(ACTIVE_GROUP_COOKIE)?.value;
 
-  const memberships = await prisma.familyMember.findMany({
+  const memberships = await prisma.member.findMany({
     where: { userId },
-    select: { familyId: true },
+    select: { groupId: true },
     orderBy: { createdAt: "asc" },
   });
 
@@ -47,28 +48,28 @@ export async function getActiveFamilyId(userId: string) {
     return null;
   }
 
-  if (preferred && memberships.some((m) => m.familyId === preferred)) {
+  if (preferred && memberships.some((m) => m.groupId === preferred)) {
     return preferred;
   }
 
-  return memberships[0]!.familyId;
+  return memberships[0]!.groupId;
 }
 
-export async function requireFamilyAccess() {
+export async function requireGroupAccess() {
   const session = await requireUser();
-  const familyId = await getActiveFamilyId(session.user.id);
+  const groupId = await getActiveGroupId(session.user.id);
 
-  if (!familyId) {
+  if (!groupId) {
     redirect("/onboarding");
   }
 
-  const membership = await prisma.familyMember.findFirst({
+  const membership = await prisma.member.findFirst({
     where: {
-      familyId,
+      groupId,
       userId: session.user.id,
     },
     include: {
-      family: true,
+      group: true,
     },
   });
 
@@ -76,16 +77,16 @@ export async function requireFamilyAccess() {
     redirect("/onboarding");
   }
 
-  const isPrimaryOwner = membership.family.ownerUserId === session.user.id;
+  const isPrimaryOwner = membership.group.ownerUserId === session.user.id;
   const isOwner = membership.role === "owner" || isPrimaryOwner;
 
   return {
     session,
-    family: membership.family,
+    group: membership.group,
     membership,
     isOwner,
     isPrimaryOwner,
   };
 }
 
-export { ACTIVE_FAMILY_COOKIE };
+export { ACTIVE_GROUP_COOKIE };

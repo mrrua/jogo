@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { resolveDataKey } from "@/lib/data-dir";
-import { requireFamilyAccess } from "@/lib/session";
+import { requireGroupAccess } from "@/lib/session";
 
 const TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -19,15 +19,15 @@ export async function GET(
   const { key } = await context.params;
   const relative = key.map(decodeURIComponent).join("/");
 
-  // highlights/{familyId}/...
-  const familyId = key[1];
-  if (key[0] !== "highlights" || !familyId) {
+  // highlights/{groupId}/...
+  const groupId = key[1];
+  if (key[0] !== "highlights" || !groupId) {
     return new NextResponse("Not found", { status: 404 });
   }
 
   try {
-    const { family } = await requireFamilyAccess();
-    if (family.id !== familyId) {
+    const { group } = await requireGroupAccess();
+    if (group.id !== groupId) {
       return new NextResponse("Forbidden", { status: 403 });
     }
 
