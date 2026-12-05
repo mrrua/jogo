@@ -1,0 +1,124 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { format, parseISO } from "date-fns";
+import { PlayerStack } from "@/components/history/player-stack";
+import { requireFamilyAccess } from "@/lib/session";
+import { getNightDetail } from "@/lib/stats";
+
+export const metadata = { title: "Game night" };
+
+export default async function NightPage({
+  params,
+}: {
+  params: Promise<{ date: string }>;
+}) {
+  const { date } = await params;
+  const { family } = await requireFamilyAccess();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
+
+  const night = await getNightDetail(family.id, date);
+  if (!night) notFound();
+
+  const label = format(parseISO(date), "EEEE, MMMM d, yyyy");
+
+  return (
+    <div className="space-y-8">
+      <header>
+        <Link
+          href="/reports?tab=group"
+          className="text-sm font-medium text-[var(--color-teal)]"
+        >
+          ← Reports
+        </Link>
+        <p className="mt-3 text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-cyan)]">
+          {family.name} · Game night
+        </p>
+        <h1 className="mt-2 font-[family-name:var(--font-display)] text-4xl tracking-tight neon-text">
+          {label}
+        </h1>
+        <p className="mt-2 text-[var(--color-muted)]">
+          {night.sessions.length === 0
+            ? "No games logged this night."
+            : `${night.sessions.length} game${night.sessions.length === 1 ? "" : "s"} on the table.`}
+        </p>
+      </header>
+
+      {night.sessions.length === 0 ? (
+        <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-6">
+          <p className="text-[var(--color-ink-soft)]">
+            Nothing recorded for this date yet.
+          </p>
+          <Link
+            href="/play"
+            className="mt-3 inline-block text-sm font-semibold text-[var(--color-teal)]"
+          >
+            Record a game →
+          </Link>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {night.sessions.map((session) => {
+            const winners = session.players.filter((p) => p.isWinner);
+            return (
+              <li key={session.id}>
+                <Link
+                  href={`/history/${session.id}`}
+                  className="block rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 py-4 hover:border-[var(--color-teal)]/40 transition"
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-lg truncate">
+                        {session.gameNameSnapshot}
+                      </p>
+                      <p className="text-sm text-[var(--color-muted)]">
+                        {format(session.playedAt, "h:mm a")}
+                        {winners.length > 0 ? (
+                          <>
+                            {" · "}
+                            <span className="text-[var(--color-amber)] font-semibold">
+                              {winners
+                                .map((w) => w.memberNameSnapshot)
+                                .join(", ")}{" "}
+                              won
+                            </span>
+                          </>
+                        ) : null}
+                      </p>
+                      {session.highlightNote ? (
+                        <p className="mt-2 text-sm text-[var(--color-ink-soft)] line-clamp-2">
+                          {session.highlightNote}
+                        </p>
+                      ) : null}
+                    </div>
+                    <PlayerStack
+                      players={session.players.map((p) => ({
+                        id: p.id,
+                        name: p.memberNameSnapshot,
+                        color: p.familyMember.avatarColor,
+                        isWinner: p.isWinner,
+                      }))}
+                    />
+                  </div>
+                  {session.highlightImageKey ? (
+                    <div className="mt-3 relative w-full aspect-[21/9] rounded-2xl overflow-hidden border border-[var(--color-border)]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/api/media/${session.highlightImageKey
+                          .split("/")
+                          .map(encodeURIComponent)
+                          .join("/")}`}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

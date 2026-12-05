@@ -1,13 +1,8 @@
+import { buildYearCalendarDays, localDateKey } from "@/lib/calendar";
+import { achievementById } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
 
 const MIN_GAMES_FOR_WIN_PCT = 3;
-
-function localDateKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 export type MemberStats = {
   memberId: string;
@@ -471,10 +466,6 @@ export type ReportStats = {
     count: number;
   }[];
   nights: ReportNight[];
-  calendarDays: {
-    dateKey: string;
-    count: number;
-  }[];
   topRivalry: {
     aName: string;
     bName: string;
@@ -594,7 +585,6 @@ export async function getReportStats(
 
   const gameCounts = new Map<string, { gameId: string; name: string; count: number }>();
   const nightsMap = new Map<string, ReportNight>();
-  const calendarMap = new Map<string, number>();
   const memberAgg = new Map<string, { played: number; wins: number }>();
   const pairwise = new Map<
     string,
@@ -619,7 +609,6 @@ export async function getReportStats(
     gameCounts.set(session.gameId, entry);
 
     const dateKey = localDateKey(session.playedAt);
-    calendarMap.set(dateKey, (calendarMap.get(dateKey) ?? 0) + 1);
 
     const night = nightsMap.get(dateKey) ?? {
       dateKey,
@@ -689,28 +678,6 @@ export async function getReportStats(
     }
   }
 
-  // Build calendar for last 12 weeks (local dates), or range span if filtered
-  const calendarDays: { dateKey: string; count: number }[] = [];
-  if (from || to) {
-    const start = from ? new Date(from) : new Date(sessions.at(-1)?.playedAt ?? Date.now());
-    const end = to ? new Date(to) : new Date();
-    start.setHours(12, 0, 0, 0);
-    end.setHours(12, 0, 0, 0);
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const dateKey = localDateKey(d);
-      calendarDays.push({ dateKey, count: calendarMap.get(dateKey) ?? 0 });
-    }
-  } else {
-    const today = new Date();
-    today.setHours(12, 0, 0, 0);
-    for (let i = 83; i >= 0; i -= 1) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateKey = localDateKey(d);
-      calendarDays.push({ dateKey, count: calendarMap.get(dateKey) ?? 0 });
-    }
-  }
-
   const topRivalryEntry = [...pairwise.values()]
     .filter((p) => p.meetings >= 2)
     .sort(
@@ -745,7 +712,6 @@ export async function getReportStats(
       a.name.localeCompare(b.name),
     ),
     nights: [...nightsMap.values()].slice(0, 24),
-    calendarDays,
     topRivalry: topRivalryEntry
       ? {
           aName: topRivalryEntry.aName,
@@ -755,6 +721,215 @@ export async function getReportStats(
           meetings: topRivalryEntry.meetings,
         }
       : null,
+  };
+}
+
+export async function getFamilyCalendarYears(familyId: string) {
+  const sessions = await prisma.gameSession.findMany({
+    where: { familyId },
+    select: { playedAt: true },
+    orderBy: { playedAt: "asc" },
+  });
+  const years = new Set<number>();
+  const nowYear = new Date().getFullYear();
+  years.add(nowYear);
+  for (const s of sessions) {
+    years.add(s.playedAt.getFullYear());
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
+export async function getFamilyYearCalendar(familyId: string, year: number) {
+  const start = new Date(year, 0, 1, 0, 0, 0, 0);
+  const end = new Date(year, 11, 31, 23, 59, 59, 999);
+  const sessions = await prisma.gameSession.findMany({
+    where: {
+      familyId,
+      playedAt: { gte: start, lte: end },
+    },
+    select: { playedAt: true },
+  });
+  const counts = new Map<string, number>();
+  for (const s of sessions) {
+    const key = localDateKey(s.playedAt);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const days = buildYearCalendarDays(year, counts);
+  const maxCount = Math.max(0, ...counts.values());
+  return { year, days, maxCount, nightsPlayed: counts.size };
+}
+
+export async function getNightDetail(familyId: string, dateKey: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+  const [y, m, d] = dateKey.split("-").map(Number);
+  // Wide UTC window, then filter by local date key
+  const start = new Date(Date.UTC(y!, m! - 1, d! - 1, 0, 0, 0));
+  const end = new Date(Date.UTC(y!, m! - 1, d! + 1, 23, 59, 59));
+
+  const sessions = await prisma.gameSession.findMany({
+    where: {
+      familyId,
+      playedAt: { gte: start, lte: end },
+    },
+    include: {
+      players: {
+        include: {
+          familyMember: {
+            select: { displayName: true, avatarColor: true, isGuest: true },
+          },
+        },
+        orderBy: [{ placement: "asc" }, { isWinner: "desc" }, { score: "desc" }],
+      },
+    },
+    orderBy: { playedAt: "asc" },
+  });
+
+  const filtered = sessions.filter((s) => localDateKey(s.playedAt) === dateKey);
+
+  return {
+    dateKey,
+    sessions: filtered,
+  };
+}
+
+export type PersonalStats = {
+  played: number;
+  wins: number;
+  winPct: number;
+  groups: {
+    familyId: string;
+    familyName: string;
+    memberId: string;
+    played: number;
+    wins: number;
+    winPct: number;
+  }[];
+  achievements: {
+    id: string;
+    ruleId: string;
+    title: string;
+    description: string;
+    unlockedAt: Date;
+    familyName: string;
+  }[];
+  recent: {
+    sessionId: string;
+    gameName: string;
+    playedAt: Date;
+    isWinner: boolean;
+    familyName: string;
+  }[];
+};
+
+export async function getPersonalStats(
+  userId: string,
+  options?: { familyId?: string | null },
+): Promise<PersonalStats> {
+  const memberships = await prisma.familyMember.findMany({
+    where: {
+      userId,
+      retiredAt: null,
+      ...(options?.familyId ? { familyId: options.familyId } : {}),
+    },
+    include: { family: { select: { id: true, name: true } } },
+  });
+
+  if (memberships.length === 0) {
+    return {
+      played: 0,
+      wins: 0,
+      winPct: 0,
+      groups: [],
+      achievements: [],
+      recent: [],
+    };
+  }
+
+  const memberIds = memberships.map((m) => m.id);
+  const familyNameByMember = new Map(
+    memberships.map((m) => [m.id, m.family.name] as const),
+  );
+  const familyNameById = new Map(
+    memberships.map((m) => [m.familyId, m.family.name] as const),
+  );
+
+  const [participations, unlocks] = await Promise.all([
+    prisma.gameSessionPlayer.findMany({
+      where: { familyMemberId: { in: memberIds } },
+      include: {
+        session: {
+          select: {
+            id: true,
+            gameNameSnapshot: true,
+            playedAt: true,
+            familyId: true,
+          },
+        },
+      },
+      orderBy: { session: { playedAt: "desc" } },
+    }),
+    prisma.achievementUnlock.findMany({
+      where: { familyMemberId: { in: memberIds } },
+      orderBy: { unlockedAt: "desc" },
+    }),
+  ]);
+
+  const byGroup = new Map<string, { played: number; wins: number; memberId: string }>();
+  for (const m of memberships) {
+    byGroup.set(m.familyId, { played: 0, wins: 0, memberId: m.id });
+  }
+
+  let played = 0;
+  let wins = 0;
+  for (const p of participations) {
+    played += 1;
+    if (p.isWinner) wins += 1;
+    const g = byGroup.get(p.session.familyId);
+    if (g) {
+      g.played += 1;
+      if (p.isWinner) g.wins += 1;
+    }
+  }
+
+  // When filtering to one group, aggregates already scoped via memberships
+  const groups = memberships.map((m) => {
+    const g = byGroup.get(m.familyId)!;
+    return {
+      familyId: m.familyId,
+      familyName: m.family.name,
+      memberId: m.id,
+      played: g.played,
+      wins: g.wins,
+      winPct: g.played === 0 ? 0 : g.wins / g.played,
+    };
+  }).sort((a, b) => b.played - a.played || a.familyName.localeCompare(b.familyName));
+
+  return {
+    played,
+    wins,
+    winPct: played === 0 ? 0 : wins / played,
+    groups,
+    achievements: unlocks.map((u) => {
+      const rule = achievementById(u.ruleId);
+      return {
+        id: u.id,
+        ruleId: u.ruleId,
+        title: rule?.title ?? u.ruleId,
+        description: rule?.description ?? "",
+        unlockedAt: u.unlockedAt,
+        familyName: familyNameByMember.get(u.familyMemberId) ?? "Group",
+      };
+    }),
+    recent: participations.slice(0, 12).map((p) => ({
+      sessionId: p.session.id,
+      gameName: p.session.gameNameSnapshot,
+      playedAt: p.session.playedAt,
+      isWinner: p.isWinner,
+      familyName:
+        familyNameById.get(p.session.familyId) ??
+        familyNameByMember.get(p.familyMemberId) ??
+        "Group",
+    })),
   };
 }
 

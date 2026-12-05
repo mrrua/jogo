@@ -7,6 +7,17 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.8.0",
+    date: "2026-12-04",
+    title: "Nights, year calendar, and personal stats",
+    highlights: [
+      "GitHub-style game calendar with year picker; click a day to open that game night.",
+      "Dedicated Night page lists every game, winners, and highlights for the date.",
+      "Reports tabs: Your stats (overall or filtered by group) and Group reports.",
+      "Optional email when adding a guest — links an existing account or sends an invite.",
+    ],
+  },
+  {
     version: "0.7.0",
     date: "2026-12-03",
     title: "Guests, game modes, highlights, and achievements",

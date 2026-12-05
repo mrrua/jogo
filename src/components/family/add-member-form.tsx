@@ -46,28 +46,28 @@ export function AddMemberForm({ isGuest = false }: { isGuest?: boolean }) {
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      {isGuest ? (
-        <p className="text-xs text-[var(--color-muted)]">
-          Guests don’t need an account. They’re left out of new-game
-          pre-selection and stats unless you include them.
+      <div>
+        <Label htmlFor={`${idPrefix}-email`}>
+          {isGuest ? "Email (optional)" : "Invite email (optional)"}
+        </Label>
+        <Input
+          id={`${idPrefix}-email`}
+          name="email"
+          type="email"
+          placeholder={
+            isGuest
+              ? "If they have an account, we link it; otherwise we invite"
+              : "When they sign up, they’ll join this group"
+          }
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <p className="mt-1 text-xs text-[var(--color-muted)]">
+          {isGuest
+            ? "Guests aren’t auto-selected for new games. Add an email to link an existing account or send an invite."
+            : "Optional for kids. Add one for people who should see shared history after they create an account."}
         </p>
-      ) : (
-        <div>
-          <Label htmlFor={`${idPrefix}-email`}>Invite email (optional)</Label>
-          <Input
-            id={`${idPrefix}-email`}
-            name="email"
-            type="email"
-            placeholder="When they sign up, they’ll join this group"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <p className="mt-1 text-xs text-[var(--color-muted)]">
-            Optional for kids. Add one for people who should see shared history
-            after they create an account.
-          </p>
-        </div>
-      )}
+      </div>
       <div>
         <Label>Avatar color</Label>
         <div className="mt-2">
