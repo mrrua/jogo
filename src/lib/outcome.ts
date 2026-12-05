@@ -1,6 +1,7 @@
 export const OUTCOME_MODES = [
   "winner",
   "score",
+  "low_score",
   "place",
   "team",
   "coop",
@@ -15,7 +16,8 @@ export function isOutcomeMode(value: unknown): value is OutcomeMode {
 }
 
 export function outcomeModeLabel(mode: OutcomeMode) {
-  if (mode === "score") return "By score";
+  if (mode === "score") return "High score wins";
+  if (mode === "low_score") return "Low score wins";
   if (mode === "place") return "By place";
   if (mode === "team") return "Teams";
   if (mode === "coop") return "Co-op";
@@ -97,15 +99,12 @@ export function resolveOutcomes(input: {
     return { winners: new Set(winners), placementById };
   }
 
-  if (mode === "score") {
-    const scored = participantIds.map((id) => ({
-      id,
-      score: scores[id] ?? null,
-    }));
-    const numeric = scored.filter((s) => s.score != null) as {
-      id: string;
-      score: number;
-    }[];
+  if (mode === "score" || mode === "low_score") {
+    // "score": highest wins. "low_score": lowest wins.
+    const lowWins = mode === "low_score";
+    const numeric = participantIds
+      .map((id) => ({ id, score: scores[id] ?? null }))
+      .filter((s): s is { id: string; score: number } => s.score != null);
     if (numeric.length === 0) {
       return {
         winners: new Set(),
@@ -113,21 +112,23 @@ export function resolveOutcomes(input: {
         error: "Enter at least one score",
       };
     }
-    const best = Math.max(...numeric.map((s) => s.score));
+    const best = lowWins
+      ? Math.min(...numeric.map((s) => s.score))
+      : Math.max(...numeric.map((s) => s.score));
     const autoWinners = numeric.filter((s) => s.score === best).map((s) => s.id);
     const winners =
       winnerIds.filter((id) => participantIds.includes(id)).length > 0
         ? winnerIds.filter((id) => participantIds.includes(id))
         : autoWinners;
 
-    // Rank by score desc; unscored last
+    // Rank best first; unscored last
     const ordered = [...participantIds].sort((a, b) => {
       const sa = scores[a];
       const sb = scores[b];
       if (sa == null && sb == null) return 0;
       if (sa == null) return 1;
       if (sb == null) return -1;
-      return sb - sa;
+      return lowWins ? sa - sb : sb - sa;
     });
     const placementById: Record<string, number | null> = {};
     let place = 1;
@@ -139,9 +140,10 @@ export function resolveOutcomes(input: {
         continue;
       }
       if (i > 0) {
-        const prev = ordered[i - 1]!;
-        const prevScore = scores[prev];
-        if (prevScore != null && score < prevScore) place = i + 1;
+        const prevScore = scores[ordered[i - 1]!];
+        if (prevScore != null && (lowWins ? score > prevScore : score < prevScore)) {
+          place = i + 1;
+        }
       }
       placementById[id] = place;
     }

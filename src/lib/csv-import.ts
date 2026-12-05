@@ -171,6 +171,7 @@ export function parseImport(text: string): ImportParseResult {
           : scores.size > 0
             ? "score"
             : asOutcomeMode("winner");
+    // A CSV "mode" of "score" means high score wins; use "low_score" for low wins.
 
     const num = (v: string | undefined) => {
       if (v == null || v === "") return null;

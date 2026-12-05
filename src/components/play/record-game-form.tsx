@@ -53,6 +53,7 @@ type InitialSession = {
 const OUTCOME_HELP: Record<OutcomeMode, string> = {
   winner: "Tap the winner (or several for a tie).",
   score: "Enter scores; the highest score wins.",
+  low_score: "Enter scores; the lowest score wins.",
   place: "Give everyone a finishing place.",
   team: "Split players into teams and pick the team that won.",
   coop: "Everyone plays together against the game. Doesn’t count toward head-to-head stats.",
@@ -449,10 +450,12 @@ export function RecordGameForm({
           )}
         </section>
 
-        {(outcomeMode === "winner" || outcomeMode === "score") && (
+        {(outcomeMode === "winner" ||
+          outcomeMode === "score" ||
+          outcomeMode === "low_score") && (
           <section className="space-y-3">
             <Label>
-              {outcomeMode === "score" ? "Winner (from scores)" : "Winner"}
+              {outcomeMode === "winner" ? "Winner" : "Winner (from scores)"}
             </Label>
             <div className="flex flex-wrap gap-2">
               {selectedMembers.map((member) => (
@@ -479,7 +482,7 @@ export function RecordGameForm({
           </section>
         )}
 
-        {outcomeMode === "score" && (
+        {(outcomeMode === "score" || outcomeMode === "low_score") && (
           <section className="space-y-3">
             <Label>Scores</Label>
             <div className="space-y-2">

@@ -40,7 +40,7 @@ export default async function ImportPage() {
         <p>
           Required columns: <code>playedAt</code> (or <code>date</code>),{" "}
           <code>game</code>, <code>players</code>. Optional:{" "}
-          <code>outcomeMode</code> (winner, score, place, team, coop),{" "}
+          <code>outcomeMode</code> (winner, score, low_score, place, team, coop),{" "}
           <code>winners</code>, <code>scores</code>, <code>placements</code>,{" "}
           <code>teams</code>, <code>notes</code>, <code>highlightNote</code>.
         </p>

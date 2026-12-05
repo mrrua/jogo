@@ -70,14 +70,16 @@ function sidesFor(session: RatingSessionInput): Side[] {
     }));
   }
 
-  // score / place: use placements; anyone without one finishes last.
+  // score / place: use placements (already direction-aware: high or low score
+  // wins); anyone without one finishes last. isWinner isn't used here, so a
+  // stored winner flag can't create a second 1st-place side.
   const placed = players
     .map((p) => p.placement)
     .filter((n): n is number => n != null);
   const last = (placed.length ? Math.max(...placed) : 1) + 1;
   return players.map((p) => ({
     memberIds: [p.memberId],
-    rank: p.isWinner ? 1 : (p.placement ?? last),
+    rank: p.placement ?? last,
     unranked: false,
   }));
 }
