@@ -59,6 +59,13 @@ Each game is recorded in one of five ways: **winner only**, **by score**, **by p
 
 **Ratings** are Elo-style (start 1000, K = 32), replayed from the group's full history whenever they're shown, so edits and deletes are reflected immediately. Every pair of sides in a game counts as a head-to-head result; team games use each team's average rating. Players are "provisional" until 5 rated games.
 
+**Score games** are "High score wins" or "Low score wins". The scores decide the winner; picking a winner by hand only breaks a tie for the best score. Games saved with the wrong winner before 0.10.0 can be fixed with:
+
+```bash
+npx tsx scripts/repair-score-winners.ts          # dry run: lists what would change
+npx tsx scripts/repair-score-winners.ts --apply  # writes the fixes
+```
+
 **Import:** owners can import past games at `/history/import` from a CSV in the same format as the Reports export.
 
 ## Email (Brevo)

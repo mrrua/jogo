@@ -9,6 +9,8 @@ import {
 import {
   MAX_TEAMS,
   OUTCOME_MODES,
+  bestScorers,
+  isScoreMode,
   outcomeModeLabel,
   teamLabel,
   type OutcomeMode,
@@ -103,9 +105,19 @@ export function RecordGameForm({
     }
     return map;
   });
-  const [winnerIds, setWinnerIds] = useState<string[]>(
-    initial?.winnerIds ?? [],
-  );
+  const [winnerIds, setWinnerIds] = useState<string[]>(() => {
+    if (!initial) return [];
+    const mode = initial.outcomeMode ?? "winner";
+    if (!isScoreMode(mode)) return initial.winnerIds;
+    // Older games may have saved the wrong scorer; show what the scores say.
+    const best = bestScorers(
+      initial.participants.map((p) => p.memberId),
+      Object.fromEntries(initial.participants.map((p) => [p.memberId, p.score])),
+      mode,
+    );
+    const kept = initial.winnerIds.filter((id) => best.includes(id));
+    return kept.length > 0 ? kept : best;
+  });
   const [outcomeMode, setOutcomeMode] = useState<OutcomeMode>(
     initial?.outcomeMode ?? "winner",
   );
@@ -143,6 +155,8 @@ export function RecordGameForm({
 
   function changeMode(mode: OutcomeMode) {
     setOutcomeMode(mode);
+    // Switching between high and low score flips who's winning.
+    suggestWinners(scores, mode);
     if (mode === "team") {
       // Deal unassigned players onto teams alternately so there's a starting split.
       setTeams((prev) => {
@@ -157,16 +171,25 @@ export function RecordGameForm({
     }
   }
 
+  /** Pick the best scorer(s) for the given mode: highest or lowest. */
+  function suggestWinners(
+    nextScores: Record<string, string>,
+    mode: OutcomeMode,
+    ids: string[] = selected,
+  ) {
+    if (!isScoreMode(mode)) return;
+    const numeric: Record<string, number | null> = {};
+    for (const sid of ids) {
+      const raw = nextScores[sid]?.trim();
+      numeric[sid] = raw ? Number(raw) : null;
+    }
+    setWinnerIds(bestScorers(ids, numeric, mode));
+  }
+
   function setScore(id: string, value: string) {
     const nextScores = { ...scores, [id]: value };
     setScores(nextScores);
-    // Auto-suggest the top scorer(s) as winners.
-    const numeric = selected
-      .map((sid) => ({ id: sid, score: Number(nextScores[sid]) }))
-      .filter((x) => nextScores[x.id]?.trim() && Number.isFinite(x.score));
-    if (numeric.length === 0) return;
-    const best = Math.max(...numeric.map((x) => x.score));
-    setWinnerIds(numeric.filter((x) => x.score === best).map((x) => x.id));
+    suggestWinners(nextScores, outcomeMode);
   }
 
   const filteredGames = useMemo(() => {
@@ -190,7 +213,8 @@ export function RecordGameForm({
       ? selected.filter((x) => x !== id)
       : [...selected, id];
     setSelected(next);
-    setWinnerIds((w) => w.filter((wid) => next.includes(wid)));
+    if (isScoreMode(outcomeMode)) suggestWinners(scores, outcomeMode, next);
+    else setWinnerIds((w) => w.filter((wid) => next.includes(wid)));
     if (outcomeMode === "team" && !selected.includes(id) && teams[id] == null) {
       // New player joins the smallest team.
       const sizes = Array.from({ length: teamCount }, (_, i) => ({
@@ -201,7 +225,31 @@ export function RecordGameForm({
     }
   }
 
+  // In score modes the scores choose the winner; ties can be broken by tapping.
+  const tiedBest = isScoreMode(outcomeMode)
+    ? bestScorers(
+        selected,
+        Object.fromEntries(
+          selected.map((id) => {
+            const raw = scores[id]?.trim();
+            return [id, raw ? Number(raw) : null];
+          }),
+        ),
+        outcomeMode,
+      )
+    : [];
+
   function toggleWinner(id: string) {
+    if (isScoreMode(outcomeMode)) {
+      if (tiedBest.length < 2 || !tiedBest.includes(id)) return;
+      setWinnerIds((prev) => {
+        const next = prev.includes(id)
+          ? prev.filter((x) => x !== id)
+          : [...prev, id];
+        return next.length > 0 ? next : tiedBest;
+      });
+      return;
+    }
     setWinnerIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
@@ -463,8 +511,12 @@ export function RecordGameForm({
                   key={member.id}
                   type="button"
                   onClick={() => toggleWinner(member.id)}
+                  disabled={
+                    isScoreMode(outcomeMode) &&
+                    !(tiedBest.length > 1 && tiedBest.includes(member.id))
+                  }
                   className={cn(
-                    "rounded-full px-3 py-1.5 text-sm border transition",
+                    "rounded-full px-3 py-1.5 text-sm border transition disabled:cursor-default",
                     winnerIds.includes(member.id)
                       ? "bg-[var(--color-amber)] border-[var(--color-amber)] text-white font-bold shadow-[var(--glow-pink)]"
                       : "bg-[var(--color-panel)] border-[var(--color-border)]",
@@ -474,11 +526,15 @@ export function RecordGameForm({
                 </button>
               ))}
             </div>
-            {outcomeMode === "winner" && (
-              <p className="text-xs text-[var(--color-muted)]">
-                Tap more than one for a tie.
-              </p>
-            )}
+            <p className="text-xs text-[var(--color-muted)]">
+              {outcomeMode === "winner"
+                ? "Tap more than one for a tie."
+                : tiedBest.length > 1
+                  ? "Tied for the best score: keep everyone for a shared win, or tap to break the tie."
+                  : outcomeMode === "low_score"
+                    ? "The lowest score wins."
+                    : "The highest score wins."}
+            </p>
           </section>
         )}
 

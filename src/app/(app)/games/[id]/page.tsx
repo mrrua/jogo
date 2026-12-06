@@ -5,7 +5,8 @@ import { format } from "date-fns";
 import { Avatar } from "@/components/ui/avatar";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
-import { getGameStats } from "@/lib/stats";
+import { GAME_CHAMPION_MIN_GAMES, getGameStats } from "@/lib/stats";
+import { RatingLeaderboard } from "@/components/stats/team-stats";
 import { formatWinPct } from "@/lib/utils";
 
 export const metadata = { title: "Game" };
@@ -31,6 +32,11 @@ export default async function GameDetailPage({
           select: { id: true, avatarColor: true, displayName: true },
         });
   const colorById = new Map(members.map((m) => [m.id, m.avatarColor]));
+  const ratingRows = stats.gameRatings.map((r) => ({
+    ...r,
+    displayName: r.name,
+    avatarColor: colorById.get(r.memberId) ?? "#39ff14",
+  }));
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -92,6 +98,52 @@ export default async function GameDetailPage({
         </div>
         )}
       </section>
+
+      {!stats.isCoopOnly && stats.timesPlayed > 0 && (
+        <section className="neon-panel neon-panel-hot rounded-3xl p-5">
+          <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-amber)]">
+            {game.name} champion
+          </p>
+          {stats.ratedChampions.length > 0 ? (
+            <div className="mt-3 flex flex-wrap items-center gap-4">
+              {stats.ratedChampions.map((c) => (
+                <Link
+                  key={c.memberId}
+                  href={`/players/${c.memberId}`}
+                  className="flex items-center gap-3"
+                >
+                  <Avatar
+                    name={c.name}
+                    color={colorById.get(c.memberId) ?? "#39ff14"}
+                    size="lg"
+                  />
+                  <span>
+                    <span className="block font-[family-name:var(--font-display)] text-2xl">
+                      {c.name}
+                    </span>
+                    <span className="block text-sm text-[var(--color-amber)] font-bold">
+                      {Math.round(c.rating)} rating · {c.games} games
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-[var(--color-muted)]">
+              The highest-rated player in {game.name} with at least{" "}
+              {GAME_CHAMPION_MIN_GAMES} games takes the title. Nobody qualifies
+              yet.
+            </p>
+          )}
+        </section>
+      )}
+
+      {!stats.isCoopOnly && ratingRows.length > 0 && (
+        <RatingLeaderboard
+          rows={ratingRows}
+          subtitle={`Ratings from ${game.name} games only. Provisional until 5 games.`}
+        />
+      )}
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">

@@ -7,6 +7,17 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.10.0",
+    date: "2026-12-05",
+    title: "Record book, game champions, and account settings",
+    highlights: [
+      "New Record book tab in Reports: longest streaks, biggest nights, upsets, winning margins, best partnerships, and the best score in every game.",
+      "Each game’s page crowns a champion (highest rating in that game, 3+ games) and shows ratings for that game alone.",
+      "Fixed: in Low score wins games the Play form pre-selected the highest score as the winner. Scores now decide the winner; tap only to break a tie.",
+      "Settings has a Your account section: change your name or password, or delete your account.",
+    ],
+  },
+  {
     version: "0.9.0",
     date: "2026-12-05",
     title: "Teams, co-op, ratings, and a faster History",

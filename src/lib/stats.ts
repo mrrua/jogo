@@ -1,6 +1,7 @@
 import { buildYearCalendarDays, localDateKey } from "@/lib/calendar";
 import { achievementById } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
+import { computeRecordBook } from "@/lib/records";
 import { describeResult, isCompetitiveMode } from "@/lib/outcome";
 import {
   computeRatings,
@@ -411,11 +412,14 @@ export async function getPlayerStats(memberId: string) {
   };
 }
 
+/** Rated games in one title needed before a player can be its champion. */
+export const GAME_CHAMPION_MIN_GAMES = 3;
+
 export async function getGameStats(groupId: string, gameId: string) {
   const sessions = await prisma.gameSession.findMany({
     where: { groupId, gameId },
     include: { players: true },
-    orderBy: { playedAt: "desc" },
+    orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
   });
 
   const winCounts = new Map<
@@ -463,9 +467,26 @@ export async function getGameStats(groupId: string, gameId: string) {
 
   const coopSessions = sessions.filter((s) => s.outcomeMode === "coop");
 
+  // Ratings from this game's results only.
+  const gameRatingResult = computeRatings([...sessions].reverse());
+  const gameRatings = [...gameRatingResult.byMember.values()]
+    .map((r) => ({
+      ...r,
+      name: winCounts.get(r.memberId)?.name ?? "Player",
+    }))
+    .sort((a, b) => b.rating - a.rating);
+  const eligible = gameRatings.filter((r) => r.games >= GAME_CHAMPION_MIN_GAMES);
+  const topRating = eligible[0] ? Math.round(eligible[0].rating) : null;
+  const ratedChampions =
+    topRating == null
+      ? []
+      : eligible.filter((r) => Math.round(r.rating) === topRating);
+
   return {
     timesPlayed: sessions.length,
     isCoopOnly,
+    gameRatings,
+    ratedChampions,
     coop: {
       played: coopSessions.length,
       wins: coopSessions.filter((s) => s.players.some((p) => p.isWinner))
@@ -1090,3 +1111,46 @@ export async function getPersonalStats(
 }
 
 export { MIN_GAMES_FOR_WIN_PCT };
+
+/** All-time record book for a group. */
+export async function getGroupRecordBook(
+  groupId: string,
+  options?: { includeGuests?: boolean },
+) {
+  const [sessions, members] = await Promise.all([
+    prisma.gameSession.findMany({
+      where: { groupId },
+      select: {
+        id: true,
+        gameId: true,
+        gameNameSnapshot: true,
+        playedAt: true,
+        outcomeMode: true,
+        players: {
+          select: {
+            memberId: true,
+            score: true,
+            placement: true,
+            isWinner: true,
+            team: true,
+          },
+        },
+      },
+      orderBy: [{ playedAt: "asc" }, { createdAt: "asc" }],
+    }),
+    prisma.member.findMany({
+      where: { groupId },
+      select: { id: true, displayName: true, avatarColor: true, isGuest: true },
+    }),
+  ]);
+  const excludeMemberIds = options?.includeGuests
+    ? undefined
+    : new Set(members.filter((m) => m.isGuest).map((m) => m.id));
+  return {
+    ...computeRecordBook(sessions, { excludeMemberIds }),
+    people: new Map(
+      members.map((m) => [m.id, { name: m.displayName, color: m.avatarColor }]),
+    ),
+    totalGames: sessions.length,
+  };
+}

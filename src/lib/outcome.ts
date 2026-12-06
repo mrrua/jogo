@@ -39,6 +39,27 @@ export function teamLabel(team: number) {
   return `Team ${String.fromCharCode(64 + team)}`;
 }
 
+export function isScoreMode(mode: string): mode is "score" | "low_score" {
+  return mode === "score" || mode === "low_score";
+}
+
+/** Players with the best score: highest for "score", lowest for "low_score". */
+export function bestScorers(
+  ids: string[],
+  scores: Record<string, number | null | undefined>,
+  mode: "score" | "low_score",
+): string[] {
+  const numeric = ids
+    .map((id) => ({ id, score: scores[id] }))
+    .filter((s): s is { id: string; score: number } =>
+      typeof s.score === "number" && Number.isFinite(s.score),
+    );
+  if (numeric.length === 0) return [];
+  const values = numeric.map((s) => s.score);
+  const best = mode === "low_score" ? Math.min(...values) : Math.max(...values);
+  return numeric.filter((s) => s.score === best).map((s) => s.id);
+}
+
 /** Derive winners + placements from mode inputs. */
 export function resolveOutcomes(input: {
   mode: OutcomeMode;
@@ -112,14 +133,11 @@ export function resolveOutcomes(input: {
         error: "Enter at least one score",
       };
     }
-    const best = lowWins
-      ? Math.min(...numeric.map((s) => s.score))
-      : Math.max(...numeric.map((s) => s.score));
-    const autoWinners = numeric.filter((s) => s.score === best).map((s) => s.id);
-    const winners =
-      winnerIds.filter((id) => participantIds.includes(id)).length > 0
-        ? winnerIds.filter((id) => participantIds.includes(id))
-        : autoWinners;
+    const autoWinners = bestScorers(participantIds, scores, mode);
+    // The scores decide the winner. A hand-picked winner only counts as a
+    // tie-break among players tied for the best score.
+    const picked = winnerIds.filter((id) => autoWinners.includes(id));
+    const winners = picked.length > 0 ? picked : autoWinners;
 
     // Rank best first; unscored last
     const ordered = [...participantIds].sort((a, b) => {
@@ -146,6 +164,10 @@ export function resolveOutcomes(input: {
         }
       }
       placementById[id] = place;
+    }
+    // A tie-break pick drops the other tied players to 2nd.
+    for (const id of autoWinners) {
+      if (!winners.includes(id)) placementById[id] = 2;
     }
     return { winners: new Set(winners), placementById };
   }

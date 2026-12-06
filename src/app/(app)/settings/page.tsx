@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import {
+  AccountNameForm,
+  ChangePasswordForm,
+  DeleteAccountForm,
+} from "@/components/settings/account-forms";
 import { CreateGroupForm } from "@/components/settings/create-group-form";
+import { getAccountDeletionImpact } from "@/lib/account";
 import { LeaveGroupButton } from "@/components/settings/leave-group-button";
 import { RenameGroupForm } from "@/components/settings/rename-group-form";
 import { TransferOwnershipForm } from "@/components/settings/transfer-ownership-form";
@@ -20,7 +26,7 @@ export default async function SettingsPage() {
   const cookieStore = await cookies();
   const theme = parseTheme(cookieStore.get(THEME_COOKIE)?.value);
 
-  const [groups, coOwners] = await Promise.all([
+  const [groups, coOwners, deletion] = await Promise.all([
     prisma.member.findMany({
       where: { userId: session.user.id },
       include: { group: true },
@@ -41,6 +47,7 @@ export default async function SettingsPage() {
           select: { id: true, displayName: true },
         })
       : Promise.resolve([]),
+    getAccountDeletionImpact(session.user.id),
   ]);
 
   return (
@@ -164,6 +171,32 @@ export default async function SettingsPage() {
 
       <section className="neon-panel rounded-3xl p-5 sm:p-6">
         <ThemePicker initialTheme={theme} />
+      </section>
+
+      <section className="neon-panel rounded-3xl p-5 sm:p-6 space-y-6">
+        <div>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl">
+            Your account
+          </h2>
+          <p className="mt-1 text-sm text-[var(--color-muted)]">
+            {session.user.email}
+          </p>
+        </div>
+        <AccountNameForm initialName={session.user.name} />
+        <div className="border-t border-white/5 pt-6">
+          <h3 className="font-semibold mb-3">Change password</h3>
+          <ChangePasswordForm email={session.user.email} />
+        </div>
+      </section>
+
+      <section className="rounded-3xl border border-red-500/30 bg-[var(--color-panel)] p-5 sm:p-6 space-y-3">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl text-red-400">
+          Delete account
+        </h2>
+        <DeleteAccountForm
+          blocking={deletion.blocking}
+          deletedGroups={deletion.deletedGroups}
+        />
       </section>
     </div>
   );

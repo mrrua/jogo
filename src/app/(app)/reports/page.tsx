@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { ActivityCalendar } from "@/components/stats/activity-calendar";
 import { PieChart } from "@/components/stats/pie-chart";
 import { GuestStatsToggle } from "@/components/stats/guest-toggle";
+import { RecordBookView } from "@/components/stats/record-book";
 import {
   BestTeams,
   CoopRecord,
@@ -16,6 +17,7 @@ import { requireGroupAccess } from "@/lib/session";
 import {
   getGroupCalendarYears,
   getGroupRatings,
+  getGroupRecordBook,
   getGroupYearCalendar,
   getHeadToHead,
   getPersonalStats,
@@ -25,6 +27,8 @@ import { cn, formatWinPct, parseDateParam } from "@/lib/utils";
 import { prisma } from "@/lib/db";
 
 export const metadata = { title: "Reports" };
+
+type Tab = "you" | "group" | "records";
 
 export default async function ReportsPage({
   searchParams,
@@ -40,7 +44,8 @@ export default async function ReportsPage({
   const { group, membership, session } = await requireGroupAccess();
   const sp = await searchParams;
   const tabRaw = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
-  const tab = tabRaw === "you" ? "you" : "group";
+  const tab: Tab =
+    tabRaw === "you" ? "you" : tabRaw === "records" ? "records" : "group";
   const groupFilterRaw = Array.isArray(sp.group) ? sp.group[0] : sp.group;
   const yearRaw = Array.isArray(sp.year) ? sp.year[0] : sp.year;
   const includeGuests = parseIncludeGuests(
@@ -73,7 +78,7 @@ export default async function ReportsPage({
     ? selectedYear
     : calendarYears[0] ?? new Date().getFullYear();
 
-  const [report, headToHead, calendar, personal, ratings, groupMembers] =
+  const [report, headToHead, calendar, personal, ratings, groupMembers, recordBook] =
     await Promise.all([
     tab === "group"
       ? getReportStats(group.id, { includeGuests, from, to })
@@ -94,6 +99,9 @@ export default async function ReportsPage({
           select: { id: true, displayName: true, avatarColor: true, isGuest: true },
         })
       : Promise.resolve([]),
+    tab === "records"
+      ? getGroupRecordBook(group.id, { includeGuests })
+      : Promise.resolve(null),
   ]);
 
   const visibleMembers = groupMembers.filter((m) => includeGuests || !m.isGuest);
@@ -115,7 +123,7 @@ export default async function ReportsPage({
     exportParams.size > 0 ? `?${exportParams.toString()}` : ""
   }`;
 
-  const tabHref = (next: "you" | "group") => {
+  const tabHref = (next: Tab) => {
     const params = new URLSearchParams();
     params.set("tab", next);
     if (next === "group" && year) params.set("year", String(year));
@@ -133,7 +141,7 @@ export default async function ReportsPage({
           Reports
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
-          Your personal record, or the group’s deeper cut.
+          Your personal stats, the group’s deeper cut, and the all-time record book.
         </p>
       </header>
 
@@ -160,7 +168,31 @@ export default async function ReportsPage({
         >
           Group
         </Link>
+        <Link
+          href={tabHref("records")}
+          className={cn(
+            "px-4 py-2.5 text-sm font-bold rounded-t-xl border border-b-0 transition",
+            tab === "records"
+              ? "bg-[var(--color-panel)] border-[var(--color-border)] text-[var(--color-teal)] -mb-px"
+              : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-cyan)]",
+          )}
+        >
+          Record book
+        </Link>
       </nav>
+
+      {tab === "records" && recordBook && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[var(--color-muted)]">
+              All-time bests from {recordBook.totalGames} game
+              {recordBook.totalGames === 1 ? "" : "s"}. Ties share a record.
+            </p>
+            <GuestStatsToggle includeGuests={includeGuests} />
+          </div>
+          <RecordBookView book={recordBook} people={recordBook.people} />
+        </div>
+      )}
 
       {tab === "you" && personal && (
         <div className="space-y-8">
