@@ -6,8 +6,26 @@ import { getQuickPickGames } from "@/lib/stats";
 
 export const metadata = { title: "Record a game" };
 
-export default async function PlayPage() {
+export default async function PlayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ again?: string; keep?: string }>;
+}) {
   const { group } = await requireGroupAccess();
+  const { again, keep } = await searchParams;
+
+  // "Play again": start from a previous game's players, mode and teams.
+  const previous = again
+    ? await prisma.gameSession.findFirst({
+        where: { id: again, groupId: group.id },
+        select: {
+          gameId: true,
+          gameNameSnapshot: true,
+          outcomeMode: true,
+          players: { select: { memberId: true, team: true } },
+        },
+      })
+    : null;
 
   const [games, members, quickPickGames, recentSessions] = await Promise.all([
     prisma.game.findMany({ orderBy: { name: "asc" } }),
@@ -32,15 +50,37 @@ export default async function PlayPage() {
     }
   }
 
+  const activeIds = new Set(members.map((m) => m.id));
+  const keepGame = keep !== "players";
+  const preset = previous
+    ? {
+        gameId: keepGame ? previous.gameId : undefined,
+        memberIds: previous.players
+          .map((p) => p.memberId)
+          .filter((id) => activeIds.has(id)),
+        outcomeMode: keepGame && isOutcomeMode(previous.outcomeMode)
+          ? previous.outcomeMode
+          : undefined,
+        teams: Object.fromEntries(
+          previous.players
+            .filter((p) => p.team != null && activeIds.has(p.memberId))
+            .map((p) => [p.memberId, p.team!]),
+        ),
+      }
+    : undefined;
+
   return (
     <div className="space-y-6">
       <header>
         <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
-          Record a game
+          {previous ? (keepGame ? "Play again" : "Next game") : "Record a game"}
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
-          Log tonight or a past night — pick the game, who played, and how you
-          crowned a winner.
+          {previous
+            ? keepGame
+              ? `Another round of ${previous.gameNameSnapshot} with the same players. Change anything before saving.`
+              : "Same players — pick tonight’s next game."
+            : "Log tonight or a past night — pick the game, who played, and how you crowned a winner."}
         </p>
       </header>
 
@@ -64,6 +104,8 @@ export default async function PlayPage() {
             category: g.category,
           }))}
           quickPickGames={quickPickGames}
+          preset={preset}
+          key={again ? `${again}-${keep ?? "game"}` : "new"}
           lastOutcomeByGame={lastOutcomeByGame}
           members={members.map((m) => ({
             id: m.id,

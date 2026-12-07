@@ -118,6 +118,21 @@ export default async function SessionDetailPage({
         </p>
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href={`/play?again=${gameSession.id}`}
+          className="inline-flex h-11 items-center rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
+        >
+          ↻ Play again
+        </Link>
+        <Link
+          href={`/play?again=${gameSession.id}&keep=players`}
+          className="inline-flex h-11 items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 text-sm font-semibold"
+        >
+          Same players, new game
+        </Link>
+      </div>
+
       {mode === "coop" && (
         <section
           className={cn(

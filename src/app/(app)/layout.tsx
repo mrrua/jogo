@@ -16,10 +16,19 @@ export default async function AppLayout({
   });
 
   return (
-    <div className="min-h-dvh bg-[var(--color-sand)] relative overflow-x-hidden">
-      <div className="pointer-events-none fixed inset-0 arcade-grid opacity-30" />
-      <div className="theme-bloom pointer-events-none fixed -top-32 right-[-20%] h-96 w-96 rounded-full bg-[var(--color-amber)]/15 blur-3xl" />
-      <div className="theme-bloom pointer-events-none fixed bottom-0 left-[-15%] h-80 w-80 rounded-full bg-[var(--color-cyan)]/12 blur-3xl" />
+    // overflow-x-clip (not hidden) so this wrapper never becomes a scroll
+    // container, which would stop the fixed bottom nav from staying pinned.
+    <div className="min-h-dvh bg-[var(--color-sand)] relative overflow-x-clip">
+      {/* Decorations live in one clipped, fixed layer so their off-screen
+          parts can't widen the page on phones (which un-pins fixed bars). */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        <div className="absolute inset-0 arcade-grid opacity-30" />
+        <div className="theme-bloom absolute -top-32 right-[-20%] h-96 w-96 rounded-full bg-[var(--color-amber)]/15 blur-3xl" />
+        <div className="theme-bloom absolute bottom-0 left-[-15%] h-80 w-80 rounded-full bg-[var(--color-cyan)]/12 blur-3xl" />
+      </div>
       <div className="relative z-10">
         <AppNav
           groupName={group.name}

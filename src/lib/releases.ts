@@ -7,6 +7,15 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.10.1",
+    date: "2026-12-06",
+    title: "Play again, and a steadier bottom menu",
+    highlights: [
+      "Play again: after logging a game, start the next round with the same game, players, mode, and teams in one tap, or keep the players and pick a new game.",
+      "Fixed: in the home-screen app the bottom menu could slide with the page when scrolling past the top or bottom.",
+    ],
+  },
+  {
     version: "0.10.0",
     date: "2026-12-05",
     title: "Record book, game champions, and account settings",

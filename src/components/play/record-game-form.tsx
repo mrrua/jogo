@@ -72,22 +72,33 @@ export function RecordGameForm({
   members,
   lastOutcomeByGame = {},
   initial,
+  preset,
 }: {
   games: GameOption[];
   quickPickGames?: GameOption[];
   members: MemberOption[];
   lastOutcomeByGame?: Record<string, OutcomeMode>;
   initial?: InitialSession;
+  /** Starting point for a new game ("Play again"); ignored when editing. */
+  preset?: {
+    gameId?: string;
+    memberIds: string[];
+    outcomeMode?: OutcomeMode;
+    teams: Record<string, number>;
+  };
 }) {
   const rosterMembers = members.filter((m) => !m.isGuest);
   const guestMembers = members.filter((m) => m.isGuest);
 
   const [games, setGames] = useState(initialGames);
   const [query, setQuery] = useState("");
-  const [gameId, setGameId] = useState(initial?.gameId ?? "");
+  const [gameId, setGameId] = useState(
+    initial?.gameId ?? preset?.gameId ?? "",
+  );
   const [showAddGame, setShowAddGame] = useState(false);
   const [selected, setSelected] = useState<string[]>(
     initial?.participants.map((p) => p.memberId) ??
+      (preset && preset.memberIds.length > 0 ? preset.memberIds : undefined) ??
       rosterMembers.map((m) => m.id),
   );
   const [scores, setScores] = useState<Record<string, string>>(() => {
@@ -119,13 +130,17 @@ export function RecordGameForm({
     return kept.length > 0 ? kept : best;
   });
   const [outcomeMode, setOutcomeMode] = useState<OutcomeMode>(
-    initial?.outcomeMode ?? "winner",
+    initial?.outcomeMode ??
+      preset?.outcomeMode ??
+      (preset?.gameId ? lastOutcomeByGame[preset.gameId] : undefined) ??
+      "winner",
   );
   const [teams, setTeams] = useState<Record<string, number>>(() => {
     const map: Record<string, number> = {};
     for (const p of initial?.participants ?? []) {
       if (p.team != null) map[p.memberId] = p.team;
     }
+    if (!initial && preset) Object.assign(map, preset.teams);
     return map;
   });
   const [teamCount, setTeamCount] = useState(() =>

@@ -111,6 +111,13 @@
   --font-display: var(--font-display);
 }
 
+/* In the home-screen app (iOS standalone) the page rubber-bands past its ends
+   and drags the fixed bottom nav with it. Stop the bounce on the page itself. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
