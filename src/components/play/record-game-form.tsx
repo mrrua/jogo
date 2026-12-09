@@ -22,11 +22,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { PickGameFromBgg } from "@/components/games/bgg-search";
 
 type GameOption = {
   id: string;
   name: string;
   category: string;
+  minPlayers?: number | null;
+  maxPlayers?: number | null;
+  isCooperative?: boolean | null;
 };
 
 type MemberOption = {
@@ -69,6 +73,7 @@ function toLocalInputValue(date: Date) {
 export function RecordGameForm({
   games: initialGames,
   quickPickGames = [],
+  bggEnabled = false,
   members,
   lastOutcomeByGame = {},
   initial,
@@ -76,6 +81,7 @@ export function RecordGameForm({
 }: {
   games: GameOption[];
   quickPickGames?: GameOption[];
+  bggEnabled?: boolean;
   members: MemberOption[];
   lastOutcomeByGame?: Record<string, OutcomeMode>;
   initial?: InitialSession;
@@ -161,11 +167,26 @@ export function RecordGameForm({
   const [pending, startTransition] = useTransition();
   const [addGameError, setAddGameError] = useState<string | null>(null);
 
-  function selectGame(id: string) {
+  function selectGame(id: string, picked?: GameOption) {
     setGameId(id);
     if (initial) return;
     const remembered = lastOutcomeByGame[id];
     if (remembered) changeMode(remembered);
+    // First time with a game BGG calls cooperative: start in co-op mode.
+    else if ((picked ?? games.find((g) => g.id === id))?.isCooperative) {
+      changeMode("coop");
+    }
+  }
+
+  function onBggPicked(game: GameOption) {
+    setGames((prev) =>
+      prev.some((g) => g.id === game.id)
+        ? prev
+        : [...prev, game].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+    selectGame(game.id, game);
+    setQuery("");
+    setShowAddGame(false);
   }
 
   function changeMode(mode: OutcomeMode) {
@@ -335,6 +356,21 @@ export function RecordGameForm({
 
   const teamsInUse = Array.from({ length: teamCount }, (_, i) => i + 1);
 
+  const currentGame = games.find((g) => g.id === gameId);
+  const playerCountWarning = (() => {
+    if (!currentGame || selected.length === 0) return null;
+    const { minPlayers: min, maxPlayers: max } = currentGame;
+    const n = selected.length;
+    const span = min && max ? (min === max ? `${min}` : `${min}–${max}`) : null;
+    if (max && n > max) {
+      return `${currentGame.name} is for ${span ?? `up to ${max}`} players; you've picked ${n}.`;
+    }
+    if (min && n < min && n >= 1) {
+      return `${currentGame.name} needs at least ${min} players; you've picked ${n}.`;
+    }
+    return null;
+  })();
+
   return (
     <div className="space-y-8">
       <section className="space-y-3">
@@ -369,6 +405,15 @@ export function RecordGameForm({
         >
           {showAddGame ? "Cancel new game" : "Can’t find it? Add a game"}
         </button>
+
+        {showAddGame && bggEnabled && (
+          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4 space-y-3">
+            <p className="text-sm text-[var(--color-muted)]">
+              Find it on BoardGameGeek, or add it by hand below.
+            </p>
+            <PickGameFromBgg initialQuery={query} onPicked={onBggPicked} />
+          </div>
+        )}
 
         {showAddGame && (
           <form
@@ -478,6 +523,11 @@ export function RecordGameForm({
               );
             })}
           </div>
+          {playerCountWarning && (
+            <p className="rounded-xl border border-[var(--color-amber)]/40 px-3 py-2 text-sm text-[var(--color-amber)]">
+              {playerCountWarning}
+            </p>
+          )}
           {guestMembers.length > 0 && (
             <div className="pt-2">
               <p className="text-sm text-[var(--color-muted)] mb-2">

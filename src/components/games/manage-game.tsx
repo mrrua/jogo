@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import {
   deleteGameAction,
   mergeGameAction,
+  unlinkGameFromBggAction,
   updateGameAction,
 } from "@/lib/game-actions";
 import { Button } from "@/components/ui/button";
@@ -88,11 +89,13 @@ export function EditGameForm({
       </div>
       <div>
         <Label htmlFor="edit-description">Description</Label>
-        <Input
+        <textarea
           id="edit-description"
           name="description"
           defaultValue={game.description ?? ""}
-          maxLength={500}
+          maxLength={5000}
+          rows={4}
+          className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] px-3 py-2 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)]"
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -287,6 +290,32 @@ export function DeleteGameButton({ gameId, name }: { gameId: string; name: strin
           Cancel
         </Button>
       </div>
+      <Status error={error} success={null} />
+    </div>
+  );
+}
+
+export function UnlinkBggButton({ gameId }: { gameId: string }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="space-y-1">
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        disabled={pending}
+        onClick={() =>
+          startTransition(async () => {
+            const result = await unlinkGameFromBggAction(gameId);
+            if ("error" in result) setError(result.error);
+            else router.refresh();
+          })
+        }
+      >
+        {pending ? "Unlinking…" : "Unlink from BoardGameGeek"}
+      </Button>
       <Status error={error} success={null} />
     </div>
   );

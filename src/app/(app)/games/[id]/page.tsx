@@ -15,6 +15,11 @@ import {
 } from "@/components/games/manage-game";
 import { canEditGame, getGameManageInfo } from "@/lib/games";
 import { GAME_CATEGORIES } from "@/lib/validations";
+import { after } from "next/server";
+import { isBggConfigured } from "@/lib/bgg";
+import { refreshBggIfStale } from "@/lib/game-bgg";
+import { BggCredit, LinkGameToBgg } from "@/components/games/bgg-search";
+import { UnlinkBggButton } from "@/components/games/manage-game";
 import { formatGameRating, getGameRatingsByMember } from "@/lib/game-ratings";
 
 export const metadata = { title: "Game" };
@@ -39,6 +44,24 @@ export default async function GameDetailPage({
     isOwner ? getGameManageInfo(group.id, game.id) : Promise.resolve(null),
   ]);
   const editable = canEditGame(game, group.id, isOwner);
+  // Keep linked games' BGG data (ratings drift) fresh, without slowing the page.
+  if (game.bggId) after(() => refreshBggIfStale(game));
+
+  const range = (min: number | null, max: number | null) =>
+    min && max && min !== max ? `${min}–${max}` : String(min ?? max);
+  const facts = [
+    game.category,
+    game.minPlayers || game.maxPlayers
+      ? `${range(game.minPlayers, game.maxPlayers)} players`
+      : null,
+    game.minPlaytime || game.maxPlaytime
+      ? `${range(game.minPlaytime, game.maxPlaytime)} min`
+      : null,
+    game.minAge ? `ages ${game.minAge}+` : null,
+    game.yearPublished ? String(game.yearPublished) : null,
+    game.isCooperative ? "co-op" : null,
+  ].filter(Boolean);
+  const longDescription = (game.description?.length ?? 0) > 280;
   // A merge target picked from a link (a duplicate suggestion, or a rename that
   // clashed) may not be in the usual list, so add it to the top.
   const mergeTargets = manage?.mergeTargets ?? { suggested: [], others: [] };
@@ -85,18 +108,57 @@ export default async function GameDetailPage({
         >
           ← Games
         </Link>
-        <h1 className="mt-4 font-[family-name:var(--font-display)] text-4xl tracking-tight">
-          {game.name}
-        </h1>
-        <p className="mt-2 text-[var(--color-muted)]">
-          {game.category}
-          {game.minPlayers || game.maxPlayers
-            ? ` · ${game.minPlayers ?? "?"}-${game.maxPlayers ?? "?"} players`
-            : ""}
-        </p>
-        {game.description && (
-          <p className="mt-3 text-[var(--color-ink-soft)]">{game.description}</p>
-        )}
+        <div className="mt-4 flex items-start gap-4">
+          {game.imageUrl && (
+            <div className="neon-panel w-28 sm:w-36 shrink-0 rounded-2xl p-1.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={game.imageUrl}
+                alt={`${game.name} box art`}
+                className="aspect-square w-full rounded-xl bg-[var(--color-sand-deep)] object-contain"
+              />
+            </div>
+          )}
+          <div className="min-w-0">
+            <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
+              {game.name}
+            </h1>
+            <p className="mt-2 text-[var(--color-muted)]">{facts.join(" · ")}</p>
+            {game.bggId && (game.bggRating || game.bggWeight) && (
+              <p className="mt-1 text-sm text-[var(--color-muted)]">
+                <a
+                  href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-[var(--color-teal)]"
+                >
+                  {game.bggRating ? `BGG ${game.bggRating.toFixed(1)}/10` : "BGG"}
+                  {game.bggWeight
+                    ? ` · complexity ${game.bggWeight.toFixed(1)}/5`
+                    : ""}{" "}
+                  ↗
+                </a>
+              </p>
+            )}
+          </div>
+        </div>
+        {game.description &&
+          (longDescription ? (
+            <details className="mt-3 text-[var(--color-ink-soft)] group">
+              <summary className="cursor-pointer list-none whitespace-pre-line">
+                {game.description.slice(0, 280).trimEnd()}…{" "}
+                <span className="text-sm font-semibold text-[var(--color-teal)] group-open:hidden">
+                  More
+                </span>
+              </summary>
+              <p className="whitespace-pre-line">{game.description.slice(280)}</p>
+            </details>
+          ) : (
+            <p className="mt-3 whitespace-pre-line text-[var(--color-ink-soft)]">
+              {game.description}
+            </p>
+          ))}
+        {game.bggId && <BggCredit className="mt-2" />}
       </div>
 
       {merged > 0 && (
@@ -364,6 +426,38 @@ export default async function GameDetailPage({
                 or edit it. You can still merge your group&apos;s plays into
                 another game.
               </p>
+            )}
+
+            {editable && isBggConfigured() && (
+              <section className="space-y-3 border-t border-white/5 pt-5">
+                <h3 className="font-semibold">BoardGameGeek</h3>
+                {game.bggId ? (
+                  <div className="space-y-2">
+                    <p className="text-sm text-[var(--color-muted)]">
+                      Linked to{" "}
+                      <a
+                        href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-[var(--color-teal)]"
+                      >
+                        BoardGameGeek #{game.bggId} ↗
+                      </a>
+                      . Player counts, play time, and box art come from there;
+                      your name and edits are kept.
+                    </p>
+                    <UnlinkBggButton gameId={game.id} />
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-sm text-[var(--color-muted)]">
+                      Link {game.name} to BoardGameGeek to add box art, play
+                      time, and player counts. Your name for it stays.
+                    </p>
+                    <LinkGameToBgg gameId={game.id} gameName={game.name} />
+                  </>
+                )}
+              </section>
             )}
 
             {manage.groupPlays > 0 && (

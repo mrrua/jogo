@@ -101,10 +101,35 @@ Games are one shared catalog, but each game is owned by the group that added it
 
 ## BoardGameGeek
 
-`BGG_API_TOKEN` in `.env` (server-side only) authorises calls to the BGG XML
-API. The `game` table has BGG columns (`bggId`, year, play time, age, BGG
-rating and weight, thumbnail) ready for sync. BGG's terms allow
-non-commercial use only.
+`BGG_API_TOKEN` in `.env` (from boardgamegeek.com/applications) authorises
+calls to the BGG XML API. It's used on the server only (`src/lib/bgg-core.ts`,
+imported in app code through the server-only `src/lib/bgg.ts`). Without it,
+Jogo hides BGG search and works as before. BGG's terms allow non-commercial
+use only, and Jogo credits "Game data from BoardGameGeek" wherever it shows it.
+
+- **Adding games:** search-as-you-type on the Games page and in Play's "Add a
+  game". Picking a BGG game reuses the catalog game already linked to it (or an
+  unlinked one with the same name), so `bggId` stays unique.
+- **Linking:** owners of a game's group can link or unlink it from Manage game.
+  Linking fills empty details (description, player counts) and BGG facts, never
+  the name.
+- **Box art** is downloaded once and served by Jogo from `DATA_DIR/game-art/`
+  (`/api/game-art/…`): a 600px cover and a 200px thumbnail, WebP via sharp
+  when available.
+- **Refresh:** a linked game's BGG data is re-synced in the background when its
+  page is opened and the data is over 30 days old (or never synced).
+- **Play:** warns on player counts outside the game's range, and the first time
+  a group plays a game BGG lists as cooperative, the mode starts on co-op.
+
+Link existing games in bulk:
+
+```bash
+npx tsx scripts/link-bgg.ts          # dry run: suggested exact-name matches
+npx tsx scripts/link-bgg.ts --apply  # link them
+```
+
+The script writes BGG data but not box art (it may not run where `DATA_DIR`
+lives); each game's art is fetched on the server the first time its page opens.
 
 ## Email (Brevo)
 

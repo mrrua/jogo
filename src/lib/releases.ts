@@ -7,6 +7,17 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.13.0",
+    date: "2026-12-10",
+    title: "BoardGameGeek inside Jogo",
+    highlights: [
+      "Add games by searching BoardGameGeek as you type, on the Games page or straight from Play. Players, play time, age, and box art fill in for you.",
+      "Link games you already have to BoardGameGeek from Manage game. Your name for a game always stays.",
+      "Game pages show box art, play time, age, and BGG's rating and complexity next to your group's own ratings. Games list shows box art too.",
+      "Play warns when you pick more (or fewer) players than a game supports, and starts co-op games in co-op mode.",
+    ],
+  },
+  {
     version: "0.12.0",
     date: "2026-12-09",
     title: "Edit and merge games",

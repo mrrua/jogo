@@ -8,6 +8,8 @@ import { requireGroupAccess } from "@/lib/session";
 import { getGroupGameSummaries } from "@/lib/stats";
 import { GAME_CATEGORIES } from "@/lib/validations";
 import { getGroupDuplicateSuggestions } from "@/lib/games";
+import { isBggConfigured } from "@/lib/bgg";
+import { AddGameFromBgg } from "@/components/games/bgg-search";
 
 export const metadata = { title: "Games" };
 
@@ -127,7 +129,18 @@ export default async function GamesPage({
             +
           </span>
         </summary>
-        <form action={createGameFormAction} className="mt-4 space-y-3">
+{isBggConfigured() ? (
+          <div className="mt-4 space-y-4">
+            <p className="text-sm text-[var(--color-muted)]">
+              Find it on BoardGameGeek to fill in players, play time, and box
+              art automatically.
+            </p>
+            <AddGameFromBgg />
+            <details className="rounded-2xl border border-[var(--color-border)] p-4">
+              <summary className="cursor-pointer text-sm font-medium">
+                Not on BoardGameGeek? Add it by hand
+              </summary>
+                      <form action={createGameFormAction} className="mt-3 space-y-3">
           <div>
             <Label htmlFor="name">Name</Label>
             <Input id="name" name="name" required />
@@ -163,6 +176,46 @@ export default async function GamesPage({
           </div>
           <Button type="submit">Save game</Button>
         </form>
+            </details>
+          </div>
+        ) : (
+                  <form action={createGameFormAction} className="mt-4 space-y-3">
+          <div>
+            <Label htmlFor="name">Name</Label>
+            <Input id="name" name="name" required />
+          </div>
+          <div>
+            <Label htmlFor="category">Category</Label>
+            <select
+              id="category"
+              name="category"
+              className="w-full h-11 rounded-xl border border-[var(--color-border)] px-3 bg-[var(--color-panel)]"
+              defaultValue="Board game"
+            >
+              {GAME_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="description">Description</Label>
+            <Input id="description" name="description" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="minPlayers">Min players</Label>
+              <Input id="minPlayers" name="minPlayers" type="number" min={1} />
+            </div>
+            <div>
+              <Label htmlFor="maxPlayers">Max players</Label>
+              <Input id="maxPlayers" name="maxPlayers" type="number" min={1} />
+            </div>
+          </div>
+          <Button type="submit">Save game</Button>
+        </form>
+        )}
       </details>
 
       {visibleGames.length === 0 ? (
@@ -183,7 +236,16 @@ export default async function GamesPage({
                   className="block rounded-3xl border border-[var(--color-border)] p-5 bg-[var(--color-panel)] hover:border-[var(--color-teal)]/50 transition"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    {game.thumbnailUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={game.thumbnailUrl}
+                        alt=""
+                        loading="lazy"
+                        className="h-14 w-14 shrink-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
                       <p className="font-medium text-lg">{game.name}</p>
                       <p className="text-sm text-[var(--color-teal)]">
                         {game.category}

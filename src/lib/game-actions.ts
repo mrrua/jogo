@@ -2,9 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isBggConfigured, searchBggRanked } from "@/lib/bgg";
 import { prisma } from "@/lib/db";
+import {
+  findOrCreateGameFromBgg,
+  linkGameToBgg,
+  unlinkGameFromBgg,
+} from "@/lib/game-bgg";
 import { canEditGame } from "@/lib/games";
-import { requireGroupAccess } from "@/lib/session";
+import { requireGroupAccess, requireUser } from "@/lib/session";
 import { normalizeGameName } from "@/lib/utils";
 import { createGameSchema } from "@/lib/validations";
 
@@ -165,4 +171,129 @@ export async function mergeGameAction(
 
   revalidateGamePages(source.id, target.id);
   redirect(`/games/${target.id}?merged=${sessionIds.length}`);
+}
+
+// --- BoardGameGeek ----------------------------------------------------------
+
+export type BggPick = {
+  bggId: number;
+  name: string;
+  year: number | null;
+  isExpansion: boolean;
+  thumbnail: string | null;
+  players: string | null;
+  playtime: string | null;
+  /** The Jogo game already linked to this BGG game, if any. */
+  jogoGameId: string | null;
+};
+
+function range(min: number | null, max: number | null, unit = "") {
+  if (!min && !max) return null;
+  if (!min || !max || min === max) return `${min ?? max}${unit}`;
+  return `${min}–${max}${unit}`;
+}
+
+export async function searchBggAction(
+  query: string,
+): Promise<{ results: BggPick[] } | { error: string }> {
+  await requireUser();
+  if (!isBggConfigured()) return { error: "BoardGameGeek search isn't set up." };
+  try {
+    const games = await searchBggRanked(query, 8);
+    const linked = await prisma.game.findMany({
+      where: { bggId: { in: games.map((g) => g.bggId) } },
+      select: { id: true, bggId: true },
+    });
+    const byBgg = new Map(linked.map((g) => [g.bggId, g.id]));
+    return {
+      results: games.map((g) => ({
+        bggId: g.bggId,
+        name: g.name,
+        year: g.year,
+        isExpansion: g.type === "boardgameexpansion",
+        thumbnail: g.thumbnail,
+        players: range(g.minPlayers, g.maxPlayers),
+        playtime: range(g.minPlaytime, g.maxPlaytime, " min"),
+        jogoGameId: byBgg.get(g.bggId) ?? null,
+      })),
+    };
+  } catch (error) {
+    console.error("[bgg-search]", error);
+    return { error: "BoardGameGeek didn't answer. Try again in a moment." };
+  }
+}
+
+export type PickedGame = {
+  id: string;
+  name: string;
+  category: string;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  isCooperative: boolean | null;
+};
+
+/** Add a game from BGG (or reuse the catalog entry already linked to it). */
+export async function addGameFromBggAction(
+  bggId: number,
+): Promise<{ game: PickedGame } | { error: string }> {
+  const { group } = await requireGroupAccess();
+  try {
+    const result = await findOrCreateGameFromBgg(bggId, group.id);
+    if (!result.game) return { error: result.error ?? "Couldn't add that game." };
+    revalidatePath("/games");
+    revalidatePath("/play");
+    const g = result.game;
+    return {
+      game: {
+        id: g.id,
+        name: g.name,
+        category: g.category,
+        minPlayers: g.minPlayers,
+        maxPlayers: g.maxPlayers,
+        isCooperative: g.isCooperative,
+      },
+    };
+  } catch (error) {
+    console.error("[bgg-add]", error);
+    return { error: "Couldn't add that game from BoardGameGeek. Try again." };
+  }
+}
+
+/** Link an existing game to its BGG entry. Same permission as editing. */
+export async function linkGameToBggAction(gameId: string, bggId: number): Promise<Result> {
+  const { group, isOwner } = await requireGroupAccess();
+  const game = await prisma.game.findUnique({ where: { id: gameId } });
+  if (!game) return { error: "Game not found." };
+  if (!canEditGame(game, group.id, isOwner)) {
+    return { error: "Only owners of the group that added this game can link it." };
+  }
+  try {
+    const result = await linkGameToBgg(gameId, bggId);
+    if (!result.game) {
+      return {
+        error: result.error ?? "Couldn't link.",
+        existingId: result.existingId,
+      };
+    }
+    if (!game.ownerGroupId) {
+      await prisma.game.update({ where: { id: gameId }, data: { ownerGroupId: group.id } });
+    }
+  } catch (error) {
+    console.error("[bgg-link]", error);
+    return { error: "BoardGameGeek didn't answer. Try again in a moment." };
+  }
+  revalidateGamePages(gameId);
+  return { success: "Linked to BoardGameGeek." };
+}
+
+export async function unlinkGameFromBggAction(gameId: string): Promise<Result> {
+  const { group, isOwner } = await requireGroupAccess();
+  const game = await prisma.game.findUnique({ where: { id: gameId } });
+  if (!game) return { error: "Game not found." };
+  if (!canEditGame(game, group.id, isOwner)) {
+    return { error: "Only owners of the group that added this game can unlink it." };
+  }
+  await unlinkGameFromBgg(gameId);
+  revalidateGamePages(gameId);
+  return { success: "Unlinked from BoardGameGeek." };
 }

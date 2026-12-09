@@ -1,3 +1,4 @@
+import { isBggConfigured } from "@/lib/bgg";
 import { RecordGameForm } from "@/components/play/record-game-form";
 import { prisma } from "@/lib/db";
 import { isOutcomeMode, type OutcomeMode } from "@/lib/outcome";
@@ -102,8 +103,12 @@ export default async function PlayPage({
             id: g.id,
             name: g.name,
             category: g.category,
+            minPlayers: g.minPlayers,
+            maxPlayers: g.maxPlayers,
+            isCooperative: g.isCooperative,
           }))}
           quickPickGames={quickPickGames}
+          bggEnabled={isBggConfigured()}
           preset={preset}
           key={again ? `${again}-${keep ?? "game"}` : "new"}
           lastOutcomeByGame={lastOutcomeByGame}

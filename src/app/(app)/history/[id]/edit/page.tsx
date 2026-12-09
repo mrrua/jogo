@@ -67,6 +67,9 @@ export default async function EditSessionPage({
           id: g.id,
           name: g.name,
           category: g.category,
+          minPlayers: g.minPlayers,
+          maxPlayers: g.maxPlayers,
+          isCooperative: g.isCooperative,
         }))}
         members={members.map((m) => ({
           id: m.id,
