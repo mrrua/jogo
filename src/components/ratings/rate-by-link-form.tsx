@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { RatingChips, overallLine } from "@/components/ratings/rating-picker";
+import { ratePlayWithTokenAction } from "@/lib/rating-actions";
+
+/**
+ * Email-link rating. The number tapped in the email arrives pre-selected, and
+ * nothing is saved until the player taps Save: mail scanners open links on
+ * their own, so a page visit alone must never record a rating.
+ */
+export function RateByLinkForm({
+  sessionId,
+  memberId,
+  token,
+  gameName,
+  initial,
+  initialOverall,
+}: {
+  sessionId: string;
+  memberId: string;
+  token: string;
+  gameName: string;
+  initial: number | null;
+  initialOverall: { average: number; count: number } | null;
+}) {
+  const [value, setValue] = useState<number | null>(initial);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function save() {
+    if (value == null) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await ratePlayWithTokenAction(sessionId, memberId, token, value);
+      if ("error" in result) setError(result.error);
+      else setSaved(overallLine(gameName, result.overall));
+    });
+  }
+
+  if (saved) {
+    return (
+      <div className="space-y-4">
+        <p className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-teal)]">
+          Saved: {value}/10
+        </p>
+        <p className="text-[var(--color-muted)]">{saved}</p>
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" variant="secondary" onClick={() => setSaved(null)}>
+            Change it
+          </Button>
+          <Link
+            href={`/history/${sessionId}`}
+            className="inline-flex h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
+          >
+            Open in Jogo →
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <RatingChips value={value} onPick={setValue} disabled={pending} />
+      {error ? (
+        <p className="text-sm text-red-400">{error}</p>
+      ) : (
+        <p className="text-sm text-[var(--color-muted)]">
+          {overallLine(gameName, initialOverall)}
+        </p>
+      )}
+      <Button
+        type="button"
+        size="lg"
+        className="w-full"
+        disabled={value == null || pending}
+        onClick={save}
+      >
+        {pending ? "Saving…" : value == null ? "Pick a number" : `Save ${value}/10`}
+      </Button>
+    </div>
+  );
+}

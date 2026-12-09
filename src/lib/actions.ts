@@ -5,6 +5,7 @@ import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { evaluateAchievementsForSession } from "@/lib/achievements";
 import { ensureDataSubdir, resolveDataKey } from "@/lib/data-dir";
 import { prisma } from "@/lib/db";
@@ -16,6 +17,11 @@ import {
   requireUser,
 } from "@/lib/session";
 import { sendGroupInviteEmail } from "@/lib/email";
+import {
+  RATING_EMAIL_DELAY_MS,
+  sendRatingEmailsForSession,
+  syncRatingsAfterSessionEdit,
+} from "@/lib/game-ratings";
 import {
   acceptInviteForUser,
   createInviteToken,
@@ -561,7 +567,7 @@ export async function setActiveGroupAction(
 }
 
 export async function createGameAction(formData: FormData) {
-  await requireGroupAccess();
+  const { group } = await requireGroupAccess();
 
   const parsed = createGameSchema.safeParse({
     name: formData.get("name"),
@@ -594,6 +600,7 @@ export async function createGameAction(formData: FormData) {
       description: parsed.data.description || null,
       minPlayers: parsed.data.minPlayers ?? null,
       maxPlayers: parsed.data.maxPlayers ?? null,
+      ownerGroupId: group.id,
     },
   });
 
@@ -701,6 +708,17 @@ export async function recordSessionAction(formData: FormData) {
   }
 
   await evaluateAchievementsForSession(created.id);
+
+  // Ask the other players to rate the game. Wait out the undo window first so
+  // an undone game sends nothing.
+  after(async () => {
+    await new Promise((resolve) => setTimeout(resolve, RATING_EMAIL_DELAY_MS));
+    try {
+      await sendRatingEmailsForSession(created.id);
+    } catch (error) {
+      console.error("[rating-email]", error);
+    }
+  });
 
   revalidatePath("/dashboard");
   revalidatePath("/history");
@@ -810,6 +828,7 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
   }
 
   await evaluateAchievementsForSession(sessionId);
+  await syncRatingsAfterSessionEdit(sessionId);
 
   revalidatePath("/dashboard");
   revalidatePath("/history");

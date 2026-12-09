@@ -7,20 +7,24 @@ import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 import { getGroupGameSummaries } from "@/lib/stats";
 import { GAME_CATEGORIES } from "@/lib/validations";
+import { getGroupDuplicateSuggestions } from "@/lib/games";
 
 export const metadata = { title: "Games" };
 
 export default async function GamesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; all?: string }>;
+  searchParams: Promise<{ q?: string; all?: string; deleted?: string }>;
 }) {
-  const { group } = await requireGroupAccess();
+  const { group, isOwner } = await requireGroupAccess();
   const params = await searchParams;
   const q = params.q?.trim().toLowerCase() ?? "";
   const showAll = params.all === "1" || q.length > 0;
 
-  const statsMap = await getGroupGameSummaries(group.id);
+  const [statsMap, duplicates] = await Promise.all([
+    getGroupGameSummaries(group.id),
+    isOwner ? getGroupDuplicateSuggestions(group.id) : Promise.resolve([]),
+  ]);
 
   const games = await prisma.game.findMany({
     where: q
@@ -50,6 +54,49 @@ export default async function GamesPage({
             : "Games this group has played. Search or browse the full catalog anytime."}
         </p>
       </header>
+
+      {params.deleted === "1" && (
+        <p className="rounded-2xl border border-[var(--color-teal)]/40 bg-[var(--color-panel)] px-4 py-3 text-sm">
+          Game deleted.
+        </p>
+      )}
+
+      {duplicates.length > 0 && (
+        <section className="rounded-3xl border border-[var(--color-amber)]/40 bg-[var(--color-panel)] p-5 space-y-3">
+          <div>
+            <h2 className="font-[family-name:var(--font-display)] text-xl">
+              Possible duplicates
+            </h2>
+            <p className="text-sm text-[var(--color-muted)]">
+              These look like the same game entered twice. Merging puts all
+              the plays under one name.
+            </p>
+          </div>
+          <ul className="divide-y divide-white/5">
+            {duplicates.map(({ keep, merge }) => (
+              <li
+                key={`${merge.id}-${keep.id}`}
+                className="flex items-center justify-between gap-3 py-2.5"
+              >
+                <span className="min-w-0 text-sm">
+                  <strong>{merge.name}</strong>{" "}
+                  <span className="text-[var(--color-muted)]">
+                    ({merge.plays}) → 
+                  </span>{" "}
+                  <strong>{keep.name}</strong>{" "}
+                  <span className="text-[var(--color-muted)]">({keep.plays})</span>
+                </span>
+                <Link
+                  href={`/games/${merge.id}?merge=${keep.id}#merge`}
+                  className="shrink-0 text-sm font-semibold text-[var(--color-teal)]"
+                >
+                  Review →
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <form className="flex flex-1 gap-2">

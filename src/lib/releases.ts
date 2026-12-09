@@ -7,6 +7,27 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.12.0",
+    date: "2026-12-09",
+    title: "Edit and merge games",
+    highlights: [
+      "Group owners can now rename a game and edit its details from Manage game on its page. Renaming updates past games too.",
+      "Entered the same game twice? Merge it into the right one: your group's plays and ratings move over, and other groups aren't affected.",
+      "The Games page flags likely duplicates, like typos or different capitalisation, so you can merge them in a couple of taps.",
+      "Games nobody has played can be deleted from the catalog.",
+    ],
+  },
+  {
+    version: "0.11.0",
+    date: "2026-12-08",
+    title: "Rate your games",
+    highlights: [
+      "Rate any game you played from 1 to 10, right on its page in History. Your rating of a game is the average of the plays you rated in any of your groups; skipped plays don't count.",
+      "When someone else records a game you were in, Jogo emails you a one-tap rating. No sign-in needed. Turn these off in Settings or from the email.",
+      "Each game's page shows how everyone rates it, and player pages show their favourite games.",
+    ],
+  },
+  {
     version: "0.10.1",
     date: "2026-12-06",
     title: "Play again, and a steadier bottom menu",

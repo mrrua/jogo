@@ -108,3 +108,61 @@ export async function sendGroupInviteEmail(input: {
     `,
   });
 }
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export async function sendRatePlayEmail(input: {
+  to: string;
+  playerName: string;
+  recorderName: string;
+  gameName: string;
+  result: string | null;
+  /** Link for each score 1–10, in order. */
+  ratingUrls: string[];
+  currentAverage: string | null;
+  ratedCount: number;
+  unsubscribeUrl: string;
+}) {
+  const game = escapeHtml(input.gameName);
+  const recorder = escapeHtml(input.recorderName);
+  const player = escapeHtml(input.playerName);
+  const result = input.result ? escapeHtml(input.result) : null;
+  const sofar = input.currentAverage
+    ? `Your rating so far: ${input.currentAverage} over ${input.ratedCount} play${input.ratedCount === 1 ? "" : "s"}.`
+    : "You haven't rated this game yet.";
+
+  const buttons = input.ratingUrls
+    .map(
+      (url, i) =>
+        `<a href="${url}" style="display:inline-block;width:34px;padding:9px 0;margin:0 4px 8px 0;text-align:center;background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">${i + 1}</a>`,
+    )
+    .join("");
+
+  return sendEmail({
+    to: input.to,
+    subject: `How was ${input.gameName}? Rate it 1–10`,
+    text: [
+      `Hi ${input.playerName}, ${input.recorderName} recorded ${input.gameName}${input.result ? ` (${input.result})` : ""}.`,
+      `How much do you like ${input.gameName}? Rate it from 1 to 10:`,
+      ...input.ratingUrls.map((url, i) => `${i + 1}: ${url}`),
+      sofar,
+      `Stop these emails: ${input.unsubscribeUrl}`,
+    ].join("\n"),
+    html: `
+      <div style="font-family: sans-serif; line-height: 1.5;">
+        <h1 style="margin-bottom: 8px;">How was ${game}?</h1>
+        <p>Hi ${player}, <strong>${recorder}</strong> just recorded <strong>${game}</strong>${result ? ` · ${result}` : ""}.</p>
+        <p>How much do you like ${game}? Tap a number from 1 (not for me) to 10 (all-time favourite):</p>
+        <div>${buttons}</div>
+        <p style="color:#666;font-size:13px;">${sofar} Skip it if you like: unrated plays don't count.</p>
+        <p style="color:#666;font-size:12px;"><a href="${input.unsubscribeUrl}" style="color:#666;">Stop rating emails</a></p>
+      </div>
+    `,
+  });
+}

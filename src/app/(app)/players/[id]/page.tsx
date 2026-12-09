@@ -8,6 +8,7 @@ import { getMemberAchievements } from "@/lib/achievements";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { requireGroupAccess } from "@/lib/session";
 import { getHeadToHead, getPlayerStats } from "@/lib/stats";
+import { formatGameRating, getMemberFavouriteGames } from "@/lib/game-ratings";
 import { Sparkline } from "@/components/stats/sparkline";
 import { PROVISIONAL_GAMES, formatRatingDelta } from "@/lib/ratings";
 import { cn, formatWinPct } from "@/lib/utils";
@@ -31,7 +32,7 @@ export default async function PlayerPage({
   const includeGuests = parseIncludeGuests(
     (await cookies()).get(INCLUDE_GUESTS_COOKIE)?.value,
   );
-  const [achievements, h2hRows] = await Promise.all([
+  const [achievements, h2hRows, favourites] = await Promise.all([
     getMemberAchievements(stats.member.id),
     viewingSelf
       ? Promise.resolve([])
@@ -40,6 +41,7 @@ export default async function PlayerPage({
           includeGuests: includeGuests || stats.member.isGuest,
           againstMemberId: stats.member.id,
         }),
+    getMemberFavouriteGames(stats.member.id),
   ]);
   const h2h = h2hRows[0] ?? null;
 
@@ -219,6 +221,32 @@ export default async function PlayerPage({
           </ul>
         )}
       </section>
+
+      {favourites.length > 0 && (
+        <section>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
+            Favourite games
+          </h2>
+          <ul className="space-y-2">
+            {favourites.slice(0, 5).map((game) => (
+              <li key={game.gameId}>
+                <Link
+                  href={`/games/${game.gameId}`}
+                  className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3 hover:border-[var(--color-teal)]/50"
+                >
+                  <span className="font-medium">{game.name}</span>
+                  <span className="text-sm text-[var(--color-muted)]">
+                    <span className="font-bold text-[var(--color-teal)]">
+                      {formatGameRating(game.average)}/10
+                    </span>
+                    {` · ${game.count} rated`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">

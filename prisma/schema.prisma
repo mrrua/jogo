@@ -89,6 +89,7 @@ model Group {
   members     Member[]
   sessions    GameSession[]
   inviteLinks GroupInviteLink[]
+  ownedGames  Game[]            @relation("GameOwnerGroup")
 
   @@index([ownerUserId])
   @@map("family")
@@ -120,6 +121,8 @@ model Member {
   role        String    @default("member") // "owner" | "member"
   isGuest     Boolean   @default(false)
   retiredAt   DateTime?
+  /// Opt-out of "rate this game" emails after each play.
+  ratingEmailsOff Boolean @default(false)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -127,6 +130,7 @@ model Member {
   user           User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   sessionPlayers GameSessionPlayer[]
   achievements   AchievementUnlock[]
+  gameRatings    GameRating[]
 
   @@unique([groupId, email])
   @@index([userId])
@@ -139,17 +143,36 @@ model Game {
   name           String
   nameNormalized String
   category       String
-  description    String?
-  imageUrl       String?
+  description    String?  @db.Text
+  imageUrl       String?  @db.VarChar(500)
   minPlayers     Int?
   maxPlayers     Int?
+  /// The group that added the game; its owners can edit or delete it.
+  /// Null for games nobody has played yet (any group's owners can claim them).
+  ownerGroupId   String?
+
+  /// BoardGameGeek data (filled by BGG sync).
+  bggId         Int?
+  yearPublished Int?
+  minPlaytime   Int?
+  maxPlaytime   Int?
+  minAge        Int?
+  bggRating     Float?
+  bggWeight     Float?
+  thumbnailUrl  String?   @db.VarChar(500)
+  bggSyncedAt   DateTime?
+
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  sessions GameSession[]
+  ownerGroup Group?        @relation("GameOwnerGroup", fields: [ownerGroupId], references: [id], onDelete: SetNull)
+  sessions   GameSession[]
+  ratings    GameRating[]
 
   @@unique([nameNormalized])
+  @@unique([bggId])
   @@index([nameNormalized])
+  @@index([ownerGroupId])
   @@map("game")
 }
 
@@ -172,6 +195,7 @@ model GameSession {
   createdBy    User                @relation("SessionCreator", fields: [createdByUserId], references: [id])
   players      GameSessionPlayer[]
   achievements AchievementUnlock[]
+  gameRatings  GameRating[]
 
   @@index([groupId, playedAt])
   @@index([gameId])
@@ -212,4 +236,25 @@ model GameSessionPlayer {
   @@index([sessionId])
   @@index([memberId])
   @@map("game_session_player")
+}
+
+/// A player's 1–10 rating of a game, given for one play. A player's rating of
+/// a game is the average of the plays they rated.
+model GameRating {
+  id        String   @id @default(cuid())
+  sessionId String
+  memberId  String
+  gameId    String
+  rating    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  member  Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  game    Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, memberId])
+  @@index([memberId, gameId])
+  @@index([gameId])
+  @@map("game_rating")
 }

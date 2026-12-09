@@ -6,6 +6,7 @@ import {
   DeleteAccountForm,
 } from "@/components/settings/account-forms";
 import { CreateGroupForm } from "@/components/settings/create-group-form";
+import { RatingEmailsToggle } from "@/components/settings/rating-emails-toggle";
 import { getAccountDeletionImpact } from "@/lib/account";
 import { LeaveGroupButton } from "@/components/settings/leave-group-button";
 import { RenameGroupForm } from "@/components/settings/rename-group-form";
@@ -183,6 +184,11 @@ export default async function SettingsPage() {
           </p>
         </div>
         <AccountNameForm initialName={session.user.name} />
+        <div className="border-t border-white/5 pt-6">
+          <RatingEmailsToggle
+            initialEnabled={groups.every((g) => !g.ratingEmailsOff)}
+          />
+        </div>
         <div className="border-t border-white/5 pt-6">
           <h3 className="font-semibold mb-3">Change password</h3>
           <ChangePasswordForm email={session.user.email} />

@@ -1,0 +1,106 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  GAME_RATING_MAX,
+  GAME_RATING_MIN,
+  formatGameRating,
+  type RatingSaveResult,
+} from "@/lib/game-rating-math";
+import { cn } from "@/lib/utils";
+
+
+const SCORES = Array.from(
+  { length: GAME_RATING_MAX - GAME_RATING_MIN + 1 },
+  (_, i) => GAME_RATING_MIN + i,
+);
+
+/** Row of 1–10 chips. Tapping saves; tapping the current one clears it. */
+export function RatingChips({
+  value,
+  onPick,
+  disabled,
+}: {
+  value: number | null;
+  onPick: (rating: number) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="grid grid-cols-5 sm:grid-cols-10 gap-2" role="radiogroup">
+      {SCORES.map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={value === n}
+          disabled={disabled}
+          onClick={() => onPick(n)}
+          className={cn(
+            "h-11 rounded-xl border text-base font-bold tabular-nums transition disabled:opacity-60",
+            value === n
+              ? "border-[var(--color-teal)] bg-[var(--color-teal)] text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
+              : "border-[var(--color-border)] bg-[var(--color-panel)] hover:border-[var(--color-teal)]",
+          )}
+        >
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function overallLine(
+  gameName: string,
+  overall: { average: number; count: number } | null,
+) {
+  if (!overall) return `You haven't rated ${gameName} yet.`;
+  return `Your ${gameName} rating: ${formatGameRating(overall.average)} (average of ${overall.count} rated play${overall.count === 1 ? "" : "s"})`;
+}
+
+/** Signed-in rating on the history page: saves on tap. */
+export function PlayRatingPicker({
+  gameName,
+  initial,
+  initialOverall,
+  save,
+}: {
+  gameName: string;
+  initial: number | null;
+  initialOverall: { average: number; count: number } | null;
+  save: (rating: number | null) => Promise<RatingSaveResult>;
+}) {
+  const [value, setValue] = useState(initial);
+  const [overall, setOverall] = useState(initialOverall);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function pick(n: number) {
+    const next = value === n ? null : n;
+    const previous = value;
+    setValue(next);
+    setError(null);
+    startTransition(async () => {
+      const result = await save(next);
+      if ("error" in result) {
+        setValue(previous);
+        setError(result.error);
+      } else {
+        setOverall(result.overall);
+      }
+    });
+  }
+
+  return (
+    <div className="space-y-3">
+      <RatingChips value={value} onPick={pick} disabled={pending} />
+      {error ? (
+        <p className="text-sm text-red-400">{error}</p>
+      ) : (
+        <p className="text-sm text-[var(--color-muted)]">
+          {overallLine(gameName, overall)}
+          {value != null ? " · tap your number again to clear it" : ""}
+        </p>
+      )}
+    </div>
+  );
+}

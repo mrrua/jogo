@@ -6,7 +6,10 @@ import { UndoRecordToast } from "@/components/history/undo-toast";
 import { deleteSessionAction } from "@/lib/actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { PlayRatingPicker } from "@/components/ratings/rating-picker";
 import { achievementById } from "@/lib/achievements";
+import { getMemberGameRating } from "@/lib/game-ratings";
+import { setPlayRatingAction } from "@/lib/rating-actions";
 import { prisma } from "@/lib/db";
 import { outcomeModeLabel, isOutcomeMode, teamLabel } from "@/lib/outcome";
 import { formatRatingDelta } from "@/lib/ratings";
@@ -72,6 +75,25 @@ export default async function SessionDetailPage({
     mode === "coop" ? Promise.resolve(null) : getGroupRatings(group.id),
   ]);
   const deltas = ratings?.deltasBySession.get(gameSession.id);
+
+  // The viewer's own seat in this game, if they played: they can rate it.
+  const mySeat = gameSession.players.find(
+    (p) => p.member.userId === authSession.user.id,
+  );
+  const [myPlayRating, myOverall] = mySeat
+    ? await Promise.all([
+        prisma.gameRating.findUnique({
+          where: {
+            sessionId_memberId: {
+              sessionId: gameSession.id,
+              memberId: mySeat.memberId,
+            },
+          },
+          select: { rating: true },
+        }),
+        getMemberGameRating(mySeat.memberId, gameSession.gameId),
+      ])
+    : [null, null];
 
   type PlayerRow = (typeof gameSession.players)[number];
   const groups: { label: string | null; won: boolean; players: PlayerRow[] }[] =
@@ -242,6 +264,26 @@ export default async function SessionDetailPage({
           </ul>
         </section>
       ))}
+
+      {mySeat && (
+        <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 space-y-3">
+          <div>
+            <h2 className="font-[family-name:var(--font-display)] text-xl">
+              Rate {gameSession.gameNameSnapshot}
+            </h2>
+            <p className="text-sm text-[var(--color-muted)]">
+              How much do you like this game? 1 is not for me, 10 is an
+              all-time favourite. Optional, and only your own rating.
+            </p>
+          </div>
+          <PlayRatingPicker
+            gameName={gameSession.gameNameSnapshot}
+            initial={myPlayRating?.rating ?? null}
+            initialOverall={myOverall}
+            save={setPlayRatingAction.bind(null, gameSession.id)}
+          />
+        </section>
+      )}
 
       {gameSession.notes && (
         <section>

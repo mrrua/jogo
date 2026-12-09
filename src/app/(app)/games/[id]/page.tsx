@@ -8,21 +8,59 @@ import { requireGroupAccess } from "@/lib/session";
 import { GAME_CHAMPION_MIN_GAMES, getGameStats } from "@/lib/stats";
 import { RatingLeaderboard } from "@/components/stats/team-stats";
 import { formatWinPct } from "@/lib/utils";
+import {
+  DeleteGameButton,
+  EditGameForm,
+  MergeGameForm,
+} from "@/components/games/manage-game";
+import { canEditGame, getGameManageInfo } from "@/lib/games";
+import { GAME_CATEGORIES } from "@/lib/validations";
+import { formatGameRating, getGameRatingsByMember } from "@/lib/game-ratings";
 
 export const metadata = { title: "Game" };
 
 export default async function GameDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ merge?: string; merged?: string }>;
 }) {
   const { id } = await params;
-  const { group } = await requireGroupAccess();
+  const query = await searchParams;
+  const { group, membership, isOwner } = await requireGroupAccess();
 
   const game = await prisma.game.findUnique({ where: { id } });
   if (!game) notFound();
 
-  const stats = await getGameStats(group.id, game.id);
+  const [stats, ratedBy, manage] = await Promise.all([
+    getGameStats(group.id, game.id),
+    getGameRatingsByMember(group.id, game.id),
+    isOwner ? getGameManageInfo(group.id, game.id) : Promise.resolve(null),
+  ]);
+  const editable = canEditGame(game, group.id, isOwner);
+  // A merge target picked from a link (a duplicate suggestion, or a rename that
+  // clashed) may not be in the usual list, so add it to the top.
+  const mergeTargets = manage?.mergeTargets ?? { suggested: [], others: [] };
+  if (
+    query.merge &&
+    query.merge !== game.id &&
+    ![...mergeTargets.suggested, ...mergeTargets.others].some(
+      (g) => g.id === query.merge,
+    )
+  ) {
+    const picked = await prisma.game.findUnique({
+      where: { id: query.merge },
+      select: { id: true, name: true },
+    });
+    if (picked) mergeTargets.suggested = [picked, ...mergeTargets.suggested];
+  }
+  const merged = Number(query.merged);
+  // Your own rating first, then everyone else's, highest first.
+  const ratedRows = [
+    ...ratedBy.filter((r) => r.memberId === membership.id),
+    ...ratedBy.filter((r) => r.memberId !== membership.id),
+  ];
   const memberIds = stats.breakdown.map((b) => b.memberId);
   const members =
     memberIds.length === 0
@@ -60,6 +98,12 @@ export default async function GameDetailPage({
           <p className="mt-3 text-[var(--color-ink-soft)]">{game.description}</p>
         )}
       </div>
+
+      {merged > 0 && (
+        <p className="rounded-2xl border border-[var(--color-teal)]/40 bg-[var(--color-panel)] px-4 py-3 text-sm">
+          Merged {merged} play{merged === 1 ? "" : "s"} into {game.name}.
+        </p>
+      )}
 
       <section className="grid grid-cols-3 gap-3">
         <div className="rounded-2xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-4 shadow-[var(--glow-lime)]">
@@ -144,6 +188,53 @@ export default async function GameDetailPage({
           subtitle={`Ratings from ${game.name} games only. Provisional until 5 games.`}
         />
       )}
+
+      <section>
+        <h2 className="font-[family-name:var(--font-display)] text-2xl">
+          How we rate it
+        </h2>
+        <p className="mt-1 mb-3 text-sm text-[var(--color-muted)]">
+          Each player&apos;s own rating out of 10: the average of the plays
+          they rated. Rate a play from its page in History.
+        </p>
+        {ratedRows.length === 0 ? (
+          <p className="text-[var(--color-muted)]">
+            Nobody has rated {game.name} yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+            {ratedRows.map((row) => (
+              <li key={row.memberId}>
+                <Link
+                  href={`/players/${row.memberId}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar name={row.name} color={row.color} />
+                    <div className="min-w-0">
+                      <p className="font-medium truncate">
+                        {row.name}
+                        {row.memberId === membership.id && (
+                          <span className="ml-2 text-xs text-[var(--color-muted)]">
+                            you
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-sm text-[var(--color-muted)]">
+                        {row.count} play{row.count === 1 ? "" : "s"} rated
+                      </p>
+                    </div>
+                  </div>
+                  <span className="font-[family-name:var(--font-display)] text-2xl tabular-nums text-[var(--color-teal)]">
+                    {formatGameRating(row.average)}
+                    <span className="text-sm text-[var(--color-muted)]">/10</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
@@ -232,6 +323,77 @@ export default async function GameDetailPage({
           Record a play
         </Link>
       </div>
+
+      {manage && (
+        <details
+          id="merge"
+          open={Boolean(query.merge)}
+          className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 group"
+        >
+          <summary className="cursor-pointer font-medium list-none flex items-center justify-between">
+            Manage game
+            <span className="text-[var(--color-muted)] group-open:rotate-45 transition">
+              +
+            </span>
+          </summary>
+          <div className="mt-4 space-y-6">
+            {editable ? (
+              <section className="space-y-3">
+                <h3 className="font-semibold">Edit details</h3>
+                {manage.otherGroupPlays > 0 && (
+                  <p className="text-sm text-[var(--color-muted)]">
+                    Other groups play this game too. Changes show for them as
+                    well.
+                  </p>
+                )}
+                <EditGameForm
+                  game={{
+                    id: game.id,
+                    name: game.name,
+                    category: game.category,
+                    description: game.description,
+                    minPlayers: game.minPlayers,
+                    maxPlayers: game.maxPlayers,
+                  }}
+                  categories={GAME_CATEGORIES}
+                />
+              </section>
+            ) : (
+              <p className="text-sm text-[var(--color-muted)]">
+                Another group added {game.name}, so only its owners can rename
+                or edit it. You can still merge your group&apos;s plays into
+                another game.
+              </p>
+            )}
+
+            {manage.groupPlays > 0 && (
+              <section className="space-y-3 border-t border-white/5 pt-5">
+                <div>
+                  <h3 className="font-semibold">Merge into another game</h3>
+                  <p className="text-sm text-[var(--color-muted)]">
+                    Entered the same game twice? Move this group&apos;s plays
+                    onto the right one. Other groups aren&apos;t affected.
+                  </p>
+                </div>
+                <MergeGameForm
+                  key={query.merge ?? "none"}
+                  game={{ id: game.id, name: game.name }}
+                  groupPlays={manage.groupPlays}
+                  suggested={mergeTargets.suggested}
+                  others={mergeTargets.others}
+                  initialTargetId={query.merge}
+                />
+              </section>
+            )}
+
+            {editable && manage.totalPlays === 0 && (
+              <section className="border-t border-white/5 pt-5">
+                <DeleteGameButton gameId={game.id} name={game.name} />
+              </section>
+            )}
+          </div>
+        </details>
+      )}
     </div>
   );
 }

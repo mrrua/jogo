@@ -68,6 +68,44 @@ npx tsx scripts/repair-score-winners.ts --apply  # writes the fixes
 
 **Import:** owners can import past games at `/history/import` from a CSV in the same format as the Reports export.
 
+## Game ratings
+
+Players rate how much they like a game, 1–10, once per play. A player's rating
+of a game is the plain average of the plays they rated (unrated plays don't
+count), and ratings stay personal: there is no combined group score. Ratings
+belong to the person, not the group: a player with an account has one rating
+per game, built from the plays they rated in every group they're in.
+
+- Rate from a play's page in History (only players in that game see the picker).
+- About 20 seconds after a game is recorded (after the undo window), every other
+  player with an email gets a "rate this game" email, unless they're a guest,
+  retired, or opted out. The links use signed tokens (HMAC with
+  `BETTER_AUTH_SECRET`), so no sign-in is needed. Opening a link never saves a
+  rating by itself, because mail scanners open links; the player taps Save.
+- Opt out per account in Settings, or from the email's unsubscribe link.
+
+## Editing and merging games
+
+Games are one shared catalog, but each game is owned by the group that added it
+(`Game.ownerGroupId`; existing games went to the group that played them most).
+
+- Owners of the owning group can rename and edit a game from **Manage game** on
+  its page. A rename also updates `gameNameSnapshot` on past plays. Unowned games
+  can be edited by any group's owners, which claims them.
+- Any group owner can merge their group's plays of a game into another game.
+  Ratings move with the plays, other groups' plays stay put, and the emptied game
+  is deleted if nobody else uses it and the group may edit it.
+- The Games page suggests likely duplicates (`src/lib/game-similarity.ts`:
+  punctuation/case/"The" ignored, plus a one- or two-letter typo).
+- Unplayed games can be deleted.
+
+## BoardGameGeek
+
+`BGG_API_TOKEN` in `.env` (server-side only) authorises calls to the BGG XML
+API. The `game` table has BGG columns (`bggId`, year, play time, age, BGG
+rating and weight, thumbnail) ready for sync. BGG's terms allow
+non-commercial use only.
+
 ## Email (Brevo)
 
 Set in `.env`:

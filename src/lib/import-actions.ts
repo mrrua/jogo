@@ -183,7 +183,12 @@ export async function importSessionsAction(input: {
     const game = await prisma.game.upsert({
       where: { nameNormalized },
       update: {},
-      create: { name: name.slice(0, 120), nameNormalized, category: "Other" },
+      create: {
+        name: name.slice(0, 120),
+        nameNormalized,
+        category: "Other",
+        ownerGroupId: group.id,
+      },
     });
     gameByName.set(nameNormalized, game);
   }
