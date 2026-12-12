@@ -11,10 +11,10 @@ export const metadata = { title: "Record a game" };
 export default async function PlayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ again?: string; keep?: string }>;
+  searchParams: Promise<{ again?: string; keep?: string; game?: string }>;
 }) {
   const { group } = await requireGroupAccess();
-  const { again, keep } = await searchParams;
+  const { again, keep, game: startGame } = await searchParams;
 
   // "Play again": start from a previous game's players, mode and teams.
   const previous = again
@@ -72,7 +72,10 @@ export default async function PlayPage({
             .map((p) => [p.memberId, p.team!]),
         ),
       }
-    : undefined;
+    : startGame && games.some((g) => g.id === startGame)
+      ? // From a game's Play button: that game picked, players as usual.
+        { gameId: startGame, memberIds: [], teams: {} }
+      : undefined;
 
   return (
     <div className="space-y-6">
@@ -114,7 +117,7 @@ export default async function PlayPage({
           quickPickGames={quickPickGames}
           bggEnabled={isBggConfigured()}
           preset={preset}
-          key={again ? `${again}-${keep ?? "game"}` : "new"}
+          key={again ? `${again}-${keep ?? "game"}` : (startGame ?? "new")}
           lastOutcomeByGame={lastOutcomeByGame}
           members={members.map((m) => ({
             id: m.id,

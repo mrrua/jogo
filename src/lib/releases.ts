@@ -7,6 +7,18 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.14.0",
+    date: "2026-12-12",
+    title: "A better Games page",
+    highlights: [
+      "Games are full-width cards of equal height, with box art, players, play time, top winner, last played, and your rating at a glance.",
+      "Filter by player count, play time, category, or co-op, and search by name. Filters apply as you change them and can be bookmarked.",
+      "Sort by name, most played, recently played, not played lately, your rating, BGG rating, fewest players, shortest play time, or lightest.",
+      "Switch between Cards and a compact List for big collections.",
+      "Every game has a Play button that opens Play with that game already picked.",
+    ],
+  },
+  {
     version: "0.13.1",
     date: "2026-12-12",
     title: "Polish pass",

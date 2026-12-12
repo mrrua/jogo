@@ -501,6 +501,7 @@ export async function getGameStats(groupId: string, gameId: string) {
 
 export type GameSummary = {
   timesPlayed: number;
+  lastPlayedAt: Date | null;
   topWinners: { memberId: string; name: string; wins: number }[];
 };
 
@@ -516,6 +517,7 @@ export async function getGroupGameSummaries(
       by: ["gameId"],
       where: { groupId },
       _count: { _all: true },
+      _max: { playedAt: true },
     }),
     prisma.gameSessionPlayer.findMany({
       where: {
@@ -553,6 +555,7 @@ export async function getGroupGameSummaries(
     const top = ranked[0]?.wins ?? 0;
     result.set(row.gameId, {
       timesPlayed: row._count._all,
+      lastPlayedAt: row._max.playedAt ?? null,
       topWinners: top === 0 ? [] : ranked.filter((r) => r.wins === top),
     });
   }

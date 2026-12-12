@@ -140,6 +140,10 @@ export function RecordGameForm({
     initial?.outcomeMode ??
       preset?.outcomeMode ??
       (preset?.gameId ? lastOutcomeByGame[preset.gameId] : undefined) ??
+      (preset?.gameId &&
+      initialGames.find((g) => g.id === preset.gameId)?.isCooperative
+        ? "coop"
+        : undefined) ??
       "winner",
   );
   const [teams, setTeams] = useState<Record<string, number>>(() => {
@@ -232,16 +236,20 @@ export function RecordGameForm({
   const filteredGames = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
-      if (quickPickGames.length > 0) return quickPickGames;
-      return [...games]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .slice(0, 12);
+      const base =
+        quickPickGames.length > 0
+          ? quickPickGames
+          : [...games].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
+      // Keep the picked game visible even when it isn't a quick pick
+      // (e.g. arriving from a game's Play button).
+      const picked = games.find((g) => g.id === gameId);
+      return picked && !base.some((g) => g.id === picked.id) ? [picked, ...base] : base;
     }
     return games
       .filter((g) => g.name.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, 20);
-  }, [games, query, quickPickGames]);
+  }, [games, query, quickPickGames, gameId]);
 
   const selectedMembers = members.filter((m) => selected.includes(m.id));
 

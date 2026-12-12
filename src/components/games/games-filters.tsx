@@ -1,0 +1,204 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  GAME_SORTS,
+  PLAY_TIMES,
+  type GameFilterValues,
+  type GameSort,
+} from "@/lib/game-list";
+
+const fieldClass =
+  "mt-1 w-full h-10 rounded-xl border border-[var(--color-border)] px-2 bg-[var(--color-panel)]";
+
+/** Games page filters: apply as they change (search waits for a pause). */
+export function GamesFilters({
+  values,
+  categories,
+  shownCount,
+}: {
+  values: GameFilterValues;
+  categories: string[];
+  shownCount: number;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [pending, startTransition] = useTransition();
+  const [current, setCurrent] = useState(values);
+  const [q, setQ] = useState(values.q);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  function apply(next: GameFilterValues) {
+    setCurrent(next);
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(next)) {
+      if (key === "sort" && value === "name") continue;
+      if (value.trim()) params.set(key, value.trim());
+    }
+    const qs = params.toString();
+    startTransition(() => {
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    });
+  }
+
+  function onSearch(value: string) {
+    setQ(value);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => apply({ ...current, q: value }), 350);
+  }
+
+  const filtered =
+    current.q || current.category || current.players || current.coop || current.time;
+
+  return (
+    <div
+      className="grid gap-3 grid-cols-2 lg:grid-cols-7 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4"
+      aria-busy={pending}
+    >
+      <label className="text-sm col-span-2">
+        <span className="text-[var(--color-muted)]">Search</span>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => onSearch(e.target.value)}
+          placeholder="Game name…"
+          className={fieldClass}
+        />
+      </label>
+      <label className="text-sm">
+        <span className="text-[var(--color-muted)]">Show</span>
+        <select
+          value={current.show}
+          onChange={(e) =>
+            apply({ ...current, q, show: e.target.value as GameFilterValues["show"] })
+          }
+          className={fieldClass}
+        >
+          <option value="">Played by us</option>
+          <option value="all">Full catalog</option>
+        </select>
+      </label>
+      <label className="text-sm">
+        <span className="text-[var(--color-muted)]">Sort</span>
+        <select
+          value={current.sort}
+          onChange={(e) => apply({ ...current, q, sort: e.target.value as GameSort })}
+          className={fieldClass}
+        >
+          {Object.entries(GAME_SORTS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        <span className="text-[var(--color-muted)]">Players</span>
+        <select
+          value={current.players}
+          onChange={(e) => apply({ ...current, q, players: e.target.value })}
+          className={fieldClass}
+        >
+          <option value="">Any number</option>
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+            <option key={n} value={n}>
+              Works with {n === 8 ? "8+" : n}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        <span className="text-[var(--color-muted)]">Play time</span>
+        <select
+          value={current.time}
+          onChange={(e) =>
+            apply({ ...current, q, time: e.target.value as GameFilterValues["time"] })
+          }
+          className={fieldClass}
+        >
+          <option value="">Any length</option>
+          {Object.entries(PLAY_TIMES).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        <span className="text-[var(--color-muted)]">Category</span>
+        <select
+          value={current.category}
+          onChange={(e) => apply({ ...current, q, category: e.target.value })}
+          className={fieldClass}
+        >
+          <option value="">All</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="col-span-2 lg:col-span-7 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={current.coop === "1"}
+            onChange={(e) => apply({ ...current, q, coop: e.target.checked ? "1" : "" })}
+            className="h-4 w-4 accent-[var(--color-teal)]"
+          />
+          Co-op only
+        </label>
+        <span className="text-[var(--color-muted)]">
+          {pending ? "Updating…" : `${shownCount} game${shownCount === 1 ? "" : "s"}`}
+        </span>
+        {filtered && (
+          <button
+            type="button"
+            onClick={() => {
+              setQ("");
+              apply({ ...current, q: "", category: "", players: "", coop: "", time: "" });
+            }}
+            className="font-semibold text-[var(--color-teal)]"
+          >
+            Clear filters
+          </button>
+        )}
+        <div
+          role="group"
+          aria-label="Layout"
+          className="ml-auto inline-flex overflow-hidden rounded-xl border border-[var(--color-border)]"
+        >
+          {(
+            [
+              ["", "Cards"],
+              ["compact", "List"],
+            ] as const
+          ).map(([view, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={current.view === view}
+              onClick={() => apply({ ...current, q, view })}
+              className={
+                current.view === view
+                  ? "px-3 py-1.5 font-semibold bg-[var(--color-teal)] text-[var(--color-on-primary)]"
+                  : "px-3 py-1.5 text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

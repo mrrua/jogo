@@ -1,0 +1,178 @@
+import Link from "next/link";
+import { format } from "date-fns";
+import { formatGameRating } from "@/lib/game-rating-math";
+import type { GameSummary } from "@/lib/stats";
+
+type CardGame = {
+  id: string;
+  name: string;
+  category: string;
+  thumbnailUrl: string | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  minPlaytime: number | null;
+  maxPlaytime: number | null;
+  yearPublished: number | null;
+  isCooperative: boolean | null;
+  bggRating: number | null;
+};
+
+function range(min: number | null, max: number | null) {
+  return min && max && min !== max ? `${min}–${max}` : String(min ?? max);
+}
+
+/**
+ * Full-width, fixed-height row for the Games list. Every line is truncated so
+ * all cards are the same height whatever the game's data.
+ */
+export function GameCard({
+  game,
+  summary,
+  myRating,
+}: {
+  game: CardGame;
+  summary: GameSummary | null;
+  myRating: number | null;
+}) {
+  const facts = [
+    game.category,
+    game.minPlayers || game.maxPlayers
+      ? `${range(game.minPlayers, game.maxPlayers)} players`
+      : null,
+    game.minPlaytime || game.maxPlaytime
+      ? `${range(game.minPlaytime, game.maxPlaytime)} min`
+      : null,
+    game.isCooperative ? "co-op" : null,
+    game.yearPublished ? String(game.yearPublished) : null,
+  ].filter(Boolean);
+
+  const played = summary?.timesPlayed ?? 0;
+  const winners = summary?.topWinners ?? [];
+  const bottom =
+    played === 0
+      ? "Not played yet"
+      : winners.length > 0
+        ? `Top winner${winners.length > 1 ? "s" : ""}: ${winners.map((w) => w.name).join(" · ")} (${winners[0]!.wins})`
+        : "No winner yet";
+
+  return (
+    <div className="relative flex h-28 items-center gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3 pr-3 transition hover:border-[var(--color-teal)]/50">
+      <div className="flex h-full aspect-square shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-sand-deep)]">
+        {game.thumbnailUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={game.thumbnailUrl}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <span className="font-[family-name:var(--font-display)] text-3xl text-[var(--color-muted)]">
+            {game.name.slice(0, 1).toUpperCase()}
+          </span>
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="truncate text-lg font-semibold">
+          {/* The whole card opens the game; the Play button sits above it. */}
+          <Link href={`/games/${game.id}`} className="after:absolute after:inset-0 after:rounded-3xl">
+            {game.name}
+          </Link>
+        </p>
+        <p className="truncate text-sm text-[var(--color-teal)]">{facts.join(" · ")}</p>
+        <p className="truncate text-sm text-[var(--color-muted)]">{bottom}</p>
+      </div>
+
+      <div className="hidden sm:flex w-28 shrink-0 flex-col items-end gap-1 text-right text-sm">
+        <span className="font-[family-name:var(--font-display)] text-2xl tabular-nums">
+          {played}
+          <span className="ml-1 text-xs font-sans text-[var(--color-muted)]">played</span>
+        </span>
+        {summary?.lastPlayedAt && (
+          <span className="text-xs text-[var(--color-muted)]">
+            last {format(summary.lastPlayedAt, "MMM d")}
+          </span>
+        )}
+        {myRating != null && (
+          <span className="text-xs text-[var(--color-teal)]">
+            you: {formatGameRating(myRating)}/10
+          </span>
+        )}
+      </div>
+      <span className="sm:hidden shrink-0 text-sm tabular-nums text-[var(--color-muted)]">
+        {played}×
+      </span>
+      <Link
+        href={`/play?game=${game.id}`}
+        aria-label={`Play ${game.name}`}
+        className="relative z-10 inline-flex h-10 shrink-0 items-center rounded-xl bg-[var(--color-teal)] px-3 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110"
+      >
+        ▶ Play
+      </Link>
+    </div>
+  );
+}
+
+/** Dense one-line row for the List layout. */
+export function GameRow({
+  game,
+  summary,
+  myRating,
+}: {
+  game: CardGame;
+  summary: GameSummary | null;
+  myRating: number | null;
+}) {
+  const players =
+    game.minPlayers || game.maxPlayers ? range(game.minPlayers, game.maxPlayers) : "—";
+  const time =
+    game.minPlaytime || game.maxPlaytime
+      ? `${range(game.minPlaytime, game.maxPlaytime)}m`
+      : "—";
+  return (
+    <div className="relative flex h-12 items-center gap-3 px-4 text-sm hover:bg-white/[0.04]">
+      <Link
+        href={`/games/${game.id}`}
+        className="min-w-0 flex-1 truncate font-medium after:absolute after:inset-0"
+      >
+        {game.name}
+        {game.isCooperative && (
+          <span className="ml-2 text-xs text-[var(--color-muted)]">co-op</span>
+        )}
+      </Link>
+      <span className="w-12 shrink-0 text-right tabular-nums text-[var(--color-muted)]">
+        {players}
+      </span>
+      <span className="hidden sm:block w-16 shrink-0 text-right tabular-nums text-[var(--color-muted)]">
+        {time}
+      </span>
+      <span className="hidden sm:block w-14 shrink-0 text-right tabular-nums text-[var(--color-teal)]">
+        {myRating != null ? formatGameRating(myRating) : ""}
+      </span>
+      <span className="w-10 shrink-0 text-right tabular-nums">
+        {summary?.timesPlayed ?? 0}
+      </span>
+      <Link
+        href={`/play?game=${game.id}`}
+        aria-label={`Play ${game.name}`}
+        className="relative z-10 shrink-0 rounded-lg px-2 py-1 font-bold text-[var(--color-teal)] hover:bg-[var(--color-teal)]/10"
+      >
+        ▶
+      </Link>
+    </div>
+  );
+}
+
+export function GameRowHeader() {
+  return (
+    <div className="flex h-9 items-center gap-3 px-4 text-xs font-bold uppercase tracking-wide text-[var(--color-muted)]">
+      <span className="flex-1">Game</span>
+      <span className="w-12 text-right">Players</span>
+      <span className="hidden sm:block w-16 text-right">Time</span>
+      <span className="hidden sm:block w-14 text-right">You</span>
+      <span className="w-10 text-right">Plays</span>
+      <span className="w-[1.85rem]" aria-hidden />
+    </div>
+  );
+}
