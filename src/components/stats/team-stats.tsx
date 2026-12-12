@@ -15,7 +15,7 @@ export type People = Map<string, { name: string; color: string }>;
 export function RatingLeaderboard({
   rows,
   limit,
-  subtitle = `Elo-style: beating stronger players earns more. Provisional until ${PROVISIONAL_GAMES} games.`,
+  subtitle = `Goes up when you win, more for beating stronger players. Provisional until ${PROVISIONAL_GAMES} games.`,
 }: {
   rows: RatedMember[];
   limit?: number;
@@ -27,13 +27,13 @@ export function RatingLeaderboard({
     <section className="neon-panel rounded-3xl p-5">
       <div className="mb-4">
         <h3 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)]">
-          Ratings
+          Skill
         </h3>
         <p className="text-sm text-[var(--color-muted)] mt-0.5">{subtitle}</p>
       </div>
       {shown.length === 0 ? (
         <p className="text-sm text-[var(--color-muted)]">
-          Ratings appear after the first competitive game.
+          Skill scores appear after the first competitive game.
         </p>
       ) : (
         <ol className="space-y-2">

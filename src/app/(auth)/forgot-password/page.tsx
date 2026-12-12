@@ -6,6 +6,7 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormError } from "@/components/ui/form-message";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -65,11 +66,7 @@ export default function ForgotPasswordPage() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
-          {error && (
-            <p className="text-sm text-[#ff8fa3] bg-[#ff2d55]/15 border border-[#ff2d55]/30 rounded-lg px-3 py-2">
-              {error}
-            </p>
-          )}
+          <FormError>{error}</FormError>
           {message && (
             <p className="text-sm text-[var(--color-teal)] bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
               {message}

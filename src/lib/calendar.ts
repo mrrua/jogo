@@ -1,4 +1,12 @@
-/** Local YYYY-MM-DD */
+/**
+ * YYYY-MM-DD of a game time.
+ *
+ * Time convention: Play sends the wall-clock time the player typed (no zone),
+ * the server stores it as that clock time, and pages read it back the same way
+ * on the server. Days, nights, and streaks therefore follow the time players
+ * entered, wherever they are. The server's zone is pinned to UTC (Dockerfile,
+ * npm dev/start) so that stays true.
+ */
 export function localDateKey(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");

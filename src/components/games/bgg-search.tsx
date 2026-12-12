@@ -12,6 +12,7 @@ import {
 } from "@/lib/game-actions";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { FormError } from "@/components/ui/form-message";
 
 /** Credit BGG wherever its data shows (their terms ask for it). */
 export function BggCredit({ className }: { className?: string }) {
@@ -100,7 +101,7 @@ export function BggSearch({
       {searching && (
         <p className="text-sm text-[var(--color-muted)]">Searching BoardGameGeek…</p>
       )}
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      <FormError>{error}</FormError>
       {!short && !searching && !error && results.length === 0 && (
         <p className="text-sm text-[var(--color-muted)]">
           No BoardGameGeek matches yet. Keep typing, or add it by hand.

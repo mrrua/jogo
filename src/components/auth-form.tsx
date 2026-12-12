@@ -7,6 +7,7 @@ import { signIn, signUp } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormError } from "@/components/ui/form-message";
 
 export function AuthForm({
   mode,
@@ -106,11 +107,7 @@ export function AuthForm({
         />
       </div>
 
-      {error && (
-        <p className="text-sm text-[#ff8fa3] bg-[#ff2d55]/15 border border-[#ff2d55]/30 rounded-lg px-3 py-2">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
 
       <Button type="submit" className="w-full" disabled={pending}>
         {pending

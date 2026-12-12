@@ -228,7 +228,7 @@ export default async function GameDetailPage({
                       {c.name}
                     </span>
                     <span className="block text-sm text-[var(--color-amber)] font-bold">
-                      {Math.round(c.rating)} rating · {c.games} games
+                      {Math.round(c.rating)} skill · {c.games} games
                     </span>
                   </span>
                 </Link>
@@ -236,7 +236,7 @@ export default async function GameDetailPage({
             </div>
           ) : (
             <p className="mt-2 text-[var(--color-muted)]">
-              The highest-rated player in {game.name} with at least{" "}
+              The highest-skill player in {game.name} with at least{" "}
               {GAME_CHAMPION_MIN_GAMES} games takes the title. Nobody qualifies
               yet.
             </p>
@@ -247,7 +247,7 @@ export default async function GameDetailPage({
       {!stats.isCoopOnly && ratingRows.length > 0 && (
         <RatingLeaderboard
           rows={ratingRows}
-          subtitle={`Ratings from ${game.name} games only. Provisional until 5 games.`}
+          subtitle={`Skill from ${game.name} games only. Provisional until 5 games.`}
         />
       )}
 

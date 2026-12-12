@@ -3,9 +3,8 @@ import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { SessionHighlight } from "@/components/history/session-highlight";
 import { UndoRecordToast } from "@/components/history/undo-toast";
-import { deleteSessionAction } from "@/lib/actions";
+import { DeleteSessionButton } from "@/components/history/delete-session-button";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { PlayRatingPicker } from "@/components/ratings/rating-picker";
 import { achievementById } from "@/lib/achievements";
 import { getMemberGameRating } from "@/lib/game-ratings";
@@ -247,7 +246,7 @@ export default async function SessionDetailPage({
                               ? "text-[var(--color-amber)]"
                               : "text-[var(--color-muted)]",
                         )}
-                        title="Rating change from this game"
+                        title="Skill change from this game"
                       >
                         {formatRatingDelta(delta)}
                       </span>
@@ -329,11 +328,10 @@ export default async function SessionDetailPage({
             >
               Edit results
             </Link>
-            <form action={deleteSessionAction.bind(null, gameSession.id)}>
-              <Button type="submit" variant="danger">
-                Delete session
-              </Button>
-            </form>
+            <DeleteSessionButton
+              sessionId={gameSession.id}
+              gameName={gameSession.gameNameSnapshot}
+            />
           </div>
           {inGrace && (
             <p className="text-xs text-[var(--color-muted)]">

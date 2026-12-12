@@ -136,10 +136,10 @@ export function computeRecordBook(
   if (peak && peak.value > 1000) {
     records.push({
       id: "peak_rating",
-      title: "Highest rating ever",
+      title: "Highest skill ever",
       value: String(peak.value),
       holderIds: peak.keys,
-      detail: "Peak all-time rating",
+      detail: "Peak all-time skill score",
     });
   }
   let upset: { memberIds: string[]; delta: number; sessionId: string } | null = null;
@@ -159,7 +159,7 @@ export function computeRecordBook(
     records.push({
       id: "biggest_upset",
       title: "Biggest upset",
-      value: `+${upset.delta} rating`,
+      value: `+${upset.delta} skill`,
       holderIds: upset.memberIds,
       detail: `${s.gameNameSnapshot} · ${fmtDate(s.playedAt)}`,
       href: `/history/${s.id}`,

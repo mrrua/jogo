@@ -103,7 +103,7 @@ export default async function PlayerPage({
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-[var(--color-teal)]/40 bg-[var(--color-panel)] p-4">
           <p className="text-xs text-[var(--color-muted)]">
-            Rating{stats.rating?.provisional ? " · provisional" : ""}
+            Skill{stats.rating?.provisional ? " · provisional" : ""}
           </p>
           <p className="stat-number text-3xl mt-1 text-[var(--color-teal)]">
             {stats.rating ? Math.round(stats.rating.rating) : "—"}
@@ -135,14 +135,14 @@ export default async function PlayerPage({
           {stats.ratingHistory.length >= 2 && (
             <div>
               <p className="text-sm text-[var(--color-muted)] mb-2">
-                Rating over {stats.ratingHistory.length} rated games
+                Skill over {stats.ratingHistory.length} competitive games
                 {stats.rating?.provisional
                   ? ` (settles after ${PROVISIONAL_GAMES})`
                   : ""}
               </p>
               <Sparkline
                 values={stats.ratingHistory}
-                label={`${stats.member.displayName}'s rating history`}
+                label={`${stats.member.displayName}'s skill history`}
               />
             </div>
           )}

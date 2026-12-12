@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { RatingChips, overallLine } from "@/components/ratings/rating-picker";
 import { ratePlayWithTokenAction } from "@/lib/rating-actions";
+import { FormError } from "@/components/ui/form-message";
 
 /**
  * Email-link rating. The number tapped in the email arrives pre-selected, and
@@ -67,7 +68,7 @@ export function RateByLinkForm({
     <div className="space-y-4">
       <RatingChips value={value} onPick={setValue} disabled={pending} />
       {error ? (
-        <p className="text-sm text-red-400">{error}</p>
+        <FormError>{error}</FormError>
       ) : (
         <p className="text-sm text-[var(--color-muted)]">
           {overallLine(gameName, initialOverall)}

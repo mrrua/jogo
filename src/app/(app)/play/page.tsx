@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { isOutcomeMode, type OutcomeMode } from "@/lib/outcome";
 import { requireGroupAccess } from "@/lib/session";
 import { getQuickPickGames } from "@/lib/stats";
+import { visibleGamesWhere } from "@/lib/games";
 
 export const metadata = { title: "Record a game" };
 
@@ -29,7 +30,10 @@ export default async function PlayPage({
     : null;
 
   const [games, members, quickPickGames, recentSessions] = await Promise.all([
-    prisma.game.findMany({ orderBy: { name: "asc" } }),
+    prisma.game.findMany({
+      where: visibleGamesWhere(group.id),
+      orderBy: { name: "asc" },
+    }),
     prisma.member.findMany({
       where: { groupId: group.id, retiredAt: null },
       orderBy: { displayName: "asc" },

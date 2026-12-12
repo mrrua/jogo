@@ -3,16 +3,20 @@
 import { useState } from "react";
 import { leaveGroupAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
+import { FormError } from "@/components/ui/form-message";
 
 export function LeaveGroupButton({ groupName }: { groupName: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function onLeave() {
     if (
-      !window.confirm(
-        `Leave ${groupName}? You’ll become an ex-member. Past games and stats stay in the group history, but you’ll lose access until you’re invited again.`,
-      )
+      !(await confirm(
+        "You’ll become an ex-member. Past games and stats stay in the group history, but you’ll lose access until you’re invited again.",
+        { title: `Leave ${groupName}?`, confirmLabel: "Leave group", danger: true },
+      ))
     ) {
       return;
     }
@@ -28,6 +32,7 @@ export function LeaveGroupButton({ groupName }: { groupName: string }) {
 
   return (
     <div className="space-y-2">
+      {confirmDialog}
       <Button
         type="button"
         variant="danger"
@@ -40,7 +45,7 @@ export function LeaveGroupButton({ groupName }: { groupName: string }) {
       <p className="text-xs text-[var(--color-muted)]">
         Leaves you as an ex-member. History stays; you won’t appear in new games.
       </p>
-      {error && <p className="text-sm text-[#ff8fa3]">{error}</p>}
+      <FormError>{error}</FormError>
     </div>
   );
 }

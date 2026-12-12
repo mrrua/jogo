@@ -22,6 +22,10 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+# Game times are stored as the wall-clock time players typed and read back the
+# same way (see src/lib/calendar.ts). That only holds while the server's zone
+# never changes, so pin it.
+ENV TZ=UTC
 ENV PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x
 
 RUN apt-get update \

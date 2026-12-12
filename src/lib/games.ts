@@ -69,3 +69,18 @@ export async function getGroupDuplicateSuggestions(groupId: string) {
     a.plays >= b.plays ? { keep: a, merge: b } : { keep: b, merge: a },
   );
 }
+
+/**
+ * Which catalog games a group sees when browsing or picking: BoardGameGeek
+ * games, games the group added, and games it has played. Other groups' own
+ * made-up entries (and their typos) stay out of the way.
+ */
+export function visibleGamesWhere(groupId: string) {
+  return {
+    OR: [
+      { bggId: { not: null } },
+      { ownerGroupId: groupId },
+      { sessions: { some: { groupId } } },
+    ],
+  };
+}

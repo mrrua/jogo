@@ -7,6 +7,20 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.13.1",
+    date: "2026-12-12",
+    title: "Polish pass",
+    highlights: [
+      "Deleting a game result now asks first, with a clear warning, so one stray tap can't erase it.",
+      "If a page fails to load you get a friendly Jogo screen with Try again, not a bare error.",
+      "The player score that moves after every game is now called Skill, so it isn't confused with your 1–10 game ratings.",
+      "Error messages and confirmations look the same everywhere and suit every theme.",
+      "Game, player, and Reports pages show loading placeholders shaped like the page.",
+      "Browsing the catalog shows BoardGameGeek games and your group's own, not other groups' made-up entries.",
+      "Behind the scenes: game times stay exactly as entered, guaranteed by pinning the server's time zone.",
+    ],
+  },
+  {
     version: "0.13.0",
     date: "2026-12-10",
     title: "BoardGameGeek inside Jogo",

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { renameGroupAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormError } from "@/components/ui/form-message";
 
 export function RenameGroupForm({
   groupId,
@@ -48,7 +49,7 @@ export function RenameGroupForm({
       <Button type="submit" size="sm" variant="secondary" disabled={pending}>
         {pending ? "Saving…" : "Rename"}
       </Button>
-      {error && <p className="w-full text-sm text-[#ff8fa3]">{error}</p>}
+      <FormError>{error}</FormError>
     </form>
   );
 }

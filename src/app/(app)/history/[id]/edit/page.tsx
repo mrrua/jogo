@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { isOutcomeMode } from "@/lib/outcome";
 import { canManageSession } from "@/lib/permissions";
 import { requireGroupAccess } from "@/lib/session";
+import { visibleGamesWhere } from "@/lib/games";
 
 export const metadata = { title: "Edit session" };
 
@@ -26,7 +27,10 @@ export default async function EditSessionPage({
       where: { id, groupId: group.id },
       include: { players: true },
     }),
-    prisma.game.findMany({ orderBy: { name: "asc" } }),
+    prisma.game.findMany({
+      where: visibleGamesWhere(group.id),
+      orderBy: { name: "asc" },
+    }),
     prisma.member.findMany({
       where: { groupId: group.id },
       orderBy: { displayName: "asc" },

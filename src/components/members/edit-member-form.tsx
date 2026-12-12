@@ -11,8 +11,10 @@ import {
 } from "@/lib/actions";
 import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormError } from "@/components/ui/form-message";
 
 type Props = {
   member: {
@@ -40,6 +42,7 @@ export function EditMemberForm({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [name, setName] = useState(member.displayName);
   const [email, setEmail] = useState(member.email ?? "");
   const [color, setColor] = useState(member.avatarColor);
@@ -100,9 +103,11 @@ export function EditMemberForm({
 
   async function onRemove() {
     if (
-      !window.confirm(
-        `Remove ${member.displayName}? This can’t be undone.`,
-      )
+      !(await confirm("This can’t be undone.", {
+        title: `Remove ${member.displayName}?`,
+        confirmLabel: "Remove",
+        danger: true,
+      }))
     ) {
       return;
     }
@@ -149,6 +154,7 @@ export function EditMemberForm({
 
   return (
     <form onSubmit={onSave} className="space-y-4">
+      {confirmDialog}
       <div>
         <Label htmlFor="edit-displayName">Name</Label>
         <Input
@@ -256,11 +262,7 @@ export function EditMemberForm({
         </div>
       )}
 
-      {error && (
-        <p className="text-sm text-[#ff8fa3] bg-[#ff2d55]/15 border border-[#ff2d55]/30 rounded-lg px-3 py-2">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
       {message && (
         <p className="text-sm text-[var(--color-teal)] bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
           {message}

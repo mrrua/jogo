@@ -5,7 +5,7 @@ export const alt = "Jogo — track game nights, winners, and rivalries";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const chips = ["Winners & streaks", "Team & co-op games", "Ratings", "Rivalries"];
+const chips = ["Winners & streaks", "Team & co-op games", "Skill & ratings", "Rivalries"];
 
 export default function OpengraphImage() {
   return new ImageResponse(

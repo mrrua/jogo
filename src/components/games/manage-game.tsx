@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormError } from "@/components/ui/form-message";
 
 type GameFields = {
   id: string;
@@ -26,7 +27,7 @@ const selectClass =
   "w-full h-11 rounded-xl border border-[var(--color-border)] px-3 bg-[var(--color-panel)]";
 
 function Status({ error, success }: { error: string | null; success: string | null }) {
-  if (error) return <p className="text-sm text-red-400">{error}</p>;
+  if (error) return <FormError>{error}</FormError>;
   if (success) return <p className="text-sm text-[var(--color-teal)]">{success}</p>;
   return null;
 }

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { unsubscribeRatingEmailsAction } from "@/lib/rating-actions";
+import { FormError } from "@/components/ui/form-message";
 
 export function UnsubscribeRatingsButton({
   memberId,
@@ -40,7 +41,7 @@ export function UnsubscribeRatingsButton({
       >
         {pending ? "Saving…" : "Stop rating emails"}
       </Button>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      <FormError>{error}</FormError>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { FormError } from "@/components/ui/form-message";
 
 export function SessionHighlight({
   sessionId,
@@ -110,7 +111,7 @@ export function SessionHighlight({
               Remove current photo
             </label>
           )}
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          <FormError>{error}</FormError>
           <div className="flex gap-2">
             <Button type="submit" disabled={pending} size="sm">
               {pending ? "Saving…" : "Save highlight"}

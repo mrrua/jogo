@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { importSessionsAction, type ImportSummary } from "@/lib/import-actions";
+import { FormError } from "@/components/ui/form-message";
 
 export function ImportForm() {
   const [csv, setCsv] = useState<string | null>(null);
@@ -95,9 +96,7 @@ export function ImportForm() {
       </label>
 
       {pending && <p className="text-sm text-[var(--color-muted)]">Checking…</p>}
-      {error && (
-        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>
-      )}
+      <FormError>{error}</FormError>
 
       {summary && (
         <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 space-y-3 text-sm">

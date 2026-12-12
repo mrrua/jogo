@@ -10,10 +10,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormError } from "@/components/ui/form-message";
 
 function Status({ error, success }: { error: string | null; success: string | null }) {
   if (error) {
-    return <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>;
+    return <FormError>{error}</FormError>;
   }
   if (success) return <p className="text-sm text-[var(--color-teal)]">{success}</p>;
   return null;

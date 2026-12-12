@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PickGameFromBgg } from "@/components/games/bgg-search";
+import { FormError } from "@/components/ui/form-message";
 
 type GameOption = {
   id: string;
@@ -302,7 +303,9 @@ export function RecordGameForm({
     }
     if (result?.game) {
       setGames((prev) =>
-        [...prev, result.game!].sort((a, b) => a.name.localeCompare(b.name)),
+        prev.some((g) => g.id === result.game!.id)
+          ? prev
+          : [...prev, result.game!].sort((a, b) => a.name.localeCompare(b.name)),
       );
       selectGame(result.game.id);
       setQuery("");
@@ -448,9 +451,7 @@ export function RecordGameForm({
               <Label htmlFor="description">Description (optional)</Label>
               <Input id="description" name="description" />
             </div>
-            {addGameError && (
-              <p className="text-sm text-red-700">{addGameError}</p>
-            )}
+            <FormError>{addGameError}</FormError>
             <Button type="submit" size="sm">
               Add to catalog
             </Button>
@@ -824,11 +825,7 @@ export function RecordGameForm({
           </div>
         </section>
 
-        {error && (
-          <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
-            {error}
-          </p>
-        )}
+        <FormError>{error}</FormError>
 
         <Button type="submit" disabled={pending} className="w-full sm:w-auto">
           {pending

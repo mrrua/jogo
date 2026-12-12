@@ -12,6 +12,7 @@
   --color-panel: #12122f;
   --color-panel-elevated: #1a1a3a;
   --color-ink: #f4f7ff;
+  --color-danger: #ff8fa3;
   --color-ink-soft: #c8cce0;
   --color-muted: #8b90b0;
   --color-border: rgba(57, 255, 20, 0.22);
@@ -50,6 +51,7 @@
   --color-panel: #ffffff;
   --color-panel-elevated: #ffffff;
   --color-ink: #1c1917;
+  --color-danger: #b91c1c;
   --color-ink-soft: #44403c;
   --color-muted: #78716c;
   --color-border: #e7e5e4;
@@ -83,6 +85,7 @@
   --color-panel: #151a22;
   --color-panel-elevated: #1c2330;
   --color-ink: #f1f5f9;
+  --color-danger: #fca5a5;
   --color-ink-soft: #cbd5e1;
   --color-muted: #94a3b8;
   --color-border: rgba(148, 163, 184, 0.2);

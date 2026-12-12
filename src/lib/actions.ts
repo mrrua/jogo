@@ -586,9 +586,12 @@ export async function createGameAction(formData: FormData) {
     where: { nameNormalized },
   });
   if (existing) {
+    // Same name already in the catalog (maybe added by another group, so not
+    // in this group's list yet): use it rather than refusing.
     return {
-      error: `“${existing.name}” already exists in the catalog.`,
-      existingId: existing.id,
+      success: true,
+      gameId: existing.id,
+      game: { id: existing.id, name: existing.name, category: existing.category },
     };
   }
 

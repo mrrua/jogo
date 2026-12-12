@@ -7,6 +7,7 @@ import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormError } from "@/components/ui/form-message";
 
 export function AddMemberForm({ isGuest = false }: { isGuest?: boolean }) {
   const idPrefix = isGuest ? "guest" : "member";
@@ -74,11 +75,7 @@ export function AddMemberForm({ isGuest = false }: { isGuest?: boolean }) {
           <AvatarColorPicker value={color} onChange={setColor} />
         </div>
       </div>
-      {error && (
-        <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
       <Button type="submit" disabled={pending}>
         {pending ? "Adding…" : isGuest ? "Add guest" : "Add member"}
       </Button>

@@ -7,6 +7,7 @@ import {
 } from "@/lib/actions";
 import { INVITE_LINK_TTL_DAYS } from "@/lib/join-constants";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-message";
 
 export function JoinLinkPanel({
   initialToken,
@@ -126,11 +127,7 @@ export function JoinLinkPanel({
         </Button>
       )}
 
-      {error && (
-        <p className="text-sm text-[#ff8fa3] bg-[#ff2d55]/15 border border-[#ff2d55]/30 rounded-lg px-3 py-2">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
     </div>
   );
 }

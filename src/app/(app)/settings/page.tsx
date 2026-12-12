@@ -195,8 +195,8 @@ export default async function SettingsPage() {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-red-500/30 bg-[var(--color-panel)] p-5 sm:p-6 space-y-3">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl text-red-400">
+      <section className="rounded-3xl border border-[var(--color-danger)]/30 bg-[var(--color-panel)] p-5 sm:p-6 space-y-3">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-danger)]">
           Delete account
         </h2>
         <DeleteAccountForm

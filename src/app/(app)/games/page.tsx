@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 import { getGroupGameSummaries } from "@/lib/stats";
 import { GAME_CATEGORIES } from "@/lib/validations";
-import { getGroupDuplicateSuggestions } from "@/lib/games";
+import { getGroupDuplicateSuggestions, visibleGamesWhere } from "@/lib/games";
 import { isBggConfigured } from "@/lib/bgg";
 import { AddGameFromBgg } from "@/components/games/bgg-search";
 
@@ -31,13 +31,18 @@ export default async function GamesPage({
   const games = await prisma.game.findMany({
     where: q
       ? {
-          OR: [
-            { nameNormalized: { contains: q } },
-            { category: { contains: params.q!.trim() } },
+          AND: [
+            visibleGamesWhere(group.id),
+            {
+              OR: [
+                { nameNormalized: { contains: q } },
+                { category: { contains: params.q!.trim() } },
+              ],
+            },
           ],
         }
       : showAll
-        ? undefined
+        ? visibleGamesWhere(group.id)
         : { id: { in: [...statsMap.keys()] } },
     orderBy: { name: "asc" },
   });
@@ -52,7 +57,7 @@ export default async function GamesPage({
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
           {showAll
-            ? "Browsing the shared catalog. Games with no plays in this group stay out of the default list."
+            ? "Browsing BoardGameGeek games in Jogo plus everything your group has added or played."
             : "Games this group has played. Search or browse the full catalog anytime."}
         </p>
       </header>

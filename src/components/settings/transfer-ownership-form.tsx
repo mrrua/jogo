@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { transferPrimaryOwnershipAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
+import { FormError } from "@/components/ui/form-message";
 
 type CoOwner = {
   id: string;
@@ -16,6 +18,7 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   if (coOwners.length === 0) {
     return (
@@ -30,9 +33,10 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
     e.preventDefault();
     const selected = coOwners.find((c) => c.id === memberId);
     if (
-      !window.confirm(
-        `Make ${selected?.displayName ?? "this co-owner"} the primary owner? You’ll stay as a co-owner.`,
-      )
+      !(await confirm("You’ll stay as a co-owner.", {
+        title: `Make ${selected?.displayName ?? "this co-owner"} the primary owner?`,
+        confirmLabel: "Transfer ownership",
+      }))
     ) {
       return;
     }
@@ -51,6 +55,7 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
 
   return (
     <form onSubmit={onTransfer} className="space-y-3">
+      {confirmDialog}
       <select
         value={memberId}
         onChange={(e) => setMemberId(e.target.value)}
@@ -65,7 +70,7 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
       <Button type="submit" variant="secondary" size="sm" disabled={pending}>
         {pending ? "Transferring…" : "Transfer primary ownership"}
       </Button>
-      {error && <p className="text-sm text-[#ff8fa3]">{error}</p>}
+      <FormError>{error}</FormError>
       {message && (
         <p className="text-sm text-[var(--color-teal)]">{message}</p>
       )}

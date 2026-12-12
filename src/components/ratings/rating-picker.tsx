@@ -8,6 +8,7 @@ import {
   type RatingSaveResult,
 } from "@/lib/game-rating-math";
 import { cn } from "@/lib/utils";
+import { FormError } from "@/components/ui/form-message";
 
 
 const SCORES = Array.from(
@@ -94,7 +95,7 @@ export function PlayRatingPicker({
     <div className="space-y-3">
       <RatingChips value={value} onPick={pick} disabled={pending} />
       {error ? (
-        <p className="text-sm text-red-400">{error}</p>
+        <FormError>{error}</FormError>
       ) : (
         <p className="text-sm text-[var(--color-muted)]">
           {overallLine(gameName, overall)}
