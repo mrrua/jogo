@@ -35,6 +35,7 @@ export type PublicCardSettings = {
   showWinRate: boolean;
   showFavourites: boolean;
   showRival: boolean;
+  showAchievements: boolean;
 };
 
 export type PublicCardSaveResult = { error: string } | { ok: true; username: string | null };

@@ -7,6 +7,19 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.17.1",
+    date: "2026-12-13",
+    title: "Better player cards",
+    highlights: [
+      "Player cards now show a Skill-over-time chart and your achievements, and the share image includes both.",
+      "Recent form reads as W and L, latest on the right, with the tally beside it (for example 6–4).",
+      "Choosing your card's username is clearer: you type just your name, and the full link previews below as you go.",
+      "Jogo checks whether a username is available as you type.",
+      "Choose whether achievements show on your card.",
+      "Show a QR code of your card link so friends can open it at the table.",
+    ],
+  },
+  {
     version: "0.17.0",
     date: "2026-12-13",
     title: "Your player profile",

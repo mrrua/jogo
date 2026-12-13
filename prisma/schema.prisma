@@ -131,6 +131,7 @@ model Member {
   publicShowWinRate    Boolean  @default(true)
   publicShowFavourites Boolean  @default(true)
   publicShowRival      Boolean  @default(true)
+  publicShowAchievements Boolean @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

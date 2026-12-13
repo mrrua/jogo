@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { format } from "date-fns";
+import { Sparkline } from "@/components/stats/sparkline";
 import { PublicCard } from "@/components/ratings/public-card";
 import { Avatar } from "@/components/ui/avatar";
+import { ResultChip } from "@/components/players/form-dots";
 import { formatGameRating } from "@/lib/game-rating-math";
 import { getPublicCard } from "@/lib/public-card";
 import { cn } from "@/lib/utils";
@@ -71,20 +74,42 @@ export default async function PublicPlayerCardPage({ params }: Props) {
         <Stat label="Games" value={String(card.played)} />
       </div>
 
+      {card.skill && card.skillHistory.length >= 2 && (
+        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3">
+          <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-[var(--color-muted)]">
+              Skill over {card.skillHistory.length} games
+            </span>
+            <span className="text-xs tabular-nums text-[var(--color-muted)]">
+              Peak <span className="font-bold text-[var(--color-ink)]">{card.skill.peak}</span>
+            </span>
+          </div>
+          <Sparkline
+            values={card.skillHistory}
+            height={64}
+            label={`${card.name}'s skill over time, now ${card.skill.value}, peak ${card.skill.peak}`}
+          />
+          <div className="mt-1 flex justify-between text-[11px] text-[var(--color-muted)]">
+            <span>First game</span>
+            <span>Now {card.skill.value}</span>
+          </div>
+        </div>
+      )}
+
       {card.form.length > 0 && (
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-[var(--color-muted)]">Recent form</span>
-          <span className="flex items-center gap-1" aria-label={`Last ${card.form.length} games: ${card.form.filter(Boolean).length} won`}>
+        <div className="space-y-1.5 text-sm">
+          <p className="text-[var(--color-muted)]">
+            Last {card.form.length} games{" "}
+            <span className="text-xs">(latest on the right)</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-1">
             {card.form.map((won, i) => (
-              <span
-                key={i}
-                className={cn(
-                  "h-2.5 w-2.5 rounded-full",
-                  won ? "bg-[var(--color-teal)]" : "bg-[var(--color-muted)]/40",
-                )}
-              />
+              <ResultChip key={i} won={won} />
             ))}
-          </span>
+            <span className="ml-1 text-xs tabular-nums text-[var(--color-muted)]">
+              {card.form.filter(Boolean).length}–{card.form.filter((w) => !w).length}
+            </span>
+          </div>
         </div>
       )}
       {card.streak > 1 && (
@@ -141,6 +166,35 @@ export default async function PublicPlayerCardPage({ params }: Props) {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {card.achievements.length > 0 && (
+        <div>
+          <p className="mb-2 text-sm text-[var(--color-muted)]">
+            Achievements · {card.achievements.length}
+          </p>
+          <ul className="grid grid-cols-2 gap-1.5">
+            {card.achievements.slice(0, 6).map((a) => (
+              <li
+                key={a.id}
+                title={`${a.description} (${format(a.unlockedAt, "MMM d, yyyy")})`}
+                className="rounded-xl border border-[var(--color-amber)]/30 bg-[var(--color-amber)]/[0.06] px-3 py-2"
+              >
+                <p className="truncate text-sm font-semibold text-[var(--color-amber)]">
+                  🏆 {a.title}
+                </p>
+                <p className="line-clamp-2 text-xs text-[var(--color-muted)]">
+                  {a.description}
+                </p>
+              </li>
+            ))}
+          </ul>
+          {card.achievements.length > 6 && (
+            <p className="mt-1.5 text-xs text-[var(--color-muted)]">
+              +{card.achievements.length - 6} more
+            </p>
+          )}
         </div>
       )}
 

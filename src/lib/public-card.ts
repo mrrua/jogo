@@ -1,4 +1,5 @@
 import "server-only";
+import { getMemberAchievements } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
 import { getMemberFavouriteGames } from "@/lib/game-ratings";
 import { normalizeUsername } from "@/lib/public-profile";
@@ -13,6 +14,9 @@ export type PublicCardData = {
   wins: number;
   winPct: number | null;
   skill: { value: number; peak: number; provisional: boolean } | null;
+  /** Skill after each competitive game, oldest first (empty when Skill is hidden). */
+  skillHistory: number[];
+  achievements: { id: string; title: string; description: string; unlockedAt: Date }[];
   streak: number;
   form: boolean[];
   bestGame: { name: string; wins: number; played: number } | null;
@@ -31,12 +35,13 @@ export async function getPublicCard(rawUsername: string): Promise<PublicCardData
     return null;
   }
 
-  const [stats, h2h, favourites] = await Promise.all([
+  const [stats, h2h, favourites, unlocked] = await Promise.all([
     getPlayerStats(member.id),
     member.publicShowRival
       ? getHeadToHead(member.groupId, member.id, { includeGuests: false })
       : Promise.resolve([]),
     member.publicShowFavourites ? getMemberFavouriteGames(member.id) : Promise.resolve([]),
+    member.publicShowAchievements ? getMemberAchievements(member.id) : Promise.resolve([]),
   ]);
   if (!stats) return null;
 
@@ -57,6 +62,15 @@ export async function getPublicCard(rawUsername: string): Promise<PublicCardData
             provisional: stats.rating.provisional,
           }
         : null,
+    skillHistory: member.publicShowSkill ? stats.ratingHistory : [],
+    achievements: unlocked
+      .filter((a) => a.rule)
+      .map((a) => ({
+        id: a.id,
+        title: a.rule!.title,
+        description: a.rule!.description.replace(" in this group", ""),
+        unlockedAt: a.unlockedAt,
+      })),
     streak: stats.currentStreak,
     form: [...stats.form].reverse().map((r) => r.isWinner),
     bestGame: best ? { name: best.name, wins: best.wins, played: best.played } : null,

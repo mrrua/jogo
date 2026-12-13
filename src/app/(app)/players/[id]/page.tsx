@@ -84,8 +84,12 @@ export default async function PlayerPage({
             </p>
             {stats.form.length > 0 && (
               <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--color-muted)]">
-                <span className="inline-flex items-center gap-2">
-                  Form <FormDots results={stats.form} />
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <span>
+                    Last {stats.form.length}{" "}
+                    <span className="text-xs">(latest on the right)</span>
+                  </span>
+                  <FormDots results={stats.form} />
                 </span>
                 {rival && (
                   <span>
@@ -207,6 +211,7 @@ export default async function PlayerPage({
             showWinRate: stats.member.publicShowWinRate,
             showFavourites: stats.member.publicShowFavourites,
             showRival: stats.member.publicShowRival,
+            showAchievements: stats.member.publicShowAchievements,
           }}
         />
       )}

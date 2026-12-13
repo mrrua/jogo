@@ -45,6 +45,7 @@ export async function savePublicCardAction(
         publicShowWinRate: input.showWinRate,
         publicShowFavourites: input.showFavourites,
         publicShowRival: input.showRival,
+        publicShowAchievements: input.showAchievements,
       },
     });
   } catch (error) {
@@ -61,4 +62,21 @@ export async function savePublicCardAction(
   if (member.publicUsername) revalidatePath(`/u/${member.publicUsername}`);
   if (!keepName) revalidatePath(`/u/${username}`);
   return { ok: true, username: keepName ? member.publicUsername : username };
+}
+
+/** Live check while typing: is this username free for this member? */
+export async function checkUsernameAction(
+  memberId: string,
+  raw: string,
+): Promise<{ status: "available" | "yours" | "taken" | "invalid"; message?: string }> {
+  await requireUser();
+  const username = normalizeUsername(raw);
+  const problem = usernameProblem(username);
+  if (problem) return { status: "invalid", message: problem };
+  const owner = await prisma.member.findUnique({
+    where: { publicUsername: username },
+    select: { id: true },
+  });
+  if (!owner) return { status: "available" };
+  return owner.id === memberId ? { status: "yours" } : { status: "taken" };
 }

@@ -1,20 +1,22 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { FormError, FormSuccess } from "@/components/ui/form-message";
-import { savePublicCardAction } from "@/lib/profile-actions";
+import { checkUsernameAction, savePublicCardAction } from "@/lib/profile-actions";
 import {
   USERNAME_MAX,
+  USERNAME_MIN,
   normalizeUsername,
   usernameProblem,
   type PublicCardSettings,
 } from "@/lib/public-profile";
 
 const SHOW_OPTIONS = [
-  ["showSkill", "Skill"],
+  ["showSkill", "Skill and Skill chart"],
   ["showWinRate", "Win rate"],
   ["showFavourites", "Favourite games"],
   ["showRival", "Top rival (record only, shown by initials)"],
+  ["showAchievements", "Achievements"],
 ] as const;
 
 /** On your own player page: publish your card at /u/<username> and choose what it shows. */
@@ -30,11 +32,39 @@ export function ShareCardPanel({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const username = normalizeUsername(settings.username);
+  const [check, setCheck] = useState<{
+    for: string;
+    status: "available" | "yours" | "taken" | "invalid";
+    message?: string;
+  } | null>(null);
+
+  // Check availability once typing pauses.
+  useEffect(() => {
+    if (!username || username === saved.username) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const result = await checkUsernameAction(initial.memberId, username);
+      if (!cancelled) setCheck({ for: username, ...result });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [username, saved.username, initial.memberId]);
+  const status =
+    !username || username === saved.username
+      ? null
+      : check?.for === username
+        ? check
+        : { for: username, status: "checking" as const };
+  const blocked = status?.status === "taken" || status?.status === "invalid";
   const live = saved.enabled && saved.username;
   const url = `${origin}/u/${saved.username}`;
+  const host = origin.replace(/^https?:\/\//, "");
   const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
 
   function save(next: PublicCardSettings) {
@@ -77,13 +107,19 @@ export function ShareCardPanel({
         )}
       </div>
 
-      <label className="block text-sm">
-        <span className="text-[var(--color-muted)]">Username</span>
-        <div className="mt-1 flex h-10 items-center overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] focus-within:border-[var(--color-teal)]">
-          <span className="pl-3 text-[var(--color-muted)] whitespace-nowrap">
-            {origin.replace(/^https?:\/\//, "")}/u/
+      <div className="space-y-2 text-sm">
+        <label htmlFor="card-username" className="block font-medium">
+          Choose a username
+        </label>
+        <div className="flex h-11 items-stretch overflow-hidden rounded-xl border border-[var(--color-border)] focus-within:border-[var(--color-teal)]">
+          <span
+            className="flex items-center border-r border-[var(--color-border)] bg-white/[0.04] px-3 font-semibold text-[var(--color-muted)]"
+            aria-hidden
+          >
+            /u/
           </span>
           <input
+            id="card-username"
             value={settings.username}
             maxLength={USERNAME_MAX + 1}
             onChange={(e) => setSettings({ ...settings, username: e.target.value })}
@@ -91,15 +127,44 @@ export function ShareCardPanel({
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            className="h-full min-w-0 flex-1 bg-transparent pr-3 outline-none"
+            aria-describedby="card-username-preview"
+            className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none"
           />
         </div>
-        {settings.username && username !== settings.username && (
-          <span className="mt-1 block text-xs text-[var(--color-muted)]">
-            Saved as {username}
+        <p id="card-username-preview" className="break-all text-xs text-[var(--color-muted)]">
+          Your card&apos;s link:{" "}
+          <span className="text-[var(--color-ink)]">
+            {host}/u/
+            <span className="font-bold text-[var(--color-teal)]">
+              {username || "yourname"}
+            </span>
           </span>
+          <br />
+          Letters, numbers, - and _ ({USERNAME_MIN}–{USERNAME_MAX} characters).
+        </p>
+        {status && (
+          <p
+            aria-live="polite"
+            className={
+              status.status === "available" || status.status === "yours"
+                ? "text-xs font-semibold text-[var(--color-teal)]"
+                : status.status === "checking"
+                  ? "text-xs text-[var(--color-muted)]"
+                  : "text-xs font-semibold text-[var(--color-danger)]"
+            }
+          >
+            {status.status === "checking"
+              ? "Checking…"
+              : status.status === "available"
+                ? `✓ ${username} is available`
+                : status.status === "yours"
+                  ? `✓ ${username} is already yours`
+                  : status.status === "taken"
+                    ? `✗ ${username} is taken. Try another.`
+                    : `✗ ${status.message}`}
+          </p>
         )}
-      </label>
+      </div>
 
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1 text-[var(--color-muted)]">
@@ -122,7 +187,7 @@ export function ShareCardPanel({
         {!saved.enabled ? (
           <button
             type="button"
-            disabled={pending}
+            disabled={pending || blocked}
             onClick={() => save({ ...settings, enabled: true })}
             className="rounded-xl bg-[var(--color-teal)] px-4 py-2 font-semibold text-[var(--color-on-primary)] disabled:opacity-60"
           >
@@ -133,7 +198,7 @@ export function ShareCardPanel({
             {dirty && (
               <button
                 type="button"
-                disabled={pending}
+                disabled={pending || blocked}
                 onClick={() => save({ ...settings, enabled: true })}
                 className="rounded-xl bg-[var(--color-teal)] px-4 py-2 font-semibold text-[var(--color-on-primary)] disabled:opacity-60"
               >
@@ -154,7 +219,7 @@ export function ShareCardPanel({
 
       {live && (
         <div className="space-y-2 rounded-2xl border border-[var(--color-border)] p-3 text-sm">
-          <p className="truncate font-medium">{url.replace(/^https?:\/\//, "")}</p>
+          <p className="break-all font-medium">{url.replace(/^https?:\/\//, "")}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 font-semibold text-[var(--color-teal)]">
             <button
               type="button"
@@ -180,7 +245,25 @@ export function ShareCardPanel({
             <a href={`/u/${saved.username}/card.png`} download>
               Download image
             </a>
+            <button type="button" onClick={() => setShowQr((v) => !v)} aria-expanded={showQr}>
+              {showQr ? "Hide QR code" : "QR code"}
+            </button>
           </div>
+          {showQr && (
+            <div className="flex flex-col items-center gap-2 pt-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
+              <img
+                src={`/u/${saved.username}/qr.svg`}
+                alt={`QR code for ${url.replace(/^https?:\/\//, "")}`}
+                width={208}
+                height={208}
+                className="rounded-2xl bg-white p-2"
+              />
+              <p className="text-xs text-[var(--color-muted)]">
+                Point a phone camera here to open your card.
+              </p>
+            </div>
+          )}
         </div>
       )}
 
