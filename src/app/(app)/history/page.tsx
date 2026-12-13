@@ -17,6 +17,8 @@ type Params = {
   q?: string;
   game?: string;
   member?: string;
+  who?: string;
+  mode?: string;
   from?: string;
   to?: string;
   page?: string;
@@ -37,6 +39,18 @@ export default async function HistoryPage({
   const from = validDate(params.from);
   const to = validDate(params.to);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const people = (params.member ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => /^[a-z0-9]+$/i.test(id))
+    .slice(0, 20);
+  const who = params.who === "won" ? "won" : "";
+  const mode =
+    params.mode === "competitive" ||
+    params.mode === "team" ||
+    params.mode === "coop"
+      ? params.mode
+      : "";
 
   const where: Prisma.GameSessionWhereInput = {
     groupId: group.id,
@@ -49,9 +63,18 @@ export default async function HistoryPage({
           },
         }
       : {}),
-    ...(params.member
-      ? { players: { some: { memberId: params.member } } }
-      : {}),
+    ...(mode === "competitive"
+      ? { outcomeMode: { notIn: ["coop", "team"] } }
+      : mode
+        ? { outcomeMode: mode }
+        : {}),
+    ...(people.length === 0
+      ? {}
+      : who === "won"
+        ? { players: { some: { memberId: { in: people }, isWinner: true } } }
+        : {
+            AND: people.map((id) => ({ players: { some: { memberId: id } } })),
+          }),
     ...(q
       ? {
           OR: [
@@ -72,7 +95,13 @@ export default async function HistoryPage({
     prisma.member.findMany({
       where: { groupId: group.id },
       orderBy: { displayName: "asc" },
-      select: { id: true, displayName: true },
+      select: {
+        id: true,
+        displayName: true,
+        avatarColor: true,
+        isGuest: true,
+        retiredAt: true,
+      },
     }),
     prisma.gameSession.count({ where }),
     prisma.gameSession.findMany({
@@ -89,9 +118,26 @@ export default async function HistoryPage({
   ]);
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // Group this page's games by the night they were played.
+  const nights: { dateKey: string; date: Date; sessions: typeof sessions }[] =
+    [];
+  for (const session of sessions) {
+    const dateKey = format(session.playedAt, "yyyy-MM-dd");
+    const last = nights.at(-1);
+    if (last?.dateKey === dateKey) last.sessions.push(session);
+    else nights.push({ dateKey, date: session.playedAt, sessions: [session] });
+  }
   const pageHref = (n: number) => {
     const sp = new URLSearchParams();
-    for (const key of ["q", "game", "member", "from", "to"] as const) {
+    for (const key of [
+      "q",
+      "game",
+      "member",
+      "who",
+      "mode",
+      "from",
+      "to",
+    ] as const) {
       const v = params[key];
       if (v) sp.set(key, v);
     }
@@ -123,76 +169,120 @@ export default async function HistoryPage({
 
       <HistoryFilters
         games={games}
-        members={members.map((m) => ({ id: m.id, name: m.displayName }))}
+        members={members
+          .filter((m) => !m.retiredAt || people.includes(m.id))
+          .sort((a, b) => Number(a.isGuest) - Number(b.isGuest))
+          .map((m) => ({
+            id: m.id,
+            name: m.displayName,
+            color: m.avatarColor,
+          }))}
         values={{
           q,
           game: params.game ?? "",
-          member: params.member ?? "",
+          member: people.join(","),
+          who,
+          mode,
           from: from ?? "",
           to: to ?? "",
         }}
       />
 
       {sessions.length === 0 ? (
-        <p className="text-[var(--color-muted)]">No games match these filters.</p>
+        <p className="text-[var(--color-muted)]">
+          No games match these filters.
+        </p>
       ) : (
         <>
           <p className="text-sm text-[var(--color-muted)]">
             {total} game{total === 1 ? "" : "s"}
             {pageCount > 1 ? ` · page ${page} of ${pageCount}` : ""}
           </p>
-          <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
-            {sessions.map((session) => {
-              const result = describeResult(session.outcomeMode, session.players);
-              const coopWon = session.players.some((p) => p.isWinner);
-              return (
-                <li key={session.id}>
-                  <Link
-                    href={`/history/${session.id}`}
-                    className="block px-4 py-4 hover:bg-white/[0.04]"
-                  >
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <p className="font-medium text-lg truncate flex items-center gap-2">
-                          <span className="truncate">{session.gameNameSnapshot}</span>
-                          <OutcomeBadge mode={session.outcomeMode} coopWon={coopWon} />
-                        </p>
-                        <p className="text-sm text-[var(--color-muted)]">
-                          {format(session.playedAt, "EEEE, MMM d, yyyy · h:mm a")}
-                        </p>
-                        {result && (
-                          <ResultFaces
-                            className="mt-1"
-                            mode={session.outcomeMode}
-                            teamLabel={winningTeamLabel(session)}
-                            winners={session.players
-                              .filter((p) => p.isWinner)
-                              .map((p) => ({
-                                id: p.memberId,
-                                name: p.memberNameSnapshot,
-                                color: p.member.avatarColor,
-                              }))}
+          {nights.map((night) => (
+            <section key={night.dateKey} className="space-y-2">
+              <h2 className="flex items-baseline justify-between gap-3 px-1">
+                <Link
+                  href={`/nights/${night.dateKey}`}
+                  className="font-semibold hover:text-[var(--color-teal)]"
+                >
+                  {format(night.date, "EEEE, MMM d, yyyy")}
+                </Link>
+                <span className="text-xs text-[var(--color-muted)]">
+                  {night.sessions.length} game
+                  {night.sessions.length === 1 ? "" : "s"}
+                </span>
+              </h2>
+              <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+                {night.sessions.map((session) => {
+                  const result = describeResult(
+                    session.outcomeMode,
+                    session.players,
+                  );
+                  const coopWon = session.players.some((p) => p.isWinner);
+                  return (
+                    <li key={session.id}>
+                      <Link
+                        href={`/history/${session.id}`}
+                        className="block px-4 py-4 hover:bg-white/[0.04]"
+                      >
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="font-medium text-lg truncate flex items-center gap-2">
+                              <span className="truncate">
+                                {session.gameNameSnapshot}
+                              </span>
+                              <OutcomeBadge
+                                mode={session.outcomeMode}
+                                coopWon={coopWon}
+                              />
+                            </p>
+                            <p className="text-sm text-[var(--color-muted)]">
+                              {format(
+                                session.playedAt,
+                                "EEEE, MMM d, yyyy · h:mm a",
+                              )}
+                            </p>
+                            {result && (
+                              <ResultFaces
+                                className="mt-1"
+                                mode={session.outcomeMode}
+                                teamLabel={winningTeamLabel(session)}
+                                winners={session.players
+                                  .filter((p) => p.isWinner)
+                                  .map((p) => ({
+                                    id: p.memberId,
+                                    name: p.memberNameSnapshot,
+                                    color: p.member.avatarColor,
+                                  }))}
+                              />
+                            )}
+                          </div>
+                          <PlayerStack
+                            players={session.players.map((p) => ({
+                              id: p.id,
+                              name: p.memberNameSnapshot,
+                              color: p.member.avatarColor,
+                              isWinner: p.isWinner,
+                            }))}
                           />
-                        )}
-                      </div>
-                      <PlayerStack
-                        players={session.players.map((p) => ({
-                          id: p.id,
-                          name: p.memberNameSnapshot,
-                          color: p.member.avatarColor,
-                          isWinner: p.isWinner,
-                        }))}
-                      />
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
           {pageCount > 1 && (
-            <nav className="flex items-center justify-between text-sm font-semibold" aria-label="Pages">
+            <nav
+              className="flex items-center justify-between text-sm font-semibold"
+              aria-label="Pages"
+            >
               {page > 1 ? (
-                <Link href={pageHref(page - 1)} className="text-[var(--color-teal)]">
+                <Link
+                  href={pageHref(page - 1)}
+                  className="text-[var(--color-teal)]"
+                >
                   ← Newer
                 </Link>
               ) : (
@@ -202,7 +292,10 @@ export default async function HistoryPage({
                 Page {page} of {pageCount}
               </span>
               {page < pageCount ? (
-                <Link href={pageHref(page + 1)} className="text-[var(--color-teal)]">
+                <Link
+                  href={pageHref(page + 1)}
+                  className="text-[var(--color-teal)]"
+                >
                   Older →
                 </Link>
               ) : (

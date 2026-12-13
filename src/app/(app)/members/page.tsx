@@ -1,8 +1,11 @@
-import Link from "next/link";
 import type { Member } from "@/generated/prisma/client";
 import { AddMemberForm } from "@/components/members/add-member-form";
 import { JoinLinkPanel } from "@/components/members/join-link-panel";
-import { Avatar } from "@/components/ui/avatar";
+import { MemberCard } from "@/components/members/member-card";
+import { MemberSortSelect } from "@/components/members/member-sort";
+import { getMemberFavouriteGames } from "@/lib/game-ratings";
+import { parseMemberSort, sortMemberCards } from "@/lib/member-list";
+import { getMemberCardStats, type MemberCardStats } from "@/lib/stats";
 import { prisma } from "@/lib/db";
 import { getActiveInviteLink } from "@/lib/join";
 import { requireGroupAccess } from "@/lib/session";
@@ -15,74 +18,62 @@ function MemberList({
   ownerUserId,
   currentMemberId,
   isOwner,
+  stats,
+  favourites,
 }: {
   members: Member[];
   ownerUserId: string;
   currentMemberId: string;
   isOwner: boolean;
+  stats: Map<string, MemberCardStats>;
+  favourites: Map<string, { name: string; average: number } | null>;
 }) {
   return (
-    <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
-      {members.map((member) => {
-        const retired = Boolean(member.retiredAt);
-        return (
-          <li
-            key={member.id}
-            className={`flex items-center justify-between gap-3 px-4 py-3.5 ${
-              retired ? "opacity-60" : ""
-            }`}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <Avatar name={member.displayName} color={member.avatarColor} />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/players/${member.id}`}
-                    className="font-medium hover:text-[var(--color-teal)]"
-                  >
-                    {member.displayName}
-                  </Link>
-                  {member.isGuest && (
-                    <span className="rounded-full border border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--color-amber)]">
-                      guest
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm text-[var(--color-muted)] truncate">
-                  {memberRoleLabel(member, ownerUserId)}
-                  {member.email ? ` · ${member.email}` : " · no login email"}
-                  {member.userId
-                    ? " · linked"
-                    : member.email
-                      ? " · pending invite"
-                      : ""}
-                  {member.id === currentMemberId ? " · you" : ""}
-                </p>
-              </div>
-            </div>
-            <Link
-              href={`/players/${member.id}`}
-              className="shrink-0 text-sm font-medium text-[var(--color-teal)]"
-            >
-              {isOwner ? "Edit" : "View"}
-            </Link>
-          </li>
-        );
-      })}
+    <ul className="space-y-3">
+      {members.map((member) => (
+        <li key={member.id}>
+          <MemberCard
+            member={member}
+            stats={stats.get(member.id)}
+            favourite={favourites.get(member.id) ?? null}
+            roleLabel={memberRoleLabel(member, ownerUserId)}
+            isYou={member.id === currentMemberId}
+            showAccountInfo={isOwner}
+          />
+        </li>
+      ))}
     </ul>
   );
 }
 
-export default async function MembersPage() {
+export default async function MembersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sort?: string }>;
+}) {
   const { group, membership, isOwner } = await requireGroupAccess();
+  const sort = parseMemberSort((await searchParams).sort);
 
-  const [rawMembers, activeInvite] = await Promise.all([
+  const [rawMembers, activeInvite, stats] = await Promise.all([
     prisma.member.findMany({
       where: { groupId: group.id },
     }),
     isOwner ? getActiveInviteLink(group.id) : Promise.resolve(null),
+    getMemberCardStats(group.id),
   ]);
-  const members = sortMembers(rawMembers, group.ownerUserId);
+  const favourites = new Map(
+    await Promise.all(
+      rawMembers.map(async (m) => {
+        const top = (await getMemberFavouriteGames(m.id))[0];
+        return [m.id, top ? { name: top.name, average: top.average } : null] as const;
+      }),
+    ),
+  );
+  const members = sortMemberCards(
+    sortMembers(rawMembers, group.ownerUserId),
+    sort,
+    (id) => stats.get(id),
+  );
   const regularMembers = members.filter((m) => !m.isGuest);
   const guests = members.filter((m) => m.isGuest);
 
@@ -99,6 +90,9 @@ export default async function MembersPage() {
           Who’s on the roster for this game night group — and who can sign in to
           shared history.
         </p>
+        <div className="mt-4">
+          <MemberSortSelect value={sort} />
+        </div>
       </header>
 
       <section className="space-y-4">
@@ -107,6 +101,8 @@ export default async function MembersPage() {
           ownerUserId={group.ownerUserId}
           currentMemberId={membership.id}
           isOwner={isOwner}
+          stats={stats}
+          favourites={favourites}
         />
       </section>
 
@@ -131,6 +127,8 @@ export default async function MembersPage() {
             ownerUserId={group.ownerUserId}
             currentMemberId={membership.id}
             isOwner={isOwner}
+            stats={stats}
+            favourites={favourites}
           />
         )}
       </section>

@@ -2,13 +2,20 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { Avatar } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
 
 type Option = { id: string; name: string };
+type Person = { id: string; name: string; color: string };
 
 export type HistoryFilterValues = {
   q: string;
   game: string;
+  /** Comma-separated member ids. */
   member: string;
+  /** "" = all of them played; "won" = one of them won. */
+  who: "" | "won";
+  mode: "" | "competitive" | "team" | "coop";
   from: string;
   to: string;
 };
@@ -23,7 +30,7 @@ export function HistoryFilters({
   values,
 }: {
   games: Option[];
-  members: Option[];
+  members: Person[];
   values: HistoryFilterValues;
 }) {
   const router = useRouter();
@@ -58,6 +65,14 @@ export function HistoryFilters({
   }
 
   const hasFilters = Object.values(current).some((v) => v.trim() !== "");
+  const picked = current.member ? current.member.split(",") : [];
+
+  function togglePerson(id: string) {
+    const next = picked.includes(id)
+      ? picked.filter((p) => p !== id)
+      : [...picked, id];
+    apply({ ...current, q, member: next.join(",") });
+  }
 
   return (
     <div
@@ -90,18 +105,22 @@ export function HistoryFilters({
         </select>
       </label>
       <label className="text-sm">
-        <span className="text-[var(--color-muted)]">Player</span>
+        <span className="text-[var(--color-muted)]">Kind of game</span>
         <select
-          value={current.member}
-          onChange={(e) => apply({ ...current, q, member: e.target.value })}
+          value={current.mode}
+          onChange={(e) =>
+            apply({
+              ...current,
+              q,
+              mode: e.target.value as HistoryFilterValues["mode"],
+            })
+          }
           className={fieldClass}
         >
-          <option value="">Everyone</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
+          <option value="">All games</option>
+          <option value="competitive">Head-to-head</option>
+          <option value="team">Teams</option>
+          <option value="coop">Co-op</option>
         </select>
       </label>
       <label className="text-sm">
@@ -122,13 +141,73 @@ export function HistoryFilters({
           className={fieldClass}
         />
       </label>
+      {members.length > 0 && (
+        <div className="sm:col-span-2 lg:col-span-5 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-[var(--color-muted)]">People</span>
+            <select
+              value={current.who}
+              onChange={(e) =>
+                apply({
+                  ...current,
+                  q,
+                  who: e.target.value as HistoryFilterValues["who"],
+                })
+              }
+              className="h-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-panel)] px-2"
+              aria-label="People filter mode"
+            >
+              <option value="">
+                {picked.length > 1 ? "all played" : "played"}
+              </option>
+              <option value="won">
+                {picked.length > 1 ? "one of them won" : "won"}
+              </option>
+            </select>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {members.map((m) => {
+              const on = picked.includes(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => togglePerson(m.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs transition",
+                    on
+                      ? "border-[var(--color-teal)] bg-[var(--color-teal)]/10 font-semibold"
+                      : "border-[var(--color-border)] text-[var(--color-muted)] opacity-80 hover:opacity-100",
+                  )}
+                >
+                  <Avatar
+                    name={m.name}
+                    color={m.color}
+                    className="h-6 w-6 text-[10px]"
+                  />
+                  {m.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {hasFilters && (
         <div className="sm:col-span-2 lg:col-span-5 flex items-center gap-3 text-sm">
           <button
             type="button"
             onClick={() => {
               setQ("");
-              apply({ q: "", game: "", member: "", from: "", to: "" });
+              apply({
+                q: "",
+                game: "",
+                member: "",
+                who: "",
+                mode: "",
+                from: "",
+                to: "",
+              });
             }}
             className="font-semibold text-[var(--color-teal)]"
           >

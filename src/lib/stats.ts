@@ -1192,3 +1192,81 @@ export async function getGroupRecordBook(
     totalGames: sessions.length,
   };
 }
+
+export type MemberCardStats = {
+  played: number;
+  /** Competitive games (co-op excluded), for win rate. */
+  competitive: number;
+  wins: number;
+  winPct: number | null;
+  lastPlayedAt: Date | null;
+  mostPlayed: { gameId: string; name: string; plays: number } | null;
+  skill: number | null;
+  provisional: boolean;
+};
+
+/** At-a-glance numbers for every member of a group, from one query. */
+export async function getMemberCardStats(
+  groupId: string,
+): Promise<Map<string, MemberCardStats>> {
+  const sessions = await prisma.gameSession.findMany({
+    where: { groupId },
+    select: {
+      id: true,
+      gameId: true,
+      gameNameSnapshot: true,
+      outcomeMode: true,
+      playedAt: true,
+      players: {
+        select: { memberId: true, isWinner: true, placement: true, team: true },
+      },
+    },
+    orderBy: [{ playedAt: "asc" }, { createdAt: "asc" }],
+  });
+
+  const { byMember: skill } = computeRatings(
+    sessions.filter((s) => s.outcomeMode !== "coop"),
+  );
+
+  const out = new Map<string, MemberCardStats>();
+  const games = new Map<string, Map<string, { name: string; plays: number }>>();
+  for (const s of sessions) {
+    for (const p of s.players) {
+      const m = out.get(p.memberId) ?? {
+        played: 0,
+        competitive: 0,
+        wins: 0,
+        winPct: null,
+        lastPlayedAt: null,
+        mostPlayed: null,
+        skill: null,
+        provisional: true,
+      };
+      m.played += 1;
+      if (s.outcomeMode !== "coop") {
+        m.competitive += 1;
+        if (p.isWinner) m.wins += 1;
+      }
+      if (!m.lastPlayedAt || s.playedAt > m.lastPlayedAt) m.lastPlayedAt = s.playedAt;
+      out.set(p.memberId, m);
+
+      const g = games.get(p.memberId) ?? new Map();
+      const entry = g.get(s.gameId) ?? { name: s.gameNameSnapshot, plays: 0 };
+      entry.plays += 1;
+      entry.name = s.gameNameSnapshot;
+      g.set(s.gameId, entry);
+      games.set(p.memberId, g);
+    }
+  }
+  for (const [memberId, m] of out) {
+    m.winPct = m.competitive > 0 ? m.wins / m.competitive : null;
+    const top = [...(games.get(memberId)?.entries() ?? [])].sort(
+      (a, b) => b[1].plays - a[1].plays || a[1].name.localeCompare(b[1].name),
+    )[0];
+    m.mostPlayed = top ? { gameId: top[0], name: top[1].name, plays: top[1].plays } : null;
+    const r = skill.get(memberId);
+    m.skill = r ? r.rating : null;
+    m.provisional = r ? r.provisional : true;
+  }
+  return out;
+}

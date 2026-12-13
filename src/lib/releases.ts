@@ -7,6 +7,18 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.16.0",
+    date: "2026-12-12",
+    title: "Members and History, upgraded",
+    highlights: [
+      "Members are full-width cards with each person's Skill, wins, win rate, games played, favourite game, and when they last played.",
+      "Sort members by most wins, highest Skill, best win rate, most games, recently active, or name.",
+      "History groups games by night, with a heading that links to that night's page.",
+      "Filter History by people: tap faces to see games they all played, or games one of them won.",
+      "Filter History by kind of game: head-to-head, teams, or co-op.",
+    ],
+  },
+  {
     version: "0.15.0",
     date: "2026-12-12",
     title: "Faces, not names",
