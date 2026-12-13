@@ -397,9 +397,23 @@ export async function getPlayerStats(memberId: string) {
     .filter((g) => g.played >= 2)
     .sort((a, b) => b.wins / b.played - a.wins / a.played || b.wins - a.wins)
     .slice(0, 5);
+  // Toughest games: lowest win rate with enough plays to mean something,
+  // never repeating one already listed as a best game.
+  const bestIds = new Set(bestGames.map((g) => g.gameId));
+  const worstGames = [...games]
+    .filter((g) => g.played >= 3 && !bestIds.has(g.gameId))
+    .sort((a, b) => a.wins / a.played - b.wins / b.played || b.played - a.played)
+    .slice(0, 3);
 
   return {
     member,
+    worstGames,
+    /** Last 10 competitive results, newest first (for form dots). */
+    form: participations.slice(0, 10).map((p) => ({
+      sessionId: p.session.id,
+      gameName: p.session.gameNameSnapshot,
+      isWinner: p.isWinner,
+    })),
     played,
     wins,
     winPct: played === 0 ? 0 : wins / played,

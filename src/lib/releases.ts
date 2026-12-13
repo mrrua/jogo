@@ -7,6 +7,19 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.17.0",
+    date: "2026-12-13",
+    title: "Your player profile",
+    highlights: [
+      "Share your player card: pick a username to get a public page at /u/yourname, with a preview image for chats and a Download image button.",
+      "Choose what your card shows (Skill, win rate, favourite games, top rival), make it private anytime, and your username stays yours.",
+      "Player pages show head to head against everyone, with your own record first.",
+      "Recent form as win/loss dots and a top rival line at the top of each player page.",
+      "Toughest games: the games a player wins least, next to their best games.",
+      "Settings links straight to your own profile.",
+    ],
+  },
+  {
     version: "0.16.0",
     date: "2026-12-12",
     title: "Members and History, upgraded",

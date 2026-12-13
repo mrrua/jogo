@@ -123,6 +123,14 @@ model Member {
   retiredAt   DateTime?
   /// Opt-out of "rate this game" emails after each play.
   ratingEmailsOff Boolean @default(false)
+  /// Public player card at /u/<publicUsername>, chosen by the player.
+  /// Lowercase; kept when the card is turned off so the name stays theirs.
+  publicUsername       String?  @unique @db.VarChar(24)
+  publicProfile        Boolean  @default(false)
+  publicShowSkill      Boolean  @default(true)
+  publicShowWinRate    Boolean  @default(true)
+  publicShowFavourites Boolean  @default(true)
+  publicShowRival      Boolean  @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

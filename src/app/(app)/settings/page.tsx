@@ -68,6 +68,21 @@ export default async function SettingsPage() {
         <SignOutButton />
       </header>
 
+      <Link
+        href={`/players/${membership.id}`}
+        className="flex items-center justify-between gap-3 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] px-5 py-4 hover:border-[var(--color-teal)]/50"
+      >
+        <span>
+          <span className="block font-semibold">Your player profile</span>
+          <span className="block text-sm text-[var(--color-muted)]">
+            {membership.publicProfile && membership.publicUsername
+              ? `Your card is public at /u/${membership.publicUsername}`
+              : "See your stats, and share your player card with a username"}
+          </span>
+        </span>
+        <span className="font-bold text-[var(--color-teal)]">→</span>
+      </Link>
+
       <section className="neon-panel rounded-3xl p-5 sm:p-6 space-y-4">
         <div>
           <h2 className="font-[family-name:var(--font-display)] text-2xl">

@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { EditMemberForm } from "@/components/members/edit-member-form";
 import { Avatar } from "@/components/ui/avatar";
+import { FormDots } from "@/components/players/form-dots";
+import { HeadToHeadList } from "@/components/players/head-to-head-list";
+import { ShareCardPanel } from "@/components/players/share-card-panel";
 import { cookies } from "next/headers";
 import { getMemberAchievements } from "@/lib/achievements";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
@@ -34,16 +37,22 @@ export default async function PlayerPage({
   );
   const [achievements, h2hRows, favourites] = await Promise.all([
     getMemberAchievements(stats.member.id),
-    viewingSelf
-      ? Promise.resolve([])
-      : getHeadToHead(group.id, membership.id, {
-          // Always include the guest being viewed
-          includeGuests: includeGuests || stats.member.isGuest,
-          againstMemberId: stats.member.id,
-        }),
+    // Everyone this player has faced, from their side of the table.
+    getHeadToHead(group.id, stats.member.id, { includeGuests }),
     getMemberFavouriteGames(stats.member.id),
   ]);
-  const h2h = h2hRows[0] ?? null;
+  // Viewer always sees their own row, even when they're a guest.
+  const h2hAll =
+    !viewingSelf && !h2hRows.some((r) => r.memberId === membership.id)
+      ? [
+          ...h2hRows,
+          ...(await getHeadToHead(group.id, stats.member.id, {
+            includeGuests: true,
+            againstMemberId: membership.id,
+          })),
+        ]
+      : h2hRows;
+  const rival = h2hRows[0] ?? null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -73,6 +82,27 @@ export default async function PlayerPage({
               {retired ? " · retired" : ""}
               {stats.member.isGuest ? " · guest" : ""}
             </p>
+            {stats.form.length > 0 && (
+              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--color-muted)]">
+                <span className="inline-flex items-center gap-2">
+                  Form <FormDots results={stats.form} />
+                </span>
+                {rival && (
+                  <span>
+                    Top rival:{" "}
+                    <Link
+                      href={`/players/${rival.memberId}`}
+                      className="font-semibold text-[var(--color-ink)] hover:text-[var(--color-teal)]"
+                    >
+                      {rival.displayName}
+                    </Link>{" "}
+                    <span className="tabular-nums">
+                      {rival.yourWins}–{rival.theirWins}
+                    </span>
+                  </span>
+                )}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -162,33 +192,39 @@ export default async function PlayerPage({
         </section>
       )}
 
-      {!viewingSelf && (
-        <section className="neon-panel rounded-3xl p-5">
-          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3 text-[var(--color-cyan)]">
-            vs you
+      {viewingSelf && stats.member.userId && !retired && (
+        <ShareCardPanel
+          origin={(
+            process.env.NEXT_PUBLIC_APP_URL ??
+            process.env.BETTER_AUTH_URL ??
+            ""
+          ).replace(/\/$/, "")}
+          initial={{
+            memberId: stats.member.id,
+            enabled: stats.member.publicProfile,
+            username: stats.member.publicUsername ?? "",
+            showSkill: stats.member.publicShowSkill,
+            showWinRate: stats.member.publicShowWinRate,
+            showFavourites: stats.member.publicShowFavourites,
+            showRival: stats.member.publicShowRival,
+          }}
+        />
+      )}
+
+      {h2hAll.length > 0 && (
+        <section>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-1">
+            Head to head
           </h2>
-          {h2h ? (
-            <div className="flex items-end justify-between gap-3">
-              <p className="font-[family-name:var(--font-display)] text-3xl">
-                <span className="text-[var(--color-teal)]">
-                  You {h2h.yourWins}
-                </span>
-                <span className="text-[var(--color-muted)] font-sans text-xl">
-                  {" – "}
-                </span>
-                <span className="text-[var(--color-amber)]">
-                  {h2h.theirWins} {stats.member.displayName}
-                </span>
-              </p>
-              <p className="text-sm text-[var(--color-muted)]">
-                {h2h.meetings} shared game{h2h.meetings === 1 ? "" : "s"}
-              </p>
-            </div>
-          ) : (
-            <p className="text-[var(--color-muted)]">
-              You haven’t played together yet.
-            </p>
-          )}
+          <p className="mb-3 text-sm text-[var(--color-muted)]">
+            {stats.member.displayName}&apos;s wins first, in head-to-head games they
+            both played. Teammates don&apos;t count.
+          </p>
+          <HeadToHeadList
+            name={stats.member.displayName}
+            rows={h2hAll}
+            viewerMemberId={membership.id}
+          />
         </section>
       )}
 
@@ -299,6 +335,29 @@ export default async function PlayerPage({
           </ul>
         )}
       </section>
+
+      {stats.worstGames.length > 0 && (
+        <section>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
+            Toughest games
+          </h2>
+          <ul className="space-y-2">
+            {stats.worstGames.map((game) => (
+              <li key={game.gameId}>
+                <Link
+                  href={`/games/${game.gameId}`}
+                  className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3 hover:border-[var(--color-teal)]/50"
+                >
+                  <span className="font-medium">{game.name}</span>
+                  <span className="text-sm text-[var(--color-muted)]">
+                    {formatWinPct(game.wins, game.played)} · {game.wins}/{game.played} wins
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
