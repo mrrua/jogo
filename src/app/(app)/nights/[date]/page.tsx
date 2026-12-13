@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { OutcomeBadge } from "@/components/history/outcome-badge";
-import { describeResult } from "@/lib/outcome";
+import { describeResult, winningTeamLabel } from "@/lib/outcome";
+import { ResultFaces } from "@/components/ui/winner-faces";
 import { notFound } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { PlayerStack } from "@/components/history/player-stack";
@@ -79,15 +80,21 @@ export default async function NightPage({
                       </p>
                       <p className="text-sm text-[var(--color-muted)]">
                         {format(session.playedAt, "h:mm a")}
-                        {result && session.outcomeMode !== "coop" ? (
-                          <>
-                            {" · "}
-                            <span className="text-[var(--color-amber)] font-semibold">
-                              {result}
-                            </span>
-                          </>
-                        ) : null}
                       </p>
+                      {result && session.outcomeMode !== "coop" ? (
+                        <ResultFaces
+                          className="mt-1"
+                          mode={session.outcomeMode}
+                          teamLabel={winningTeamLabel(session)}
+                          winners={session.players
+                            .filter((p) => p.isWinner)
+                            .map((p) => ({
+                              id: p.memberId,
+                              name: p.memberNameSnapshot,
+                              color: p.member.avatarColor,
+                            }))}
+                        />
+                      ) : null}
                       {session.highlightNote ? (
                         <p className="mt-2 text-sm text-[var(--color-ink-soft)] line-clamp-2">
                           {session.highlightNote}

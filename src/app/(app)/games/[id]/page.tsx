@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { describeResult } from "@/lib/outcome";
+import { describeResult, winningTeamLabel } from "@/lib/outcome";
+import { ResultFaces } from "@/components/ui/winner-faces";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { Avatar } from "@/components/ui/avatar";
@@ -361,9 +362,21 @@ export default async function GameDetailPage({
                       <p className="font-medium">
                         {format(session.playedAt, "MMM d, yyyy")}
                       </p>
-                      <p className="text-sm text-[var(--color-muted)]">
+                      <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
                         {session.players.length} players
-                        {result ? ` · ${result}` : ""}
+                        {result && (
+                          <ResultFaces
+                            mode={session.outcomeMode}
+                            teamLabel={winningTeamLabel(session)}
+                            winners={session.players
+                              .filter((p) => p.isWinner)
+                              .map((p) => ({
+                                id: p.memberId,
+                                name: p.memberNameSnapshot,
+                                color: colorById.get(p.memberId) ?? "#39ff14",
+                              }))}
+                          />
+                        )}
                       </p>
                     </div>
                     <span className="text-sm font-medium text-[var(--color-teal)]">

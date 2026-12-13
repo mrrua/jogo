@@ -2,6 +2,7 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { formatGameRating } from "@/lib/game-rating-math";
 import type { GameSummary } from "@/lib/stats";
+import { Faces } from "@/components/ui/winner-faces";
 
 type CardGame = {
   id: string;
@@ -29,10 +30,13 @@ export function GameCard({
   game,
   summary,
   myRating,
+  colors,
 }: {
   game: CardGame;
   summary: GameSummary | null;
   myRating: number | null;
+  /** Avatar color by member id. */
+  colors: Map<string, string>;
 }) {
   const facts = [
     game.category,
@@ -48,13 +52,11 @@ export function GameCard({
 
   const played = summary?.timesPlayed ?? 0;
   const winners = summary?.topWinners ?? [];
-  const bottom =
-    played === 0
-      ? "Not played yet"
-      : winners.length > 0
-        ? `Top winner${winners.length > 1 ? "s" : ""}: ${winners.map((w) => w.name).join(" · ")} (${winners[0]!.wins})`
-        : "No winner yet";
-
+  const face = (p: { memberId: string; name: string }) => ({
+    id: p.memberId,
+    name: p.name,
+    color: colors.get(p.memberId) ?? "#39ff14",
+  });
   return (
     <div className="relative flex h-28 items-center gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3 pr-3 transition hover:border-[var(--color-teal)]/50">
       <div className="flex h-full aspect-square shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-sand-deep)]">
@@ -81,7 +83,33 @@ export function GameCard({
           </Link>
         </p>
         <p className="truncate text-sm text-[var(--color-teal)]">{facts.join(" · ")}</p>
-        <p className="truncate text-sm text-[var(--color-muted)]">{bottom}</p>
+        {played === 0 ? (
+          <p className="truncate text-sm text-[var(--color-muted)]">Not played yet</p>
+        ) : (
+          <div className="flex h-6 items-center gap-3 overflow-hidden text-xs text-[var(--color-muted)]">
+            {winners.length > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-1.5">
+                <span aria-hidden>👑</span>
+                <Faces people={winners.map(face)} max={3} label="Top winner" />
+                <span className="tabular-nums">
+                  {winners[0]!.wins} win{winners[0]!.wins === 1 ? "" : "s"}
+                </span>
+              </span>
+            ) : (
+              <span className="shrink-0">No winner yet</span>
+            )}
+            {(summary?.players.length ?? 0) > 0 && (
+              <span className="inline-flex min-w-0 items-center gap-1.5 border-l border-[var(--color-border)] pl-3">
+                <span className="hidden sm:inline">Played by</span>
+                <Faces
+                  people={summary!.players.map(face)}
+                  max={5}
+                  label="Played by"
+                />
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="hidden sm:flex w-28 shrink-0 flex-col items-end gap-1 text-right text-sm">

@@ -2,6 +2,8 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
 import {
   GAME_SORTS,
   PLAY_TIMES,
@@ -17,10 +19,12 @@ export function GamesFilters({
   values,
   categories,
   shownCount,
+  members,
 }: {
   values: GameFilterValues;
   categories: string[];
   shownCount: number;
+  members: { id: string; name: string; color: string }[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -56,7 +60,18 @@ export function GamesFilters({
   }
 
   const filtered =
-    current.q || current.category || current.players || current.coop || current.time;
+    current.q ||
+    current.category ||
+    current.players ||
+    current.coop ||
+    current.time ||
+    current.people;
+  const picked = current.people ? current.people.split(",") : [];
+
+  function togglePerson(id: string) {
+    const next = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id];
+    apply({ ...current, q, people: next.join(",") });
+  }
 
   return (
     <div
@@ -147,6 +162,56 @@ export function GamesFilters({
           ))}
         </select>
       </label>
+      {members.length > 0 && (
+        <div className="col-span-2 lg:col-span-7 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-[var(--color-muted)]">People</span>
+            <select
+              value={current.peopleMode}
+              onChange={(e) =>
+                apply({
+                  ...current,
+                  q,
+                  peopleMode: e.target.value as GameFilterValues["peopleMode"],
+                })
+              }
+              className="h-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-panel)] px-2"
+              aria-label="People filter mode"
+            >
+              <option value="">have all played</option>
+              <option value="new">have never played</option>
+            </select>
+            {picked.length === 0 && (
+              <span className="text-xs text-[var(--color-muted)]">
+                Tap people to filter, e.g. who&apos;s here tonight.
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {members.map((m) => {
+              const on = picked.includes(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => togglePerson(m.id)}
+                  title={m.name}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs transition",
+                    on
+                      ? "border-[var(--color-teal)] bg-[var(--color-teal)]/10 font-semibold"
+                      : "border-[var(--color-border)] text-[var(--color-muted)] opacity-80 hover:opacity-100",
+                  )}
+                >
+                  <Avatar name={m.name} color={m.color} className="h-6 w-6 text-[10px]" />
+                  {m.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="col-span-2 lg:col-span-7 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <label className="inline-flex items-center gap-2 cursor-pointer">
           <input
@@ -165,7 +230,16 @@ export function GamesFilters({
             type="button"
             onClick={() => {
               setQ("");
-              apply({ ...current, q: "", category: "", players: "", coop: "", time: "" });
+              apply({
+                ...current,
+                q: "",
+                category: "",
+                players: "",
+                coop: "",
+                time: "",
+                people: "",
+                peopleMode: "",
+              });
             }}
             className="font-semibold text-[var(--color-teal)]"
           >

@@ -19,6 +19,8 @@ import { competitionRank, rankLabel } from "@/lib/ranking";
 import { requireGroupAccess } from "@/lib/session";
 import { getGroupDashboardStats, MIN_GAMES_FOR_WIN_PCT } from "@/lib/stats";
 import { formatWinPct } from "@/lib/utils";
+import { ResultFaces } from "@/components/ui/winner-faces";
+import { teamLabel } from "@/lib/outcome";
 
 export const metadata = { title: "Dashboard" };
 
@@ -375,16 +377,21 @@ export default async function DashboardPage() {
                         coopWon={session.coopWon}
                       />
                     </p>
-                    <p className="text-sm text-[var(--color-muted)] truncate">
-                      {format(session.playedAt, "MMM d · h:mm a")}
-                      {session.winnerName && session.outcomeMode !== "coop" ? (
-                        <>
-                          {" · "}
-                          <span className="text-[var(--color-amber)]">
-                            {session.winnerName}
-                          </span>
-                        </>
-                      ) : null}
+                    <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+                      <span className="truncate">
+                        {format(session.playedAt, "MMM d · h:mm a")}
+                      </span>
+                      {session.outcomeMode !== "coop" && (
+                        <ResultFaces
+                          mode={session.outcomeMode}
+                          winners={session.winners}
+                          teamLabel={
+                            session.winningTeam != null
+                              ? teamLabel(session.winningTeam)
+                              : null
+                          }
+                        />
+                      )}
                     </p>
                   </div>
                   <span className="text-[var(--color-teal)] text-lg font-bold">

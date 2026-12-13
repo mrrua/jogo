@@ -249,3 +249,13 @@ export function describeResult(
   }
   return `${joined} won`;
 }
+
+/** "Team 2" for a team game's winning team, else null. */
+export function winningTeamLabel(session: {
+  outcomeMode: string;
+  players: { isWinner: boolean; team?: number | null }[];
+}) {
+  if (session.outcomeMode !== "team") return null;
+  const team = session.players.find((p) => p.isWinner)?.team;
+  return team != null ? teamLabel(team) : null;
+}

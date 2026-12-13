@@ -22,6 +22,10 @@ export type GameFilterValues = {
   time: "" | "short" | "medium" | "long";
   sort: GameSort;
   view: "" | "compact";
+  /** Comma-separated member ids. */
+  people: string;
+  /** "" = games all of them have played; "new" = games none of them have. */
+  peopleMode: "" | "new";
 };
 
 export const PLAY_TIMES = {
@@ -45,6 +49,12 @@ export function parseGameFilters(params: Record<string, string | undefined>): Ga
         : "",
     sort,
     view: params.view === "compact" ? "compact" : "",
+    people: (params.people ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => /^[a-z0-9]+$/i.test(id))
+      .join(","),
+    peopleMode: params.peopleMode === "new" ? "new" : "",
   };
 }
 
@@ -89,15 +99,26 @@ export function filterAndSortGames<T extends ListGame>(
     plays: (id: string) => number;
     lastPlayed: (id: string) => Date | null;
     myRating: (id: string) => number | null;
+    /** Member ids who have played the game (in this group). */
+    playedBy?: (id: string) => Set<string>;
   },
 ): T[] {
   const n = Number(values.players);
+  const people = values.people ? values.people.split(",") : [];
+  const fitsPeople = (id: string) => {
+    if (people.length === 0 || !ctx.playedBy) return true;
+    const who = ctx.playedBy(id);
+    return values.peopleMode === "new"
+      ? people.every((m) => !who.has(m))
+      : people.every((m) => who.has(m));
+  };
   const list = games.filter(
     (g) =>
       (!values.category || g.category === values.category) &&
       (!values.players || fitsPlayers(g, n)) &&
       (!values.coop || g.isCooperative === true) &&
-      (!values.time || fitsPlayTime(g, values.time)),
+      (!values.time || fitsPlayTime(g, values.time)) &&
+      fitsPeople(g.id),
   );
 
   // Missing values sort last, whatever the direction.

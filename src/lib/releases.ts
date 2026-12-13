@@ -7,6 +7,16 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.15.0",
+    date: "2026-12-12",
+    title: "Faces, not names",
+    highlights: [
+      "Winners show as people's colored circles with a 👑 on Games, History, game nights, game pages, and the Scoreboard. Hover a circle for the name.",
+      "Each game card shows who has played it, most plays first, so you can see whose game it is at a glance.",
+      "Filter games by people: tap who's here to see games they've all played, or switch to games none of them have played yet.",
+    ],
+  },
+  {
     version: "0.14.0",
     date: "2026-12-12",
     title: "A better Games page",

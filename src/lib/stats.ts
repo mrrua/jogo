@@ -62,6 +62,8 @@ export type GroupDashboardStats = {
     outcomeMode: string;
     coopWon: boolean;
     winnerName: string | null;
+    winners: { id: string; name: string; color: string }[];
+    winningTeam: number | null;
   }[];
   ratings: (MemberRating & { displayName: string; avatarColor: string })[];
   teamCoop: TeamAndCoopStats;
@@ -269,6 +271,17 @@ export async function getGroupDashboardStats(
     outcomeMode: session.outcomeMode,
     coopWon: session.players.some((p) => p.isWinner),
     winnerName: describeResult(session.outcomeMode, session.players),
+    winners: session.players
+      .filter((p) => p.isWinner)
+      .map((p) => ({
+        id: p.memberId,
+        name: p.memberNameSnapshot,
+        color: memberColor.get(p.memberId) ?? "#39ff14",
+      })),
+    winningTeam:
+      session.outcomeMode === "team"
+        ? (session.players.find((p) => p.isWinner)?.team ?? null)
+        : null,
   }));
 
   const oldestFirst = [...sessions].reverse();
@@ -502,6 +515,8 @@ export async function getGameStats(groupId: string, gameId: string) {
 export type GameSummary = {
   timesPlayed: number;
   lastPlayedAt: Date | null;
+  /** Everyone in the group who has played it, most plays first. */
+  players: { memberId: string; name: string; plays: number }[];
   topWinners: { memberId: string; name: string; wins: number }[];
 };
 
@@ -512,7 +527,7 @@ export type GameSummary = {
 export async function getGroupGameSummaries(
   groupId: string,
 ): Promise<Map<string, GameSummary>> {
-  const [counts, winners] = await Promise.all([
+  const [counts, winners, seats] = await Promise.all([
     prisma.gameSession.groupBy({
       by: ["gameId"],
       where: { groupId },
@@ -530,7 +545,24 @@ export async function getGroupGameSummaries(
         session: { select: { gameId: true } },
       },
     }),
+    prisma.gameSessionPlayer.findMany({
+      where: { session: { groupId } },
+      select: {
+        memberId: true,
+        member: { select: { displayName: true } },
+        session: { select: { gameId: true } },
+      },
+    }),
   ]);
+
+  const playersByGame = new Map<string, Map<string, { name: string; plays: number }>>();
+  for (const seat of seats) {
+    const gameMap = playersByGame.get(seat.session.gameId) ?? new Map();
+    const entry = gameMap.get(seat.memberId) ?? { name: seat.member.displayName, plays: 0 };
+    entry.plays += 1;
+    gameMap.set(seat.memberId, entry);
+    playersByGame.set(seat.session.gameId, gameMap);
+  }
 
   const winsByGame = new Map<
     string,
@@ -556,6 +588,9 @@ export async function getGroupGameSummaries(
     result.set(row.gameId, {
       timesPlayed: row._count._all,
       lastPlayedAt: row._max.playedAt ?? null,
+      players: [...(playersByGame.get(row.gameId)?.entries() ?? [])]
+        .map(([memberId, v]) => ({ memberId, name: v.name, plays: v.plays }))
+        .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name)),
       topWinners: top === 0 ? [] : ranked.filter((r) => r.wins === top),
     });
   }

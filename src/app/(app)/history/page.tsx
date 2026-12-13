@@ -4,7 +4,8 @@ import { HistoryFilters } from "@/components/history/history-filters";
 import { OutcomeBadge } from "@/components/history/outcome-badge";
 import { PlayerStack } from "@/components/history/player-stack";
 import { prisma } from "@/lib/db";
-import { describeResult } from "@/lib/outcome";
+import { describeResult, winningTeamLabel } from "@/lib/outcome";
+import { ResultFaces } from "@/components/ui/winner-faces";
 import { requireGroupAccess } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -160,9 +161,18 @@ export default async function HistoryPage({
                           {format(session.playedAt, "EEEE, MMM d, yyyy · h:mm a")}
                         </p>
                         {result && (
-                          <p className="mt-1 text-sm font-semibold text-[var(--color-amber)] truncate">
-                            {result}
-                          </p>
+                          <ResultFaces
+                            className="mt-1"
+                            mode={session.outcomeMode}
+                            teamLabel={winningTeamLabel(session)}
+                            winners={session.players
+                              .filter((p) => p.isWinner)
+                              .map((p) => ({
+                                id: p.memberId,
+                                name: p.memberNameSnapshot,
+                                color: p.member.avatarColor,
+                              }))}
+                          />
                         )}
                       </div>
                       <PlayerStack

@@ -28,11 +28,23 @@ export default async function GamesPage({
   const q = filters.q.toLowerCase();
   const showAll = filters.show === "all";
 
-  const [statsMap, duplicates, myRatings] = await Promise.all([
+  const [statsMap, duplicates, myRatings, members] = await Promise.all([
     getGroupGameSummaries(group.id),
     isOwner ? getGroupDuplicateSuggestions(group.id) : Promise.resolve([]),
     getMemberFavouriteGames(membership.id),
+    prisma.member.findMany({
+      where: { groupId: group.id },
+      select: {
+        id: true,
+        avatarColor: true,
+        displayName: true,
+        retiredAt: true,
+        isGuest: true,
+      },
+      orderBy: { displayName: "asc" },
+    }),
   ]);
+  const colors = new Map(members.map((m) => [m.id, m.avatarColor]));
   const myRatingById = new Map(myRatings.map((r) => [r.gameId, r.average]));
 
   const scope = showAll
@@ -49,7 +61,14 @@ export default async function GamesPage({
     plays: (id) => statsMap.get(id)?.timesPlayed ?? 0,
     lastPlayed: (id) => statsMap.get(id)?.lastPlayedAt ?? null,
     myRating: (id) => myRatingById.get(id) ?? null,
+    playedBy: (id) =>
+      new Set(statsMap.get(id)?.players.map((p) => p.memberId) ?? []),
   });
+  // Current members first, guests after; retired players aren't offered.
+  const filterMembers = members
+    .filter((m) => !m.retiredAt)
+    .sort((a, b) => Number(a.isGuest) - Number(b.isGuest))
+    .map((m) => ({ id: m.id, name: m.displayName, color: m.avatarColor }));
   const categories = [
     ...new Set([...GAME_CATEGORIES, ...games.map((g) => g.category)]),
   ];
@@ -210,6 +229,7 @@ export default async function GamesPage({
         values={filters}
         categories={categories}
         shownCount={visibleGames.length}
+        members={filterMembers}
       />
 
       {visibleGames.length === 0 ? (
@@ -243,6 +263,7 @@ export default async function GamesPage({
                 game={game}
                 summary={statsMap.get(game.id) ?? null}
                 myRating={myRatingById.get(game.id) ?? null}
+                colors={colors}
               />
             </li>
           ))}
