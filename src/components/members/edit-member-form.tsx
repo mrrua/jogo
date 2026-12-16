@@ -229,7 +229,7 @@ export function EditMemberForm({
           <p className="text-sm text-[var(--color-muted)]">
             {isCoOwner
               ? "Co-owner — can manage members and edit/delete game results."
-              : "Member — can record games, but not edit or delete them."}
+              : "Member — can record games and edit or delete their own game results for 15 minutes."}
           </p>
           <div className="flex flex-wrap gap-2">
             {isRegularMember && (
