@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { updateSessionHighlightAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormError } from "@/components/ui/form-message";
+import { PhotoInput } from "@/components/play/photo-input";
 
 export function SessionHighlight({
   sessionId,
@@ -24,12 +24,14 @@ export function SessionHighlight({
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const hasContent = Boolean(note || imageKey);
 
   if (!hasContent && !canEdit) return null;
 
   return (
-    <section className="rounded-3xl border border-[var(--color-amber)]/30 bg-[var(--color-panel)] overflow-hidden">
+    <section id="highlight" className="scroll-mt-20 rounded-3xl border border-[var(--color-amber)]/30 bg-[var(--color-panel)] overflow-hidden">
       <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between gap-3">
         <h2 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-amber)]">
           Highlight
@@ -37,7 +39,7 @@ export function SessionHighlight({
         {canEdit && !editing && (
           <button
             type="button"
-            className="text-sm font-semibold text-[var(--color-teal)]"
+            className="-my-2 min-h-11 px-2 text-sm font-semibold text-[var(--color-teal)]"
             onClick={() => setEditing(true)}
           >
             {hasContent ? "Edit" : "Add"}
@@ -74,17 +76,23 @@ export function SessionHighlight({
             e.preventDefault();
             setError(null);
             const formData = new FormData(e.currentTarget);
+            if (photo) formData.set("highlightImage", photo);
             startTransition(async () => {
-              const result = await updateSessionHighlightAction(
-                sessionId,
-                formData,
-              );
-              if (result?.error) {
-                setError(result.error);
-                return;
+              try {
+                const result = await updateSessionHighlightAction(
+                  sessionId,
+                  formData,
+                );
+                if (result?.error) {
+                  setError(result.error);
+                  return;
+                }
+                setPhoto(null);
+                setEditing(false);
+                router.refresh();
+              } catch {
+                setError("Couldn’t save. Check your connection and try again.");
               }
-              setEditing(false);
-              router.refresh();
             });
           }}
         >
@@ -96,15 +104,12 @@ export function SessionHighlight({
               defaultValue={note ?? ""}
             />
           </div>
-          <div>
-            <Label htmlFor="highlightImage">Photo</Label>
-            <Input
-              id="highlightImage"
-              name="highlightImage"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-            />
-          </div>
+          <PhotoInput
+            id="highlightImage"
+            photo={photo}
+            onChange={setPhoto}
+            onBusyChange={setPhotoBusy}
+          />
           {imageKey && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="removeImage" value="1" />
@@ -113,14 +118,17 @@ export function SessionHighlight({
           )}
           <FormError>{error}</FormError>
           <div className="flex gap-2">
-            <Button type="submit" disabled={pending} size="sm">
+            <Button type="submit" disabled={pending || photoBusy} size="sm">
               {pending ? "Saving…" : "Save highlight"}
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                setPhoto(null);
+                setEditing(false);
+              }}
             >
               Cancel
             </Button>

@@ -13,7 +13,7 @@ export default async function PlayPage({
 }: {
   searchParams: Promise<{ again?: string; keep?: string; game?: string }>;
 }) {
-  const { group } = await requireGroupAccess();
+  const { group, session } = await requireGroupAccess();
   const { again, keep, game: startGame } = await searchParams;
 
   // "Play again": start from a previous game's players, mode and teams.
@@ -55,6 +55,7 @@ export default async function PlayPage({
     }
   }
 
+  const startKey = again ? `${again}-${keep ?? "game"}` : (startGame ?? "new");
   const activeIds = new Set(members.map((m) => m.id));
   const keepGame = keep !== "players";
   const preset = previous
@@ -88,7 +89,7 @@ export default async function PlayPage({
             ? keepGame
               ? `Another round of ${previous.gameNameSnapshot} with the same players. Change anything before saving.`
               : "Same players — pick tonight’s next game."
-            : "Log tonight or a past night — pick the game, who played, and how you crowned a winner."}
+            : "Log tonight or a past night — pick the game, who played, and who won."}
         </p>
       </header>
 
@@ -117,7 +118,9 @@ export default async function PlayPage({
           quickPickGames={quickPickGames}
           bggEnabled={isBggConfigured()}
           preset={preset}
-          key={again ? `${again}-${keep ?? "game"}` : (startGame ?? "new")}
+          key={startKey}
+          startKey={startKey}
+          draftKey={`${session.user.id}:${group.id}`}
           lastOutcomeByGame={lastOutcomeByGame}
           members={members.map((m) => ({
             id: m.id,

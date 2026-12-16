@@ -57,9 +57,9 @@ export default async function EditSessionPage({
       <div>
         <Link
           href={`/history/${id}`}
-          className="text-sm font-medium text-[var(--color-teal)]"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
-          ← Back to session
+          ← Back to the game
         </Link>
         <h1 className="mt-3 font-[family-name:var(--font-display)] text-4xl tracking-tight">
           Edit results
@@ -87,6 +87,7 @@ export default async function EditSessionPage({
           playedAt: toLocalInputValue(gameSession.playedAt),
           notes: gameSession.notes ?? "",
           highlightNote: gameSession.highlightNote ?? "",
+          hasPhoto: gameSession.highlightImageKey != null,
           outcomeMode: isOutcomeMode(gameSession.outcomeMode)
             ? gameSession.outcomeMode
             : "winner",

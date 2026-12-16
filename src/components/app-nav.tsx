@@ -5,13 +5,14 @@ import { usePathname } from "next/navigation";
 import { GroupSwitcher } from "@/components/nav/group-switcher";
 import { cn } from "@/lib/utils";
 
+// One 24px line-icon set: 1.75 stroke, round joins.
 const links = [
-  { href: "/dashboard", label: "Home" },
-  { href: "/play", label: "Play" },
-  { href: "/history", label: "History" },
-  { href: "/games", label: "Games" },
-  { href: "/reports", label: "Reports" },
-  { href: "/members", label: "Members" },
+  { href: "/dashboard", label: "Home", icon: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" },
+  { href: "/play", label: "Play", icon: "M12 5v14M5 12h14" },
+  { href: "/history", label: "History", icon: "M12 4a8 8 0 1 1-7.4 5M4 4v5h5M12 8v4l3 2" },
+  { href: "/games", label: "Games", icon: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" },
+  { href: "/reports", label: "Reports", icon: "M5 20v-8M12 20V4M19 20v-5" },
+  { href: "/members", label: "Members", icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M17.5 14.8c2.1.7 3.5 2.6 3.5 5.2" },
 ];
 
 const desktopExtra = [{ href: "/settings", label: "Settings" }];
@@ -45,11 +46,14 @@ export function AppNav({
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "rounded-lg px-3 py-2 text-sm font-semibold transition",
+                    "inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold transition",
                     active
                       ? "bg-[var(--color-teal)] text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
-                      : "text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)] hover:bg-black/[0.04]",
+                      : link.href === "/play"
+                        ? "border border-[var(--color-teal)] text-[var(--color-teal)] hover:bg-[var(--color-teal)]/10"
+                        : "text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)] hover:bg-black/[0.04]",
                   )}
                 >
                   {link.label}
@@ -60,7 +64,7 @@ export function AppNav({
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/settings"
-              className="md:hidden text-sm font-semibold text-[var(--color-cyan)]"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-cyan)] md:hidden"
             >
               Settings
             </Link>
@@ -74,29 +78,47 @@ export function AppNav({
       </header>
 
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-sand)]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-6">
+        <div className="grid h-15 grid-cols-6">
           {links.map((link) => {
             const active =
               pathname === link.href || pathname.startsWith(`${link.href}/`);
+            const play = link.href === "/play";
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-semibold",
-                  active
+                  "flex flex-col items-center justify-center gap-0.5 text-xs font-semibold tracking-tight",
+                  active || play
                     ? "text-[var(--color-teal)]"
-                    : "text-[var(--color-muted)]",
+                    : "text-[var(--color-ink-soft)]",
                 )}
               >
                 <span
                   className={cn(
-                    "h-1.5 w-1.5 rounded-full mb-0.5",
-                    active
-                      ? "bg-[var(--color-amber)] shadow-[var(--glow-pink)]"
-                      : "bg-transparent",
+                    "flex h-7 items-center justify-center rounded-full",
+                    play
+                      ? "w-12 bg-[var(--color-teal)] text-[var(--color-on-primary)]"
+                      : active
+                        ? "w-12 bg-[var(--color-teal)]/15"
+                        : "w-12",
                   )}
-                />
+                >
+                  <svg
+                    aria-hidden
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={play ? 2.5 : 1.75}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d={link.icon} />
+                  </svg>
+                </span>
                 {link.label}
               </Link>
             );

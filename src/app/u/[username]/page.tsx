@@ -135,7 +135,7 @@ export default async function PublicPlayerCardPage({ params }: Props) {
             <span className="text-[var(--color-muted)]">Top rival</span>
             <span className="inline-flex items-center gap-2 font-medium tabular-nums">
               <span
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-white"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-[var(--color-on-avatar)]"
                 style={{ backgroundColor: card.rival.color }}
                 aria-hidden
               >

@@ -7,6 +7,22 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.18.0",
+    date: "2026-12-16",
+    title: "Recording you can trust",
+    highlights: [
+      "A half-filled game is kept on your phone for 12 hours, so switching apps or reloading doesn't lose it. Photos need picking again.",
+      "If saving fails, everything you typed stays put, and trying again won't record the game twice.",
+      "The save button stays in reach and shows who won before you tap it.",
+      "Finishing order: tap players from first to last, drag to rearrange, and mark ties.",
+      "Forgot a score or place? Jogo names who's missing and lets you save anyway. Scores like 3,5 work too.",
+      "Big photos are shrunk before they upload, and you're told if one doesn't make it.",
+      "The result page leads with who won, then lists everyone in order.",
+      "Search for a game you don't have yet and add it on the spot, or start recording straight from a game's page.",
+      "A clearer menu with icons, bigger buttons, and easier-to-read player circles.",
+    ],
+  },
+  {
     version: "0.17.1",
     date: "2026-12-13",
     title: "Better player cards",

@@ -105,7 +105,7 @@ export default async function GameDetailPage({
       <div>
         <Link
           href="/games"
-          className="text-sm font-medium text-[var(--color-teal)]"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
           ← Games
         </Link>
@@ -143,6 +143,12 @@ export default async function GameDetailPage({
             )}
           </div>
         </div>
+        <Link
+          href={`/play?game=${game.id}`}
+          className="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-teal)] px-5 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
+        >
+          Record a game
+        </Link>
         {game.description &&
           (longDescription ? (
             <details className="mt-3 text-[var(--color-ink-soft)] group">
@@ -247,6 +253,7 @@ export default async function GameDetailPage({
 
       {!stats.isCoopOnly && ratingRows.length > 0 && (
         <RatingLeaderboard
+          heading="h2"
           rows={ratingRows}
           subtitle={`Skill from ${game.name} games only. Provisional until 5 games.`}
         />
@@ -389,15 +396,6 @@ export default async function GameDetailPage({
           </ul>
         )}
       </section>
-
-      <div>
-        <Link
-          href="/play"
-          className="inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
-        >
-          Record a play
-        </Link>
-      </div>
 
       {manage && (
         <details

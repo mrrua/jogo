@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+:root {
+  /* Player colors are all bright, in every theme, so initials stay dark. */
+  --color-on-avatar: #041206;
+  /* Height of the phone menu, for anything that sits just above it. */
+  --bottom-nav: calc(3.75rem + env(safe-area-inset-bottom));
+}
+
 /* ── Neon (default) ─────────────────────────────────────────── */
 [data-theme="neon"] {
   --color-teal: #39ff14;
@@ -18,6 +25,8 @@
   --color-border: rgba(57, 255, 20, 0.22);
   --color-border-hot: rgba(255, 43, 214, 0.4);
   --color-on-primary: #041206;
+  --color-on-accent: #14020f;
+  --color-crown: #facc15;
   --glow-lime: 0 0 20px rgba(57, 255, 20, 0.45);
   --glow-pink: 0 0 22px rgba(255, 43, 214, 0.4);
   --glow-cyan: 0 0 18px rgba(45, 226, 230, 0.35);
@@ -57,6 +66,8 @@
   --color-border: #e7e5e4;
   --color-border-hot: #fdba74;
   --color-on-primary: #ffffff;
+  --color-on-accent: #ffffff;
+  --color-crown: #b45309;
   --glow-lime: none;
   --glow-pink: none;
   --glow-cyan: none;
@@ -91,6 +102,8 @@
   --color-border: rgba(148, 163, 184, 0.2);
   --color-border-hot: rgba(251, 146, 60, 0.35);
   --color-on-primary: #042f2e;
+  --color-on-accent: #1f0d02;
+  --color-crown: #fbbf24;
   --glow-lime: none;
   --glow-pink: none;
   --glow-cyan: none;
@@ -234,4 +247,29 @@ option {
 
 [data-theme="neon"] .animate-neon-pulse {
   animation: pulseGlow 2.4s ease-in-out infinite;
+}
+
+/* The winner arriving, once, right after a game is recorded. */
+@media (prefers-reduced-motion: no-preference) {
+  .winner-reveal {
+    animation: winnerIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .winner-reveal .winner-crown {
+    animation: crownDrop 0.7s 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes winnerIn {
+  from {
+    transform: scale(0.94);
+    filter: blur(6px);
+  }
+}
+
+@keyframes crownDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-1.75rem) rotate(-14deg);
+  }
 }

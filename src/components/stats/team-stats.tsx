@@ -16,19 +16,22 @@ export function RatingLeaderboard({
   rows,
   limit,
   subtitle = `Goes up when you win, more for beating stronger players. Provisional until ${PROVISIONAL_GAMES} games.`,
+  heading: Heading = "h3",
 }: {
   rows: RatedMember[];
   limit?: number;
   subtitle?: string;
+  /** Level that follows the page's headings above it. */
+  heading?: "h2" | "h3";
 }) {
   const shown = limit ? rows.slice(0, limit) : rows;
   const scores = shown.map((r) => Math.round(r.rating));
   return (
     <section className="neon-panel rounded-3xl p-5">
       <div className="mb-4">
-        <h3 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)]">
+        <Heading className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)]">
           Skill
-        </h3>
+        </Heading>
         <p className="text-sm text-[var(--color-muted)] mt-0.5">{subtitle}</p>
       </div>
       {shown.length === 0 ? (

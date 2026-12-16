@@ -1,6 +1,14 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useRouter, unstable_rethrow } from "next/navigation";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import {
   createGameAction,
   recordSessionAction,
@@ -12,17 +20,32 @@ import {
   bestScorers,
   isScoreMode,
   outcomeModeLabel,
+  parseTypedNumber,
   teamLabel,
   type OutcomeMode,
 } from "@/lib/outcome";
+import {
+  clearDraft,
+  newRequestId,
+  readDraft,
+  writeDraft,
+  type PlayDraft,
+} from "@/lib/play-draft";
 import { GAME_CATEGORIES } from "@/lib/validations";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Choice, ChoiceGroup } from "@/components/ui/choice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PickGameFromBgg } from "@/components/games/bgg-search";
+import {
+  FinishOrder,
+  orderFromPlaces,
+  placesFromOrder,
+} from "@/components/play/finish-order";
+import { PhotoInput } from "@/components/play/photo-input";
 import { FormError } from "@/components/ui/form-message";
 
 type GameOption = {
@@ -48,6 +71,7 @@ type InitialSession = {
   notes: string;
   outcomeMode?: OutcomeMode;
   highlightNote?: string;
+  hasPhoto?: boolean;
   winnerIds: string[];
   participants: {
     memberId: string;
@@ -57,29 +81,7 @@ type InitialSession = {
   }[];
 };
 
-const OUTCOME_HELP: Record<OutcomeMode, string> = {
-  winner: "Tap the winner (or several for a tie).",
-  score: "Enter scores; the highest score wins.",
-  low_score: "Enter scores; the lowest score wins.",
-  place: "Give everyone a finishing place.",
-  team: "Split players into teams and pick the team that won.",
-  coop: "Everyone plays together against the game. Doesn’t count toward head-to-head stats.",
-};
-
-function toLocalInputValue(date: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-export function RecordGameForm({
-  games: initialGames,
-  quickPickGames = [],
-  bggEnabled = false,
-  members,
-  lastOutcomeByGame = {},
-  initial,
-  preset,
-}: {
+type FormProps = {
   games: GameOption[];
   quickPickGames?: GameOption[];
   bggEnabled?: boolean;
@@ -93,37 +95,144 @@ export function RecordGameForm({
     outcomeMode?: OutcomeMode;
     teams: Record<string, number>;
   };
+  /** Where a half-entered new game is kept in this browser. */
+  draftKey?: string;
+  /** What this form was opened for: "new", a game, or a "Play again". */
+  startKey?: string;
+};
+
+/** The parts of the form an error can point at. */
+type Field = "game" | "playedAt" | "players" | "outcome";
+type Problem = { field: Field | "save"; message: string };
+
+const OUTCOME_HELP: Record<OutcomeMode, string> = {
+  winner: "Tap the winner (or several for a tie).",
+  score: "Enter scores; the highest score wins.",
+  low_score: "Enter scores; the lowest score wins.",
+  place: "Put everyone in finishing order.",
+  team: "Split players into teams and pick the team that won.",
+  coop: "Everyone plays together against the game. Doesn’t count toward head-to-head stats.",
+};
+
+function toLocalInputValue(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function joinNames(names: string[]) {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+function readScores(ids: string[], scores: Record<string, string>) {
+  return Object.fromEntries(ids.map((id) => [id, parseTypedNumber(scores[id])]));
+}
+
+const noSubscription = () => () => {};
+
+/**
+ * Drafts live in the browser, so the server renders a blank form and the
+ * browser swaps in the draft (or a fresh local time) once it takes over.
+ */
+export function RecordGameForm(props: FormProps) {
+  const inBrowser = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+  const [start, setStart] = useState<{ count: number; use: "match" | "any" | "none" }>({
+    count: 0,
+    use: "match",
+  });
+  return (
+    <GameForm
+      {...props}
+      key={`${inBrowser}-${start.count}`}
+      inBrowser={inBrowser}
+      useDraft={start.use}
+      onRestart={(use) => setStart((s) => ({ count: s.count + 1, use }))}
+    />
+  );
+}
+
+function GameForm({
+  games: initialGames,
+  quickPickGames = [],
+  bggEnabled = false,
+  members,
+  lastOutcomeByGame = {},
+  initial,
+  preset,
+  draftKey,
+  startKey = "new",
+  inBrowser,
+  useDraft,
+  onRestart,
+}: FormProps & {
+  inBrowser: boolean;
+  useDraft: "match" | "any" | "none";
+  onRestart: (use: "any" | "none") => void;
 }) {
+  const router = useRouter();
   const rosterMembers = members.filter((m) => !m.isGuest);
   const guestMembers = members.filter((m) => m.isGuest);
 
-  const [games, setGames] = useState(initialGames);
+  const [stored] = useState<PlayDraft | null>(() =>
+    inBrowser && draftKey && !initial && useDraft !== "none"
+      ? readDraft(draftKey)
+      : null,
+  );
+  // Plain Play picks up any unfinished game. Play from a game or a past result
+  // starts as asked, and offers the unfinished one instead.
+  const restores =
+    stored != null &&
+    (useDraft === "any" || startKey === "new" || stored.startKey === startKey);
+  const [draft] = useState<PlayDraft | null>(() => {
+    if (!restores || !stored) return null;
+    const known = new Set(members.map((m) => m.id));
+    return {
+      ...stored,
+      selected: stored.selected.filter((id) => known.has(id)),
+      order: stored.order.filter((id) => known.has(id)),
+      tied: stored.tied.filter((id) => known.has(id)),
+      winnerIds: stored.winnerIds.filter((id) => known.has(id)),
+    };
+  });
+  const [showWaiting, setShowWaiting] = useState(stored != null && !restores);
+
+  const [games, setGames] = useState(() =>
+    draft?.game && !initialGames.some((g) => g.id === draft.game!.id)
+      ? [...initialGames, draft.game]
+      : initialGames,
+  );
   const [query, setQuery] = useState("");
   const [gameId, setGameId] = useState(
-    initial?.gameId ?? preset?.gameId ?? "",
+    draft ? (draft.game?.id ?? "") : (initial?.gameId ?? preset?.gameId ?? ""),
   );
   const [showAddGame, setShowAddGame] = useState(false);
+  const [addName, setAddName] = useState("");
   const [selected, setSelected] = useState<string[]>(
-    initial?.participants.map((p) => p.memberId) ??
+    draft?.selected ??
+      initial?.participants.map((p) => p.memberId) ??
       (preset && preset.memberIds.length > 0 ? preset.memberIds : undefined) ??
       rosterMembers.map((m) => m.id),
   );
   const [scores, setScores] = useState<Record<string, string>>(() => {
+    if (draft) return draft.scores;
     const map: Record<string, string> = {};
     for (const p of initial?.participants ?? []) {
       map[p.memberId] = p.score == null ? "" : String(p.score);
     }
     return map;
   });
-  const [placements, setPlacements] = useState<Record<string, string>>(() => {
-    const map: Record<string, string> = {};
-    for (const p of initial?.participants ?? []) {
-      map[p.memberId] =
-        p.placement == null ? "" : String(p.placement);
-    }
-    return map;
+  const [finish, setFinish] = useState<{ order: string[]; tied: string[] }>(() => {
+    if (draft) return { order: draft.order, tied: draft.tied };
+    return initial?.outcomeMode === "place"
+      ? orderFromPlaces(initial.participants)
+      : { order: [], tied: [] };
   });
   const [winnerIds, setWinnerIds] = useState<string[]>(() => {
+    if (draft) return draft.winnerIds;
     if (!initial) return [];
     const mode = initial.outcomeMode ?? "winner";
     if (!isScoreMode(mode)) return initial.winnerIds;
@@ -137,7 +246,8 @@ export function RecordGameForm({
     return kept.length > 0 ? kept : best;
   });
   const [outcomeMode, setOutcomeMode] = useState<OutcomeMode>(
-    initial?.outcomeMode ??
+    draft?.outcomeMode ??
+      initial?.outcomeMode ??
       preset?.outcomeMode ??
       (preset?.gameId ? lastOutcomeByGame[preset.gameId] : undefined) ??
       (preset?.gameId &&
@@ -147,6 +257,7 @@ export function RecordGameForm({
       "winner",
   );
   const [teams, setTeams] = useState<Record<string, number>>(() => {
+    if (draft) return draft.teams;
     const map: Record<string, number> = {};
     for (const p of initial?.participants ?? []) {
       if (p.team != null) map[p.memberId] = p.team;
@@ -154,10 +265,11 @@ export function RecordGameForm({
     if (!initial && preset) Object.assign(map, preset.teams);
     return map;
   });
-  const [teamCount, setTeamCount] = useState(() =>
-    Math.max(2, ...Object.values(teams)),
+  const [teamCount, setTeamCount] = useState(
+    () => draft?.teamCount ?? Math.max(2, ...Object.values(teams)),
   );
   const [winningTeam, setWinningTeam] = useState<number | null>(() => {
+    if (draft) return draft.winningTeam;
     if (initial?.outcomeMode !== "team") return null;
     const winner = initial.participants.find((p) =>
       initial.winnerIds.includes(p.memberId),
@@ -165,14 +277,85 @@ export function RecordGameForm({
     return winner?.team ?? null;
   });
   const [coopResult, setCoopResult] = useState<"won" | "lost" | null>(() => {
+    if (draft) return draft.coopResult;
     if (initial?.outcomeMode !== "coop") return null;
     return initial.winnerIds.length > 0 ? "won" : "lost";
   });
-  const [error, setError] = useState<string | null>(null);
+  const [playedAt, setPlayedAt] = useState(
+    () => draft?.playedAt ?? initial?.playedAt ?? toLocalInputValue(new Date()),
+  );
+  const [notes, setNotes] = useState(draft?.notes ?? initial?.notes ?? "");
+  const [highlightNote, setHighlightNote] = useState(
+    draft?.highlightNote ?? initial?.highlightNote ?? "",
+  );
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [requestId] = useState(() => draft?.requestId ?? newRequestId());
+
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [askMissing, setAskMissing] = useState(false);
   const [pending, startTransition] = useTransition();
   const [addGameError, setAddGameError] = useState<string | null>(null);
 
+  const currentGame = games.find((g) => g.id === gameId);
+
+  // ── Draft ────────────────────────────────────────────────────
+  const entered: Omit<PlayDraft, "savedAt" | "startKey" | "requestId"> = {
+    game: currentGame
+      ? {
+          id: currentGame.id,
+          name: currentGame.name,
+          category: currentGame.category,
+          minPlayers: currentGame.minPlayers,
+          maxPlayers: currentGame.maxPlayers,
+          isCooperative: currentGame.isCooperative,
+        }
+      : null,
+    outcomeMode,
+    selected,
+    scores,
+    order: finish.order,
+    tied: finish.tied,
+    winnerIds,
+    teams,
+    teamCount,
+    winningTeam,
+    coopResult,
+    playedAt,
+    notes,
+    highlightNote,
+    hadPhoto: photo != null,
+  };
+  const snapshot = JSON.stringify(entered);
+  const [untouched] = useState(snapshot);
+  const saved = useRef(false);
+
+  useEffect(() => {
+    if (!inBrowser || !draftKey || initial || saved.current) return;
+    // Opening the form isn't a draft yet, and mustn't replace one.
+    if (snapshot === untouched) return;
+    writeDraft(draftKey, {
+      ...(JSON.parse(snapshot) as typeof entered),
+      savedAt: Date.now(),
+      startKey,
+      requestId,
+    });
+  }, [snapshot, untouched, inBrowser, draftKey, initial, startKey, requestId]);
+
+  function startOver() {
+    if (draftKey) clearDraft(draftKey);
+    onRestart("none");
+  }
+
+  // ── Editing the result ───────────────────────────────────────
+  /** Any change makes the last error, or "Save anyway" question, out of date. */
+  function edited() {
+    setProblem(null);
+    setAskMissing(false);
+  }
+
   function selectGame(id: string, picked?: GameOption) {
+    edited();
     setGameId(id);
     if (initial) return;
     const remembered = lastOutcomeByGame[id];
@@ -183,7 +366,7 @@ export function RecordGameForm({
     }
   }
 
-  function onBggPicked(game: GameOption) {
+  function addPickedGame(game: GameOption) {
     setGames((prev) =>
       prev.some((g) => g.id === game.id)
         ? prev
@@ -195,6 +378,7 @@ export function RecordGameForm({
   }
 
   function changeMode(mode: OutcomeMode) {
+    edited();
     setOutcomeMode(mode);
     // Switching between high and low score flips who's winning.
     suggestWinners(scores, mode);
@@ -219,15 +403,11 @@ export function RecordGameForm({
     ids: string[] = selected,
   ) {
     if (!isScoreMode(mode)) return;
-    const numeric: Record<string, number | null> = {};
-    for (const sid of ids) {
-      const raw = nextScores[sid]?.trim();
-      numeric[sid] = raw ? Number(raw) : null;
-    }
-    setWinnerIds(bestScorers(ids, numeric, mode));
+    setWinnerIds(bestScorers(ids, readScores(ids, nextScores), mode));
   }
 
   function setScore(id: string, value: string) {
+    edited();
     const nextScores = { ...scores, [id]: value };
     setScores(nextScores);
     suggestWinners(nextScores, outcomeMode);
@@ -252,14 +432,27 @@ export function RecordGameForm({
   }, [games, query, quickPickGames, gameId]);
 
   const selectedMembers = members.filter((m) => selected.includes(m.id));
+  const nameOf = (id: string) =>
+    members.find((m) => m.id === id)?.displayName ?? "";
 
   function toggleMember(id: string) {
+    edited();
     const next = selected.includes(id)
       ? selected.filter((x) => x !== id)
       : [...selected, id];
     setSelected(next);
     if (isScoreMode(outcomeMode)) suggestWinners(scores, outcomeMode, next);
     else setWinnerIds((w) => w.filter((wid) => next.includes(wid)));
+    if (!next.includes(id) && finish.order.includes(id)) {
+      // Drop their place, and the tie of anyone who was level with them.
+      const follower = finish.order[finish.order.indexOf(id) + 1];
+      setFinish({
+        order: finish.order.filter((x) => x !== id),
+        tied: finish.tied.filter(
+          (t) => t !== id && !(t === follower && !finish.tied.includes(id)),
+        ),
+      });
+    }
     if (outcomeMode === "team" && !selected.includes(id) && teams[id] == null) {
       // New player joins the smallest team.
       const sizes = Array.from({ length: teamCount }, (_, i) => ({
@@ -271,78 +464,173 @@ export function RecordGameForm({
   }
 
   // In score modes the scores choose the winner; ties can be broken by tapping.
+  const typedScores = readScores(selected, scores);
   const tiedBest = isScoreMode(outcomeMode)
-    ? bestScorers(
-        selected,
-        Object.fromEntries(
-          selected.map((id) => {
-            const raw = scores[id]?.trim();
-            return [id, raw ? Number(raw) : null];
-          }),
-        ),
-        outcomeMode,
-      )
+    ? bestScorers(selected, typedScores, outcomeMode)
     : [];
 
   function toggleWinner(id: string) {
-    if (isScoreMode(outcomeMode)) {
-      if (tiedBest.length < 2 || !tiedBest.includes(id)) return;
-      setWinnerIds((prev) => {
-        const next = prev.includes(id)
-          ? prev.filter((x) => x !== id)
-          : [...prev, id];
-        return next.length > 0 ? next : tiedBest;
-      });
-      return;
-    }
-    setWinnerIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+    edited();
+    setWinnerIds((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : [...prev, id];
+      // Breaking a tie always leaves someone winning.
+      return isScoreMode(outcomeMode) && next.length === 0 ? tiedBest : next;
+    });
   }
 
   async function onAddGame(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setAddGameError(null);
     const formData = new FormData(e.currentTarget);
-    const result = await createGameAction(formData);
-    if (result?.error) {
-      setAddGameError(result.error);
-      return;
-    }
-    if (result?.game) {
-      setGames((prev) =>
-        prev.some((g) => g.id === result.game!.id)
-          ? prev
-          : [...prev, result.game!].sort((a, b) => a.name.localeCompare(b.name)),
-      );
-      selectGame(result.game.id);
-      setQuery("");
-      setShowAddGame(false);
+    try {
+      const result = await createGameAction(formData);
+      if (result?.error) setAddGameError(result.error);
+      else if (result?.game) addPickedGame(result.game);
+    } catch {
+      setAddGameError("Couldn’t reach Jogo. Check your connection and try again.");
     }
   }
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    if (!gameId) {
-      setError("Pick a game.");
-      return;
+  // ── What's still needed ──────────────────────────────────────
+  const teamsInUse = Array.from({ length: teamCount }, (_, i) => i + 1);
+  const teamNames = (t: number) =>
+    selectedMembers.filter((m) => teams[m.id] === t).map((m) => m.displayName);
+  const places = placesFromOrder(finish.order, finish.tied);
+
+  const missing = isScoreMode(outcomeMode)
+    ? selected.filter((id) => typedScores[id] == null)
+    : outcomeMode === "place"
+      ? selected.filter((id) => places[id] == null)
+      : [];
+
+  /** The first thing stopping a save: `hint` for the bar, `message` for the field. */
+  const blocker = ((): {
+    field: Field;
+    hint: string;
+    message: string;
+    focusId?: string;
+  } | null => {
+    if (!gameId) return { field: "game", hint: "Pick a game", message: "Pick a game." };
+    if (!playedAt) {
+      return {
+        field: "playedAt",
+        hint: "Set when you played",
+        message: "Set when you played.",
+        focusId: "playedAt",
+      };
     }
     const minPlayers = outcomeMode === "coop" ? 1 : 2;
     if (selected.length < minPlayers) {
-      setError(
-        minPlayers === 1 ? "Select at least 1 player." : "Select at least 2 players.",
-      );
+      const message =
+        minPlayers === 1 ? "Select at least 1 player" : "Select at least 2 players";
+      return { field: "players", hint: message, message: `${message}.` };
+    }
+    const outcome = (hint: string, message = `${hint}.`, focusId?: string) => ({
+      field: "outcome" as const,
+      hint,
+      message,
+      focusId,
+    });
+    if (isScoreMode(outcomeMode)) {
+      const unreadable = selected.find((id) => Number.isNaN(typedScores[id]));
+      if (unreadable) {
+        return outcome(
+          `Check ${nameOf(unreadable)}’s score`,
+          `${nameOf(unreadable)}’s score isn’t a number. Use digits, like 42 or 3.5.`,
+          `score-${unreadable}`,
+        );
+      }
+      if (missing.length === selected.length) {
+        return outcome(
+          "Enter the scores",
+          "Enter the scores.",
+          `score-${selectedMembers[0]?.id}`,
+        );
+      }
+      return null;
+    }
+    if (outcomeMode === "place") {
+      return finish.order.length === 0 ? outcome("Tap who came first") : null;
+    }
+    if (outcomeMode === "team") {
+      const inPlay = teamsInUse.filter((t) => teamNames(t).length > 0);
+      if (selected.some((id) => teams[id] == null)) {
+        return outcome("Put every player on a team");
+      }
+      if (inPlay.length < 2) return outcome("Use at least 2 teams");
+      if (winningTeam == null || !inPlay.includes(winningTeam)) {
+        return outcome("Pick the winning team");
+      }
+      return null;
+    }
+    if (outcomeMode === "coop") {
+      return coopResult
+        ? null
+        : outcome("Did the group win?", "Say whether the group won or lost.");
+    }
+    return winnerIds.length === 0 ? outcome("Pick a winner") : null;
+  })();
+
+  /** The result in words, to check at a glance before saving. */
+  const resultLine = (() => {
+    if (blocker) return null;
+    if (outcomeMode === "coop") {
+      return coopResult === "won" ? "The group won" : "The game won";
+    }
+    if (outcomeMode === "team") return `${teamLabel(winningTeam!)} won`;
+    const winners =
+      outcomeMode === "place"
+        ? finish.order.filter((id) => places[id] === 1)
+        : winnerIds;
+    const names = joinNames(winners.map(nameOf));
+    return winners.length > 1 ? `${names} tied for the win` : `${names} won`;
+  })();
+
+  function showProblem(field: Field, message: string, focusId?: string) {
+    setProblem({ field, message });
+    // After the message renders, so it's on screen too.
+    requestAnimationFrame(() => {
+      document.getElementById(`field-${field}`)?.scrollIntoView({ block: "start" });
+      document
+        .getElementById(focusId ?? `field-${field}`)
+        ?.focus({ preventScroll: true });
+    });
+  }
+
+  const fieldError = (field: Field) =>
+    problem?.field === field ? <FormError>{problem.message}</FormError> : null;
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending || photoBusy) return;
+    setProblem(null);
+    if (blocker) {
+      showProblem(blocker.field, blocker.message, blocker.focusId);
       return;
     }
+    if (missing.length > 0) {
+      setAskMissing(true);
+      return;
+    }
+    save();
+  }
 
-    const formData = new FormData(e.currentTarget);
+  function save() {
+    setAskMissing(false);
+    const formData = new FormData();
+    formData.set("clientRequestId", requestId);
     formData.set("gameId", gameId);
     formData.set("outcomeMode", outcomeMode);
+    formData.set("playedAt", playedAt);
+    formData.set("notes", notes);
+    formData.set("highlightNote", highlightNote);
+    if (photo) formData.set("highlightImage", photo);
     for (const id of selected) {
       formData.append("participantIds", id);
       formData.set(`score_${id}`, scores[id] ?? "");
-      formData.set(`placement_${id}`, placements[id] ?? "");
+      formData.set(`placement_${id}`, places[id] ? String(places[id]) : "");
       if (outcomeMode === "team" && teams[id] != null) {
         formData.set(`team_${id}`, String(teams[id]));
       }
@@ -358,16 +646,34 @@ export function RecordGameForm({
     }
 
     startTransition(async () => {
-      const result = initial
-        ? await updateSessionAction(initial.id, formData)
-        : await recordSessionAction(formData);
-      if (result?.error) setError(result.error);
+      try {
+        const result = initial
+          ? await updateSessionAction(initial.id, formData)
+          : await recordSessionAction(formData);
+        if (result.error !== undefined) {
+          setProblem({ field: "save", message: result.error });
+          return;
+        }
+        saved.current = true;
+        if (draftKey && !initial) clearDraft(draftKey);
+        const notice = new URLSearchParams();
+        if (!initial) notice.set("recorded", result.alreadySaved ? "earlier" : "1");
+        if (result.photoFailed) notice.set("photo", "failed");
+        router.push(
+          `/history/${result.sessionId}${notice.size > 0 ? `?${notice}` : ""}`,
+        );
+      } catch (error) {
+        unstable_rethrow(error);
+        setProblem({
+          field: "save",
+          message: initial
+            ? "Couldn’t confirm your changes were saved. Everything is still here, so check your connection and try again."
+            : "Couldn’t confirm this game was saved. Everything is still here, so check your connection and try again. It won’t be recorded twice.",
+        });
+      }
     });
   }
 
-  const teamsInUse = Array.from({ length: teamCount }, (_, i) => i + 1);
-
-  const currentGame = games.find((g) => g.id === gameId);
   const playerCountWarning = (() => {
     if (!currentGame || selected.length === 0) return null;
     const { minPlayers: min, maxPlayers: max } = currentGame;
@@ -382,39 +688,127 @@ export function RecordGameForm({
     return null;
   })();
 
+  const hasExtras = Boolean(
+    draft?.notes ||
+      draft?.highlightNote ||
+      draft?.hadPhoto ||
+      initial?.notes ||
+      initial?.highlightNote ||
+      initial?.hasPhoto,
+  );
+
+  const playerChoice = (member: MemberOption, guest: boolean) => (
+    <Choice
+      key={member.id}
+      type="checkbox"
+      name="player"
+      shape="card"
+      checked={selected.includes(member.id)}
+      onChange={() => toggleMember(member.id)}
+      selectedClassName={
+        guest
+          ? "border-[var(--color-amber)] bg-[var(--color-amber)]/10"
+          : "border-[var(--color-teal)] bg-[var(--color-teal)]/10"
+      }
+      className={cn(guest && !selected.includes(member.id) && "border-dashed")}
+    >
+      <Avatar name={member.displayName} color={member.avatarColor} />
+      <span className="min-w-0 truncate text-base font-medium">
+        {member.displayName}
+      </span>
+    </Choice>
+  );
+
+  const noMatch = query.trim() !== "" && filteredGames.length === 0;
+
   return (
     <div className="space-y-8">
-      <section className="space-y-3">
-        <Label htmlFor="game-search">Game</Label>
+      {draft && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-x-4 rounded-2xl border border-[var(--color-cyan)]/40 bg-[var(--color-panel)] px-4 py-2"
+        >
+          <p className="min-w-0 flex-1 py-1.5 text-sm">
+            Picked up where you left off.
+            {draft.hadPhoto && " You’ll need to pick the photo again."}
+          </p>
+          <button
+            type="button"
+            onClick={startOver}
+            className="min-h-11 text-sm font-semibold text-[var(--color-cyan)]"
+          >
+            Start over
+          </button>
+        </div>
+      )}
+      {showWaiting && stored && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-2xl border border-[var(--color-cyan)]/40 bg-[var(--color-panel)] px-4 py-2">
+          <p className="min-w-0 flex-1 py-1.5 text-sm">
+            You have an unfinished game{stored.game ? ` of ${stored.game.name}` : ""}.
+            Starting this one replaces it.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setShowWaiting(false);
+              onRestart("any");
+            }}
+            className="min-h-11 text-sm font-semibold text-[var(--color-cyan)]"
+          >
+            Finish that one
+          </button>
+        </div>
+      )}
+
+      <ChoiceGroup id="field-game" legend="Game">
+        {fieldError("game")}
         <Input
-          id="game-search"
+          type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search catalog…"
+          placeholder="Search your games…"
+          aria-label="Search your games"
+          autoComplete="off"
+          enterKeyHint="search"
         />
-        <div className="flex flex-wrap gap-2">
-          {filteredGames.map((game) => (
-            <button
-              key={game.id}
-              type="button"
-              onClick={() => selectGame(game.id)}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-sm border transition",
-                gameId === game.id
-                  ? "bg-[var(--color-teal)] border-[var(--color-teal)] text-[var(--color-on-primary)] font-bold shadow-[var(--glow-lime)]"
-                  : "bg-[var(--color-panel)] border-[var(--color-border)]",
-              )}
-            >
-              {game.name}
-            </button>
-          ))}
-        </div>
+        {noMatch ? (
+          <p className="text-sm text-[var(--color-ink-soft)]" role="status">
+            No match for “{query.trim()}”.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {filteredGames.map((game) => (
+              <Choice
+                key={game.id}
+                type="radio"
+                name="game"
+                checked={gameId === game.id}
+                onChange={() => selectGame(game.id)}
+              >
+                {game.name}
+              </Choice>
+            ))}
+          </div>
+        )}
         <button
           type="button"
-          className="text-sm font-medium text-[var(--color-teal)]"
-          onClick={() => setShowAddGame((v) => !v)}
+          aria-expanded={showAddGame}
+          className={cn(
+            "inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]",
+            noMatch &&
+              !showAddGame &&
+              "rounded-xl border border-[var(--color-teal)] px-4",
+          )}
+          onClick={() => {
+            setAddName(query.trim());
+            setShowAddGame((v) => !v);
+          }}
         >
-          {showAddGame ? "Cancel new game" : "Can’t find it? Add a game"}
+          {showAddGame
+            ? "Cancel new game"
+            : noMatch
+              ? `Add “${query.trim()}”`
+              : "Can’t find it? Add a game"}
         </button>
 
         {showAddGame && bggEnabled && (
@@ -422,7 +816,11 @@ export function RecordGameForm({
             <p className="text-sm text-[var(--color-muted)]">
               Find it on BoardGameGeek, or add it by hand below.
             </p>
-            <PickGameFromBgg initialQuery={query} onPicked={onBggPicked} />
+            <PickGameFromBgg
+              key={addName}
+              initialQuery={addName}
+              onPicked={addPickedGame}
+            />
           </div>
         )}
 
@@ -437,7 +835,8 @@ export function RecordGameForm({
                 id="new-name"
                 name="name"
                 required
-                defaultValue={query}
+                key={addName}
+                defaultValue={addName}
               />
             </div>
             <div>
@@ -460,77 +859,58 @@ export function RecordGameForm({
               <Input id="description" name="description" />
             </div>
             <FormError>{addGameError}</FormError>
-            <Button type="submit" size="sm">
+            <Button type="submit">
               Add to catalog
             </Button>
           </form>
         )}
-      </section>
+      </ChoiceGroup>
 
-      <form onSubmit={onSubmit} className="space-y-8" encType="multipart/form-data">
-        <div>
+      <form onSubmit={onSubmit} noValidate className="space-y-8">
+        <div id="field-playedAt" className="scroll-mt-20">
           <Label htmlFor="playedAt">When did you play?</Label>
           <Input
             id="playedAt"
-            name="playedAt"
             type="datetime-local"
             required
-            defaultValue={
-              initial?.playedAt ?? toLocalInputValue(new Date())
-            }
+            value={playedAt}
+            onChange={(e) => {
+              edited();
+              setPlayedAt(e.target.value);
+            }}
+            suppressHydrationWarning
           />
           <p className="mt-1 text-xs text-[var(--color-muted)]">
-            Defaults to now — change this to log a past game night.
+            Defaults to now. Change this to log a past game night.
           </p>
+          {fieldError("playedAt")}
         </div>
 
-        <section className="space-y-3">
-          <Label>How was the winner decided?</Label>
+        <ChoiceGroup legend="How was the winner decided?">
           <div className="flex flex-wrap gap-2">
             {OUTCOME_MODES.map((mode) => (
-              <button
+              <Choice
                 key={mode}
-                type="button"
-                onClick={() => changeMode(mode)}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-sm border transition",
-                  outcomeMode === mode
-                    ? "bg-[var(--color-cyan)]/20 border-[var(--color-cyan)] text-[var(--color-cyan)] font-bold"
-                    : "bg-[var(--color-panel)] border-[var(--color-border)]",
-                )}
+                type="radio"
+                name="mode"
+                tone="cyan"
+                checked={outcomeMode === mode}
+                onChange={() => changeMode(mode)}
               >
                 {outcomeModeLabel(mode)}
-              </button>
+              </Choice>
             ))}
           </div>
           <p className="text-xs text-[var(--color-muted)]">
             {OUTCOME_HELP[outcomeMode]} Remembers the last mode you used for
             this game.
           </p>
-        </section>
+        </ChoiceGroup>
 
-        <section className="space-y-3">
-          <Label>Who played?</Label>
+        <ChoiceGroup id="field-players" legend="Who played?">
+          {fieldError("players")}
           <div className="grid gap-2 sm:grid-cols-2">
-            {rosterMembers.map((member) => {
-              const active = selected.includes(member.id);
-              return (
-                <button
-                  key={member.id}
-                  type="button"
-                  onClick={() => toggleMember(member.id)}
-                  className={cn(
-                    "flex items-center gap-3 rounded-2xl border px-3 py-3 text-left transition",
-                    active
-                      ? "border-[var(--color-teal)] bg-[var(--color-teal)]/10 shadow-[var(--glow-lime)]"
-                      : "border-[var(--color-border)] bg-[var(--color-panel)]",
-                  )}
-                >
-                  <Avatar name={member.displayName} color={member.avatarColor} />
-                  <span className="font-medium">{member.displayName}</span>
-                </button>
-              );
-            })}
+            {rosterMembers.map((member) => playerChoice(member, false))}
           </div>
           {playerCountWarning && (
             <p className="rounded-xl border border-[var(--color-amber)]/40 px-3 py-2 text-sm text-[var(--color-amber)]">
@@ -540,144 +920,152 @@ export function RecordGameForm({
           {guestMembers.length > 0 && (
             <div className="pt-2">
               <p className="text-sm text-[var(--color-muted)] mb-2">
-                Guests (optional — not selected by default)
+                Guests (optional, not selected by default)
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
-                {guestMembers.map((member) => {
-                  const active = selected.includes(member.id);
-                  return (
-                    <button
-                      key={member.id}
-                      type="button"
-                      onClick={() => toggleMember(member.id)}
-                      className={cn(
-                        "flex items-center gap-3 rounded-2xl border px-3 py-3 text-left transition",
-                        active
-                          ? "border-[var(--color-amber)] bg-[var(--color-amber)]/10"
-                          : "border-dashed border-[var(--color-border)] bg-[var(--color-panel)]",
-                      )}
+                {guestMembers.map((member) => playerChoice(member, true))}
+              </div>
+            </div>
+          )}
+        </ChoiceGroup>
+
+        {outcomeMode === "winner" && (
+          <ChoiceGroup id="field-outcome" legend="Winner">
+            {fieldError("outcome")}
+            <div className="flex flex-wrap gap-2">
+              {selectedMembers.map((member) => (
+                <Choice
+                  key={member.id}
+                  type="checkbox"
+                  name="winner"
+                  tone="accent"
+                  checked={winnerIds.includes(member.id)}
+                  onChange={() => toggleWinner(member.id)}
+                >
+                  {member.displayName}
+                </Choice>
+              ))}
+            </div>
+            <p className="text-xs text-[var(--color-muted)]">
+              Tap more than one for a tie.
+            </p>
+          </ChoiceGroup>
+        )}
+
+        {isScoreMode(outcomeMode) && (
+          <ChoiceGroup id="field-outcome" legend="Scores">
+            {fieldError("outcome")}
+            <div className="space-y-2">
+              {selectedMembers.map((member, i) => {
+                const unreadable = Number.isNaN(typedScores[member.id]);
+                const next = selectedMembers[i + 1];
+                return (
+                  <div
+                    key={member.id}
+                    className="flex items-center justify-between gap-3"
+                  >
+                    <label
+                      htmlFor={`score-${member.id}`}
+                      className="flex min-w-0 flex-1 items-center gap-3 font-medium"
                     >
                       <Avatar
                         name={member.displayName}
                         color={member.avatarColor}
+                        size="sm"
                       />
-                      <span className="font-medium">
+                      <span className="truncate">
+                        <span className="sr-only">Score for </span>
                         {member.displayName}
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
+                    </label>
+                    <div className="w-28 shrink-0">
+                      <Input
+                        id={`score-${member.id}`}
+                        className={cn(
+                          "text-right tabular-nums",
+                          unreadable && "!border-[var(--color-danger)]",
+                        )}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        enterKeyHint={next ? "next" : "done"}
+                        aria-invalid={unreadable || undefined}
+                        value={scores[member.id] ?? ""}
+                        onChange={(e) => setScore(member.id, e.target.value)}
+                        onKeyDown={(e) => {
+                          // Enter moves down the list; only the button saves.
+                          if (e.key !== "Enter") return;
+                          e.preventDefault();
+                          if (next) document.getElementById(`score-${next.id}`)?.focus();
+                          else e.currentTarget.blur();
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          )}
-        </section>
-
-        {(outcomeMode === "winner" ||
-          outcomeMode === "score" ||
-          outcomeMode === "low_score") && (
-          <section className="space-y-3">
-            <Label>
-              {outcomeMode === "winner" ? "Winner" : "Winner (from scores)"}
-            </Label>
-            <div className="flex flex-wrap gap-2">
-              {selectedMembers.map((member) => (
-                <button
-                  key={member.id}
-                  type="button"
-                  onClick={() => toggleWinner(member.id)}
-                  disabled={
-                    isScoreMode(outcomeMode) &&
-                    !(tiedBest.length > 1 && tiedBest.includes(member.id))
-                  }
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-sm border transition disabled:cursor-default",
-                    winnerIds.includes(member.id)
-                      ? "bg-[var(--color-amber)] border-[var(--color-amber)] text-white font-bold shadow-[var(--glow-pink)]"
-                      : "bg-[var(--color-panel)] border-[var(--color-border)]",
-                  )}
-                >
-                  {member.displayName}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-[var(--color-muted)]">
-              {outcomeMode === "winner"
-                ? "Tap more than one for a tie."
-                : tiedBest.length > 1
-                  ? "Tied for the best score: keep everyone for a shared win, or tap to break the tie."
+            {tiedBest.length > 1 ? (
+              <ChoiceGroup
+                legend="Tied for the best score"
+                className="rounded-2xl border border-[var(--color-border)] px-4 pb-4"
+              >
+                <div className="flex flex-wrap gap-2">
+                  {tiedBest.map((id) => (
+                    <Choice
+                      key={id}
+                      type="checkbox"
+                      name="winner"
+                      tone="accent"
+                      checked={winnerIds.includes(id)}
+                      onChange={() => toggleWinner(id)}
+                    >
+                      {nameOf(id)}
+                    </Choice>
+                  ))}
+                </div>
+                <p className="text-xs text-[var(--color-muted)]">
+                  Keep everyone for a shared win, or tap to break the tie.
+                </p>
+              </ChoiceGroup>
+            ) : (
+              <p className="text-sm text-[var(--color-ink-soft)]" aria-live="polite">
+                {tiedBest.length === 1
+                  ? `${nameOf(tiedBest[0]!)} wins with ${typedScores[tiedBest[0]!]}.`
                   : outcomeMode === "low_score"
                     ? "The lowest score wins."
                     : "The highest score wins."}
-            </p>
-          </section>
-        )}
-
-        {(outcomeMode === "score" || outcomeMode === "low_score") && (
-          <section className="space-y-3">
-            <Label>Scores</Label>
-            <div className="space-y-2">
-              {selectedMembers.map((member) => (
-                <div
-                  key={member.id}
-                  className="flex items-center justify-between gap-3"
-                >
-                  <span className="text-sm font-medium">
-                    {member.displayName}
-                  </span>
-                  <Input
-                    className="max-w-28"
-                    inputMode="decimal"
-                    value={scores[member.id] ?? ""}
-                    onChange={(e) => setScore(member.id, e.target.value)}
-                  />
-                </div>
-              ))}
-            </div>
-          </section>
+              </p>
+            )}
+          </ChoiceGroup>
         )}
 
         {outcomeMode === "place" && (
-          <section className="space-y-3">
-            <Label>Places (1 = best)</Label>
-            <div className="space-y-2">
-              {selectedMembers.map((member) => (
-                <div
-                  key={member.id}
-                  className="flex items-center justify-between gap-3"
-                >
-                  <span className="text-sm font-medium">
-                    {member.displayName}
-                  </span>
-                  <Input
-                    className="max-w-28"
-                    inputMode="numeric"
-                    placeholder="1"
-                    value={placements[member.id] ?? ""}
-                    onChange={(e) =>
-                      setPlacements((prev) => ({
-                        ...prev,
-                        [member.id]: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-[var(--color-muted)]">
-              Same place number = tie. Lowest place wins the crown.
-            </p>
-          </section>
+          <ChoiceGroup id="field-outcome" legend="Finishing order">
+            {fieldError("outcome")}
+            <FinishOrder
+              players={selectedMembers}
+              order={finish.order}
+              tied={finish.tied}
+              onChange={(order, tied) => {
+                edited();
+                setFinish({ order, tied });
+              }}
+            />
+          </ChoiceGroup>
         )}
 
         {outcomeMode === "team" && (
-          <section className="space-y-4">
+          <div id="field-outcome" tabIndex={-1} className="scroll-mt-20 space-y-4 outline-none">
+            {fieldError("outcome")}
             <div className="flex items-center justify-between gap-3">
-              <Label>Teams</Label>
+              <p className="text-sm font-medium">Teams</p>
               <div className="flex items-center gap-2 text-sm">
                 <button
                   type="button"
+                  aria-label="Remove a team"
                   disabled={teamCount <= 2}
                   onClick={() => {
+                    edited();
                     const removed = teamCount;
                     setTeamCount(teamCount - 1);
                     setTeams((prev) => {
@@ -689,15 +1077,19 @@ export function RecordGameForm({
                     });
                     if (winningTeam === removed) setWinningTeam(null);
                   }}
-                  className="rounded-full border border-[var(--color-border)] px-3 py-1 disabled:opacity-40"
+                  className="min-h-11 rounded-full border border-[var(--color-border)] px-4 disabled:opacity-40"
                 >
                   − Team
                 </button>
                 <button
                   type="button"
+                  aria-label="Add a team"
                   disabled={teamCount >= MAX_TEAMS}
-                  onClick={() => setTeamCount(teamCount + 1)}
-                  className="rounded-full border border-[var(--color-border)] px-3 py-1 disabled:opacity-40"
+                  onClick={() => {
+                    edited();
+                    setTeamCount(teamCount + 1);
+                  }}
+                  className="min-h-11 rounded-full border border-[var(--color-border)] px-4 disabled:opacity-40"
                 >
                   + Team
                 </button>
@@ -705,143 +1097,204 @@ export function RecordGameForm({
             </div>
             <div className="space-y-2">
               {selectedMembers.map((member) => (
-                <div
+                <fieldset
                   key={member.id}
-                  className="flex flex-wrap items-center justify-between gap-2"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-2"
                 >
-                  <span className="flex items-center gap-2 text-sm font-medium">
+                  <legend className="sr-only">{`${member.displayName}’s team`}</legend>
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
                     <Avatar
                       name={member.displayName}
                       color={member.avatarColor}
                       size="sm"
                     />
-                    {member.displayName}
+                    <span className="truncate">{member.displayName}</span>
                   </span>
-                  <div className="flex gap-1" role="radiogroup" aria-label={`${member.displayName}'s team`}>
+                  <div className="flex flex-wrap gap-1">
                     {teamsInUse.map((t) => (
-                      <button
+                      <Choice
                         key={t}
-                        type="button"
-                        role="radio"
-                        aria-checked={teams[member.id] === t}
-                        onClick={() =>
-                          setTeams((prev) => ({ ...prev, [member.id]: t }))
-                        }
-                        className={cn(
-                          "h-9 w-9 rounded-full border text-sm font-bold transition",
-                          teams[member.id] === t
-                            ? "bg-[var(--color-cyan)]/20 border-[var(--color-cyan)] text-[var(--color-cyan)]"
-                            : "bg-[var(--color-panel)] border-[var(--color-border)] text-[var(--color-muted)]",
-                        )}
+                        type="radio"
+                        name={`team-${member.id}`}
+                        shape="dot"
+                        tone="cyan"
+                        aria-label={teamLabel(t)}
+                        checked={teams[member.id] === t}
+                        onChange={() => {
+                          edited();
+                          setTeams((prev) => ({ ...prev, [member.id]: t }));
+                        }}
                       >
                         {String.fromCharCode(64 + t)}
-                      </button>
+                      </Choice>
                     ))}
                   </div>
-                </div>
+                </fieldset>
               ))}
             </div>
-            <div className="space-y-2">
-              <Label>Winning team</Label>
+            <ChoiceGroup legend="Winning team">
               <div className="flex flex-wrap gap-2">
-                {teamsInUse.map((t) => {
-                  const names = selectedMembers
-                    .filter((m) => teams[m.id] === t)
-                    .map((m) => m.displayName);
-                  if (names.length === 0) return null;
-                  return (
-                    <button
+                {teamsInUse
+                  .filter((t) => teamNames(t).length > 0)
+                  .map((t) => (
+                    <Choice
                       key={t}
-                      type="button"
-                      onClick={() => setWinningTeam(t)}
-                      className={cn(
-                        "rounded-2xl px-3 py-2 text-left text-sm border transition",
-                        winningTeam === t
-                          ? "bg-[var(--color-amber)] border-[var(--color-amber)] text-white font-bold shadow-[var(--glow-pink)]"
-                          : "bg-[var(--color-panel)] border-[var(--color-border)]",
-                      )}
+                      type="radio"
+                      name="winningTeam"
+                      shape="card"
+                      tone="accent"
+                      checked={winningTeam === t}
+                      onChange={() => {
+                        edited();
+                        setWinningTeam(t);
+                      }}
                     >
-                      <span className="block font-bold">{teamLabel(t)}</span>
-                      <span className="block text-xs opacity-80">
-                        {names.join(", ")}
+                      <span>
+                        <span className="block font-bold">{teamLabel(t)}</span>
+                        <span className="block text-xs font-medium">
+                          {teamNames(t).join(", ")}
+                        </span>
                       </span>
-                    </button>
-                  );
-                })}
+                    </Choice>
+                  ))}
               </div>
-            </div>
-          </section>
+            </ChoiceGroup>
+          </div>
         )}
 
         {outcomeMode === "coop" && (
-          <section className="space-y-3">
-            <Label>How did the group do?</Label>
+          <ChoiceGroup id="field-outcome" legend="How did the group do?">
+            {fieldError("outcome")}
             <div className="flex flex-wrap gap-2">
               {(["won", "lost"] as const).map((r) => (
-                <button
+                <Choice
                   key={r}
-                  type="button"
-                  onClick={() => setCoopResult(r)}
-                  className={cn(
-                    "rounded-full px-4 py-2 text-sm border transition",
-                    coopResult === r
-                      ? r === "won"
-                        ? "bg-[var(--color-teal)] border-[var(--color-teal)] text-[var(--color-on-primary)] font-bold shadow-[var(--glow-lime)]"
-                        : "bg-[var(--color-ink-soft)]/20 border-[var(--color-ink-soft)] font-bold"
-                      : "bg-[var(--color-panel)] border-[var(--color-border)]",
-                  )}
+                  type="radio"
+                  name="coop"
+                  tone={r === "won" ? "teal" : "quiet"}
+                  checked={coopResult === r}
+                  onChange={() => {
+                    edited();
+                    setCoopResult(r);
+                  }}
                 >
                   {r === "won" ? "We won" : "The game won"}
-                </button>
+                </Choice>
               ))}
             </div>
-          </section>
+          </ChoiceGroup>
         )}
 
-        <div>
-          <Label htmlFor="notes">Notes (optional)</Label>
-          <Textarea id="notes" name="notes" defaultValue={initial?.notes} />
-        </div>
-
-        <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4 space-y-3">
-          <div>
-            <h3 className="font-[family-name:var(--font-display)] text-xl">
-              Highlight
-            </h3>
-            <p className="text-sm text-[var(--color-muted)]">
-              Optional note + photo for the night — shows at the bottom of the
-              session.
-            </p>
-          </div>
-          <div>
-            <Label htmlFor="highlightNote">Highlight note</Label>
-            <Textarea
-              id="highlightNote"
-              name="highlightNote"
-              defaultValue={initial?.highlightNote ?? ""}
-              placeholder="Best comeback of the night…"
-            />
-          </div>
-          <div>
-            <Label htmlFor="highlightImage">Photo</Label>
-            <Input
+        <details
+          open={hasExtras || undefined}
+          className="group rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)]"
+        >
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            Add a note or photo
+            <svg
+              aria-hidden
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-[var(--color-muted)] transition-transform group-open:rotate-180"
+            >
+              <path d="M2 5l5 5 5-5" />
+            </svg>
+          </summary>
+          <div className="space-y-4 px-4 pb-4 pt-2">
+            <div>
+              <Label htmlFor="notes">Notes</Label>
+              <Textarea
+                id="notes"
+                maxLength={1000}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="highlightNote">Highlight</Label>
+              <Textarea
+                id="highlightNote"
+                maxLength={2000}
+                value={highlightNote}
+                onChange={(e) => setHighlightNote(e.target.value)}
+                placeholder="Best comeback of the night…"
+              />
+            </div>
+            <PhotoInput
               id="highlightImage"
-              name="highlightImage"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              photo={photo}
+              onChange={setPhoto}
+              onBusyChange={setPhotoBusy}
+              hint={
+                initial?.hasPhoto
+                  ? "This game already has a photo. A new one replaces it."
+                  : "Shown with the highlight on the game’s page."
+              }
             />
           </div>
-        </section>
+        </details>
 
-        <FormError>{error}</FormError>
-
-        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-          {pending
-            ? "Saving…"
-            : initial
-              ? "Save changes"
-              : "Log this game"}
-        </Button>
+        {/* Stays in reach above the phone's menu while the form scrolls. */}
+        <div className="sticky bottom-[calc(var(--bottom-nav)+0.5rem)] z-20 space-y-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel-elevated)] p-2 pl-4 shadow-[0_8px_28px_rgba(0,0,0,0.3)] md:bottom-4">
+          {problem?.field === "save" && (
+            <FormError className="mr-2 mt-2">{problem.message}</FormError>
+          )}
+          {askMissing && missing.length > 0 ? (
+            <div role="alert" className="space-y-2 py-1 pr-2">
+              <p className="text-sm">
+                {isScoreMode(outcomeMode) ? "No score for " : "No place for "}
+                <strong>{joinNames(missing.map(nameOf))}</strong>.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setAskMissing(false);
+                    document.getElementById("field-outcome")?.scrollIntoView({ block: "start" });
+                    document
+                      .getElementById(
+                        isScoreMode(outcomeMode) ? `score-${missing[0]}` : "field-outcome",
+                      )
+                      ?.focus({ preventScroll: true });
+                  }}
+                >
+                  {isScoreMode(outcomeMode) ? "Add scores" : "Finish the order"}
+                </Button>
+                <Button type="button" variant="secondary" onClick={save}>
+                  Save anyway
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 flex-1 text-sm leading-snug">
+                {resultLine ? (
+                  <>
+                    <span className="block truncate text-xs text-[var(--color-muted)]">
+                      {currentGame?.name}
+                    </span>
+                    <span className="line-clamp-2 font-semibold">{resultLine}</span>
+                  </>
+                ) : (
+                  <span className="text-[var(--color-ink-soft)]">{blocker?.hint}</span>
+                )}
+              </p>
+              <Button type="submit" size="lg" disabled={pending || photoBusy} className="shrink-0">
+                {pending
+                  ? "Saving…"
+                  : initial
+                    ? "Save changes"
+                    : "Log this game"}
+              </Button>
+            </div>
+          )}
+        </div>
       </form>
     </div>
   );

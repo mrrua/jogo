@@ -647,9 +647,9 @@ export async function getQuickPickGames(groupId: string) {
     .map((g) => g.id);
 
   const quickIds = [...new Set([...recentIds, ...mostPlayedIds])];
+  // Recent first, then most played: tonight's game is usually near the top.
   return quickIds
     .map((id) => counts.get(id)!)
-    .sort((a, b) => a.name.localeCompare(b.name))
     .map(({ id, name, category }) => ({ id, name, category }));
 }
 

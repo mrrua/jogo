@@ -198,6 +198,9 @@ model GameSession {
   highlightNote     String?  @db.Text
   highlightImageKey String?
   createdByUserId   String
+  /// Id of the Play form that recorded this game, so a retry after a lost
+  /// response finds the saved game instead of recording it twice.
+  clientRequestId   String?  @db.VarChar(64)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -208,6 +211,7 @@ model GameSession {
   achievements AchievementUnlock[]
   gameRatings  GameRating[]
 
+  @@unique([groupId, clientRequestId])
   @@index([groupId, playedAt])
   @@index([gameId])
   @@map("game_session")

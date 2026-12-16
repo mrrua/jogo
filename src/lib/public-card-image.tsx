@@ -90,7 +90,7 @@ export function renderPublicCardImage(card: PublicCardData, headers?: HeadersIni
               justifyContent: "center",
               fontSize: 60,
               fontWeight: 800,
-              color: "white",
+              color: BRAND.onAvatar,
               border: `4px solid ${BRAND.neon}`,
             }}
           >

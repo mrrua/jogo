@@ -57,6 +57,8 @@ Owners can create a **join link** on the Members page. Anyone with the link can 
 
 Each game is recorded in one of five ways: **winner only**, **by score**, **by place**, **teams** (players split into teams; the winning team's players all win), or **co-op** (everyone vs. the game; won or lost together). Co-op games are kept out of wins, win %, streaks, head-to-head and ratings, and have their own co-op record instead.
 
+An unfinished game is kept in the browser for 12 hours (everything but the photo). Each new game carries a one-time id (`clientRequestId`), so retrying a save that did go through opens that game instead of recording it twice.
+
 **Skill** scores (shown as "Skill"; called ratings in the code) are Elo-style (start 1000, K = 32), replayed from the group's full history whenever they're shown, so edits and deletes are reflected immediately. Every pair of sides in a game counts as a head-to-head result; team games use each team's average rating. Players are "provisional" until 5 rated games.
 
 **Score games** are "High score wins" or "Low score wins". The scores decide the winner; picking a winner by hand only breaks a tie for the best score. Games saved with the wrong winner before 0.10.0 can be fixed with:

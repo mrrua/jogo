@@ -16,3 +16,10 @@ export function canManageSession(input: {
 export function sessionGraceRemainingMs(createdAt: Date, now = new Date()) {
   return Math.max(0, SESSION_EDIT_GRACE_MS - (now.getTime() - createdAt.getTime()));
 }
+
+const JUST_RECORDED_MS = 2 * 60 * 1000;
+
+/** New enough to show "Game logged" and offer Undo. */
+export function isJustRecorded(createdAt: Date, now = new Date()) {
+  return now.getTime() - createdAt.getTime() <= JUST_RECORDED_MS;
+}

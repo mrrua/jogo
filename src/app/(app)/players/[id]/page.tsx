@@ -59,7 +59,7 @@ export default async function PlayerPage({
       <div>
         <Link
           href="/members"
-          className="text-sm font-medium text-[var(--color-teal)]"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
           ← Members
         </Link>

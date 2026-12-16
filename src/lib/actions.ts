@@ -9,6 +9,7 @@ import { after } from "next/server";
 import { evaluateAchievementsForSession } from "@/lib/achievements";
 import { ensureDataSubdir, resolveDataKey } from "@/lib/data-dir";
 import { prisma } from "@/lib/db";
+import { Prisma } from "@/generated/prisma/client";
 import { INCLUDE_GUESTS_COOKIE } from "@/lib/guests";
 import {
   ACTIVE_GROUP_COOKIE,
@@ -27,8 +28,14 @@ import {
   createInviteToken,
   inviteExpiresAt,
 } from "@/lib/join";
-import { isOutcomeMode, resolveOutcomes, type OutcomeMode } from "@/lib/outcome";
-import { canManageSession } from "@/lib/permissions";
+import {
+  isOutcomeMode,
+  isScoreMode,
+  parseTypedNumber,
+  resolveOutcomes,
+  type OutcomeMode,
+} from "@/lib/outcome";
+import { SESSION_EDIT_GRACE_MS, canManageSession } from "@/lib/permissions";
 import { AVATAR_COLORS, normalizeGameName } from "@/lib/utils";
 import {
   addMemberSchema,
@@ -74,6 +81,51 @@ async function saveHighlightImage(input: {
   return path.join("highlights", input.groupId, filename);
 }
 
+/**
+ * Save the photo picked while recording or editing a game. The game itself is
+ * already saved, so a failure is reported back instead of thrown.
+ */
+async function attachHighlightPhoto(input: {
+  groupId: string;
+  sessionId: string;
+  currentKey: string | null;
+  formData: FormData;
+}): Promise<boolean> {
+  const image = input.formData.get("highlightImage");
+  if (!(image instanceof File) || image.size === 0) return true;
+  try {
+    const key = await saveHighlightImage({
+      groupId: input.groupId,
+      sessionId: input.sessionId,
+      file: image,
+    });
+    await prisma.gameSession.update({
+      where: { id: input.sessionId },
+      data: { highlightImageKey: key },
+    });
+    // Only once the new photo is in place, so a failed upload keeps the old one.
+    if (input.currentKey && input.currentKey !== key) {
+      await fs.unlink(resolveDataKey(input.currentKey)).catch(() => {});
+    }
+    return true;
+  } catch (error) {
+    console.error("[highlight-upload]", error);
+    return false;
+  }
+}
+
+/** A score or place that isn't a number is an error, never an empty value. */
+function hasUnreadableNumber(formData: FormData) {
+  const mode = String(formData.get("outcomeMode") ?? "");
+  const prefix = isScoreMode(mode) ? "score_" : mode === "place" ? "placement_" : null;
+  if (!prefix) return false;
+  return formData
+    .getAll("participantIds")
+    .some((id) =>
+      Number.isNaN(parseTypedNumber(String(formData.get(`${prefix}${id}`) ?? ""))),
+    );
+}
+
 function parseSessionForm(formData: FormData, groupId: string) {
   const participantIds = formData.getAll("participantIds").map(String);
   const winnerIds = formData.getAll("winnerIds").map(String);
@@ -87,14 +139,10 @@ function parseSessionForm(formData: FormData, groupId: string) {
     const rawScore = formData.get(`score_${id}`);
     const rawPlace = formData.get(`placement_${id}`);
     const rawTeam = Number(formData.get(`team_${id}`));
-    const score =
-      rawScore === null || String(rawScore).trim() === ""
-        ? null
-        : Number(rawScore);
-    const placement =
-      rawPlace === null || String(rawPlace).trim() === ""
-        ? null
-        : Number(rawPlace);
+    const score = parseTypedNumber(rawScore === null ? null : String(rawScore));
+    const placement = parseTypedNumber(
+      rawPlace === null ? null : String(rawPlace),
+    );
     return {
       memberId: id,
       score: Number.isFinite(score as number) ? (score as number) : null,
@@ -638,8 +686,69 @@ export async function searchGamesAction(query: string) {
   });
 }
 
-export async function recordSessionAction(formData: FormData) {
+export type SaveGameResult =
+  | { error: string }
+  | {
+      error?: undefined;
+      sessionId: string;
+      /** The game was saved but its photo wasn't. */
+      photoFailed: boolean;
+      /** An earlier attempt with the same form had already saved this game. */
+      alreadySaved: boolean;
+    };
+
+/**
+ * Record a game. The form sends the same clientRequestId with every attempt,
+ * so retrying after a lost response returns the saved game.
+ */
+export async function recordSessionAction(
+  formData: FormData,
+): Promise<SaveGameResult> {
   const { session, group } = await requireGroupAccess();
+
+  const rawRequestId = String(formData.get("clientRequestId") ?? "");
+  let clientRequestId = /^[\w-]{16,64}$/.test(rawRequestId)
+    ? rawRequestId
+    : null;
+
+  async function findEarlierAttempt(): Promise<SaveGameResult | null> {
+    if (!clientRequestId) return null;
+    const earlier = await prisma.gameSession.findFirst({
+      where: {
+        groupId: group.id,
+        clientRequestId,
+        createdByUserId: session.user.id,
+      },
+      select: { id: true, gameId: true, highlightImageKey: true },
+    });
+    if (!earlier) return null;
+    if (earlier.gameId !== String(formData.get("gameId") ?? "")) {
+      // The form was reused for a different game after the first one saved.
+      clientRequestId = null;
+      return null;
+    }
+    // The first attempt may have stopped before its photo was stored.
+    const photoSaved =
+      earlier.highlightImageKey != null ||
+      (await attachHighlightPhoto({
+        groupId: group.id,
+        sessionId: earlier.id,
+        currentKey: null,
+        formData,
+      }));
+    return {
+      sessionId: earlier.id,
+      photoFailed: !photoSaved,
+      alreadySaved: true,
+    };
+  }
+
+  const earlier = await findEarlierAttempt();
+  if (earlier) return earlier;
+
+  if (hasUnreadableNumber(formData)) {
+    return { error: "One of the numbers can’t be read. Check them and try again." };
+  }
 
   const parsed = parseSessionForm(formData, group.id);
   if (!parsed.success) {
@@ -670,47 +779,56 @@ export async function recordSessionAction(formData: FormData) {
     return { error: "Invalid date." };
   }
 
-  const created = await prisma.gameSession.create({
-    data: {
-      groupId: group.id,
-      gameId: game.id,
-      gameNameSnapshot: game.name,
-      playedAt,
-      notes: parsed.data.notes || null,
-      outcomeMode: parsed.data.outcomeMode,
-      highlightNote: parsed.data.highlightNote || null,
-      createdByUserId: session.user.id,
-      players: {
-        create: parsed.data.participants.map((p) => ({
-          memberId: p.memberId,
-          memberNameSnapshot: memberMap.get(p.memberId)!.displayName,
-          score: p.score ?? null,
-          isWinner: outcomes.winners.has(p.memberId),
-          placement: outcomes.placementById[p.memberId] ?? null,
-          team: parsed.data.outcomeMode === "team" ? (p.team ?? null) : null,
-        })),
-      },
+  const data: Prisma.GameSessionUncheckedCreateInput = {
+    groupId: group.id,
+    gameId: game.id,
+    gameNameSnapshot: game.name,
+    playedAt,
+    notes: parsed.data.notes || null,
+    outcomeMode: parsed.data.outcomeMode,
+    highlightNote: parsed.data.highlightNote || null,
+    createdByUserId: session.user.id,
+    clientRequestId,
+    players: {
+      create: parsed.data.participants.map((p) => ({
+        memberId: p.memberId,
+        memberNameSnapshot: memberMap.get(p.memberId)!.displayName,
+        score: p.score ?? null,
+        isWinner: outcomes.winners.has(p.memberId),
+        placement: outcomes.placementById[p.memberId] ?? null,
+        team: parsed.data.outcomeMode === "team" ? (p.team ?? null) : null,
+      })),
     },
-  });
+  };
 
-  const image = formData.get("highlightImage");
-  if (image instanceof File && image.size > 0) {
-    try {
-      const key = await saveHighlightImage({
-        groupId: group.id,
-        sessionId: created.id,
-        file: image,
-      });
-      await prisma.gameSession.update({
-        where: { id: created.id },
-        data: { highlightImageKey: key },
-      });
-    } catch (error) {
-      console.error("[highlight-upload]", error);
+  let created: { id: string };
+  try {
+    created = await prisma.gameSession.create({ data, select: { id: true } });
+  } catch (error) {
+    // Two attempts arrived together and the other one won.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      const other = await findEarlierAttempt();
+      if (other) return other;
     }
+    throw error;
   }
 
-  await evaluateAchievementsForSession(created.id);
+  // The game is saved: nothing past here may make the save look failed.
+  const photoSaved = await attachHighlightPhoto({
+    groupId: group.id,
+    sessionId: created.id,
+    currentKey: null,
+    formData,
+  });
+
+  try {
+    await evaluateAchievementsForSession(created.id);
+  } catch (error) {
+    console.error("[achievements]", error);
+  }
 
   // Ask the other players to rate the game. Wait out the undo window first so
   // an undone game sends nothing.
@@ -727,10 +845,13 @@ export async function recordSessionAction(formData: FormData) {
   revalidatePath("/history");
   revalidatePath("/play");
   revalidatePath("/reports");
-  redirect(`/history/${created.id}?recorded=1`);
+  return { sessionId: created.id, photoFailed: !photoSaved, alreadySaved: false };
 }
 
-export async function updateSessionAction(sessionId: string, formData: FormData) {
+export async function updateSessionAction(
+  sessionId: string,
+  formData: FormData,
+): Promise<SaveGameResult> {
   const { session, group, isOwner } = await requireGroupAccess();
 
   const existing = await prisma.gameSession.findFirst({
@@ -750,6 +871,10 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
       error:
         "Only owners can edit after the 15-minute grace period for the person who recorded it.",
     };
+  }
+
+  if (hasUnreadableNumber(formData)) {
+    return { error: "One of the numbers can’t be read. Check them and try again." };
   }
 
   const parsed = parseSessionForm(formData, group.id);
@@ -806,38 +931,25 @@ export async function updateSessionAction(sessionId: string, formData: FormData)
     }),
   ]);
 
-  const image = formData.get("highlightImage");
-  if (image instanceof File && image.size > 0) {
-    try {
-      if (existing.highlightImageKey) {
-        try {
-          await fs.unlink(resolveDataKey(existing.highlightImageKey));
-        } catch {
-          /* ignore missing */
-        }
-      }
-      const key = await saveHighlightImage({
-        groupId: group.id,
-        sessionId,
-        file: image,
-      });
-      await prisma.gameSession.update({
-        where: { id: sessionId },
-        data: { highlightImageKey: key },
-      });
-    } catch (error) {
-      console.error("[highlight-upload]", error);
-    }
-  }
+  const photoSaved = await attachHighlightPhoto({
+    groupId: group.id,
+    sessionId,
+    currentKey: existing.highlightImageKey,
+    formData,
+  });
 
-  await evaluateAchievementsForSession(sessionId);
+  try {
+    await evaluateAchievementsForSession(sessionId);
+  } catch (error) {
+    console.error("[achievements]", error);
+  }
   await syncRatingsAfterSessionEdit(sessionId);
 
   revalidatePath("/dashboard");
   revalidatePath("/history");
   revalidatePath(`/history/${sessionId}`);
   revalidatePath("/reports");
-  redirect(`/history/${sessionId}`);
+  return { sessionId, photoFailed: !photoSaved, alreadySaved: false };
 }
 
 export async function setIncludeGuestsAction(include: boolean) {
@@ -888,19 +1000,16 @@ export async function updateSessionHighlightAction(
 
   const image = formData.get("highlightImage");
   if (image instanceof File && image.size > 0) {
+    const previousKey = highlightImageKey;
     try {
-      if (highlightImageKey) {
-        try {
-          await fs.unlink(resolveDataKey(highlightImageKey));
-        } catch {
-          /* ignore */
-        }
-      }
       highlightImageKey = await saveHighlightImage({
         groupId: group.id,
         sessionId,
         file: image,
       });
+      if (previousKey && previousKey !== highlightImageKey) {
+        await fs.unlink(resolveDataKey(previousKey)).catch(() => {});
+      }
     } catch (error) {
       return {
         error:
@@ -970,6 +1079,18 @@ export async function deleteSessionAction(sessionId: string) {
 
 /** Soft undo after recording — no redirect. */
 export async function undoRecordedSessionAction(sessionId: string) {
+  const { group } = await requireGroupAccess();
+  const recent = await prisma.gameSession.findFirst({
+    where: {
+      id: sessionId,
+      groupId: group.id,
+      createdAt: { gte: new Date(Date.now() - SESSION_EDIT_GRACE_MS) },
+    },
+    select: { id: true },
+  });
+  if (!recent) {
+    return { error: "It’s too late to undo this one. Delete it below instead." };
+  }
   return deleteSessionInternal(sessionId);
 }
 

@@ -9,6 +9,8 @@ export const BRAND = {
   neon: "#39ff14",
   pink: "#ff2bd6",
   cyan: "#22d3ee",
+  /** Initials on a player's color; same as --color-on-avatar. */
+  onAvatar: "#041206",
 };
 
 /** Square neon J. `inset` shrinks the glyph for maskable icons (safe zone). */

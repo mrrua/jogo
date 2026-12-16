@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { SessionHighlight } from "@/components/history/session-highlight";
-import { UndoRecordToast } from "@/components/history/undo-toast";
+import { RecordedNotice } from "@/components/history/recorded-notice";
+import { ResultBanner } from "@/components/history/result-banner";
 import { DeleteSessionButton } from "@/components/history/delete-session-button";
 import { Avatar } from "@/components/ui/avatar";
 import { PlayRatingPicker } from "@/components/ratings/rating-picker";
@@ -10,13 +11,20 @@ import { achievementById } from "@/lib/achievements";
 import { getMemberGameRating } from "@/lib/game-ratings";
 import { setPlayRatingAction } from "@/lib/rating-actions";
 import { prisma } from "@/lib/db";
-import { outcomeModeLabel, isOutcomeMode, teamLabel } from "@/lib/outcome";
+import {
+  isOutcomeMode,
+  isScoreMode,
+  outcomeModeLabel,
+  teamLabel,
+  winningTeamLabel,
+} from "@/lib/outcome";
 import { formatRatingDelta } from "@/lib/ratings";
 import { getGroupRatings } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 import {
   SESSION_EDIT_GRACE_MS,
   canManageSession,
+  isJustRecorded,
   sessionGraceRemainingMs,
 } from "@/lib/permissions";
 import { requireGroupAccess } from "@/lib/session";
@@ -28,7 +36,7 @@ export default async function SessionDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ recorded?: string }>;
+  searchParams: Promise<{ recorded?: string; photo?: string }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
@@ -94,49 +102,77 @@ export default async function SessionDetailPage({
       ])
     : [null, null];
 
-  type PlayerRow = (typeof gameSession.players)[number];
+  // Finishing order. Players without a place come last, not first.
+  const players = [...gameSession.players].sort(
+    (a, b) =>
+      Number(b.isWinner) - Number(a.isWinner) ||
+      (a.placement ?? Infinity) - (b.placement ?? Infinity) ||
+      a.memberNameSnapshot.localeCompare(b.memberNameSnapshot),
+  );
+  // The address can be reopened later; only a fresh game is announced.
+  const justRecorded =
+    (query.recorded === "1" || query.recorded === "earlier") &&
+    isJustRecorded(gameSession.createdAt);
+
+  type PlayerRow = (typeof players)[number];
   const groups: { label: string | null; won: boolean; players: PlayerRow[] }[] =
     mode === "team"
       ? [...new Set(gameSession.players.map((p) => p.team ?? 0))]
           .sort((a, b) => a - b)
           .map((team) => {
-            const players = gameSession.players.filter(
-              (p) => (p.team ?? 0) === team,
-            );
+            const teamPlayers = players.filter((p) => (p.team ?? 0) === team);
             return {
               label: team === 0 ? "No team" : teamLabel(team),
-              won: players.some((p) => p.isWinner),
-              players,
+              won: teamPlayers.some((p) => p.isWinner),
+              players: teamPlayers,
             };
           })
           .sort((a, b) => Number(b.won) - Number(a.won))
-      : [{ label: null, won: false, players: gameSession.players }];
-  const coopWon = gameSession.players.some((p) => p.isWinner);
+      : [{ label: null, won: false, players }];
 
   return (
-    <div className="space-y-6">
-      <UndoRecordToast
+    // Room to scroll the last buttons clear of the "Game logged" message.
+    <div className={justRecorded ? "space-y-6 pb-16 md:pb-0" : "space-y-6"}>
+      <RecordedNotice
         sessionId={gameSession.id}
-        enabled={query.recorded === "1"}
+        recorded={
+          justRecorded ? (query.recorded === "earlier" ? "earlier" : "now") : null
+        }
+        photoFailed={query.photo === "failed"}
       />
 
       <div>
         <Link
           href="/history"
-          className="text-sm font-medium text-[var(--color-teal)]"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
           ← History
         </Link>
-        <h1 className="mt-3 font-[family-name:var(--font-display)] text-4xl tracking-tight">
-          {gameSession.gameNameSnapshot}
-        </h1>
-        <p className="mt-2 text-[var(--color-muted)]">
-          {format(gameSession.playedAt, "EEEE, MMMM d, yyyy · h:mm a")}
-          {` · ${outcomeModeLabel(mode)}`}
-          {gameSession.createdBy?.name
-            ? ` · recorded by ${gameSession.createdBy.name}`
-            : ""}
-        </p>
+        <ResultBanner
+          mode={mode}
+          winners={players
+            .filter((p) => p.isWinner)
+            .map((p) => ({
+              id: p.id,
+              name: p.memberNameSnapshot,
+              color: p.member.avatarColor,
+              score: p.score,
+            }))}
+          teamName={winningTeamLabel(gameSession)}
+          justRecorded={justRecorded}
+        >
+          <h1 className="font-[family-name:var(--font-display)] text-2xl tracking-tight">
+            {gameSession.gameNameSnapshot}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--color-muted)]">
+            {format(gameSession.playedAt, "EEEE, MMMM d, yyyy · h:mm a")}
+            {" · "}
+            <span className="whitespace-nowrap">{outcomeModeLabel(mode)}</span>
+            {gameSession.createdBy?.name
+              ? ` · recorded by ${gameSession.createdBy.name}`
+              : ""}
+          </p>
+        </ResultBanner>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -153,29 +189,6 @@ export default async function SessionDetailPage({
           Same players, new game
         </Link>
       </div>
-
-      {mode === "coop" && (
-        <section
-          className={cn(
-            "rounded-3xl p-5 border",
-            coopWon
-              ? "neon-panel border-[var(--color-teal)]/50"
-              : "bg-[var(--color-panel)] border-[var(--color-border)]",
-          )}
-        >
-          <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-muted)]">
-            Co-op result
-          </p>
-          <p
-            className={cn(
-              "mt-1 font-[family-name:var(--font-display)] text-3xl",
-              coopWon ? "text-[var(--color-teal)]" : "text-[var(--color-ink-soft)]",
-            )}
-          >
-            {coopWon ? "The group won" : "The game won this time"}
-          </p>
-        </section>
-      )}
 
       {groups.map((g) => (
         <section
@@ -222,17 +235,19 @@ export default async function SessionDetailPage({
                           </span>
                         ) : null}
                       </Link>
-                      <p className="text-sm text-[var(--color-muted)]">
-                        {mode === "coop" ? (
-                          "Played"
-                        ) : player.isWinner ? (
-                          <span className="text-[var(--color-teal)]">Winner</span>
-                        ) : mode !== "team" && player.placement != null ? (
-                          `Place ${player.placement}`
-                        ) : (
-                          "—"
-                        )}
-                      </p>
+                      {player.isWinner && mode !== "coop" ? (
+                        <p className="text-sm font-semibold text-[var(--color-teal)]">
+                          Winner
+                        </p>
+                      ) : mode !== "team" && player.placement != null ? (
+                        <p className="text-sm text-[var(--color-muted)]">
+                          Place {player.placement}
+                        </p>
+                      ) : isScoreMode(mode) && player.score == null ? (
+                        <p className="text-sm text-[var(--color-muted)]">
+                          No score
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                   <div className="flex items-center gap-4 shrink-0">
@@ -246,13 +261,12 @@ export default async function SessionDetailPage({
                               ? "text-[var(--color-amber)]"
                               : "text-[var(--color-muted)]",
                         )}
-                        title="Skill change from this game"
                       >
-                        {formatRatingDelta(delta)}
+                        Skill {formatRatingDelta(delta)}
                       </span>
                     )}
                     {player.score != null && (
-                      <span className="tabular-nums text-[var(--color-ink-soft)]">
+                      <span className="text-lg font-semibold tabular-nums">
                         {player.score}
                       </span>
                     )}

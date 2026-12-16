@@ -43,6 +43,22 @@ export function isScoreMode(mode: string): mode is "score" | "low_score" {
   return mode === "score" || mode === "low_score";
 }
 
+/**
+ * A typed number: null when empty, NaN when it can't be read. Accepts a comma
+ * as the decimal ("3,5") and commas between thousands ("1,250").
+ */
+export function parseTypedNumber(raw: string | null | undefined): number | null {
+  const text = (raw ?? "").trim().replace(/^[−–]/, "-");
+  if (!text) return null;
+  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)) {
+    return Number(text.replace(/,/g, ""));
+  }
+  if (/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(text)) {
+    return Number(text.replace(",", "."));
+  }
+  return Number.NaN;
+}
+
 /** Players with the best score: highest for "score", lowest for "low_score". */
 export function bestScorers(
   ids: string[],
