@@ -2,6 +2,7 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { formatGameRating } from "@/lib/game-rating-math";
 import type { GameSummary } from "@/lib/stats";
+import { Crown } from "@/components/ui/icons";
 import { Faces } from "@/components/ui/winner-faces";
 
 type CardGame = {
@@ -89,7 +90,7 @@ export function GameCard({
           <div className="flex h-6 items-center gap-3 overflow-hidden text-xs text-[var(--color-muted)]">
             {winners.length > 0 ? (
               <span className="inline-flex shrink-0 items-center gap-1.5">
-                <span aria-hidden>👑</span>
+                <Crown className="h-3 w-[1.125rem]" />
                 <Faces people={winners.map(face)} max={3} label="Top winner" />
                 <span className="tabular-nums">
                   {winners[0]!.wins} win{winners[0]!.wins === 1 ? "" : "s"}

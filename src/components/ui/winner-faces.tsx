@@ -1,4 +1,5 @@
 import { Avatar } from "@/components/ui/avatar";
+import { Crown } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 export type Face = { id: string; name: string; color: string };
@@ -55,7 +56,7 @@ export function Faces({
 }
 
 /**
- * A game's result as faces: 👑 + winners, "Team 2" + winners for team games,
+ * A game's result as faces: a crown + winners, "Team 2" + winners for team games,
  * or the co-op outcome in words.
  */
 export function ResultFaces({
@@ -79,7 +80,7 @@ export function ResultFaces({
   if (winners.length === 0) return null;
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-sm", className)}>
-      <span aria-hidden>👑</span>
+      <Crown className="h-3 w-[1.125rem]" />
       {teamLabel && (
         <span className="font-semibold text-[var(--color-amber)]">{teamLabel}</span>
       )}

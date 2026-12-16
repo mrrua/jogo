@@ -1,16 +1,8 @@
 import { Avatar } from "@/components/ui/avatar";
+import { Crown } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 type Winner = { id: string; name: string; color: string; score: number | null };
-
-function Crown({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 48 32" className={className} fill="currentColor">
-      <path d="M4 8.5a3 3 0 1 1 3.9 2.86L14 18l7.6-11.1a3.4 3.4 0 1 1 4.8 0L34 18l6.1-6.64A3 3 0 1 1 43 11.4L39.6 27H8.4L5 11.4A3 3 0 0 1 4 8.5Z" />
-      <rect x="8.4" y="28.5" width="31.2" height="3" rx="1.5" />
-    </svg>
-  );
-}
 
 function joinNames(names: string[]) {
   if (names.length <= 1) return names[0] ?? "";
@@ -72,7 +64,7 @@ export function ResultBanner({
       >
         {won && (
           <div className="relative flex -space-x-3 pt-5">
-            <Crown className="winner-crown absolute left-1/2 top-0 h-6 w-9 -translate-x-1/2 text-[var(--color-crown)]" />
+            <Crown className="winner-crown absolute left-1/2 top-0 h-6 w-9 -translate-x-1/2" />
             {winners.slice(0, 5).map((w) => (
               <Avatar
                 key={w.id}

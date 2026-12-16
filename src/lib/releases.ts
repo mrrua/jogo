@@ -1,5 +1,8 @@
 export type ReleaseNote = {
+  /** A minor release, like 0.18.0. Its patches are folded into this entry. */
   version: string;
+  /** The newest patch folded in, if there is one. */
+  latestPatch?: string;
   date: string;
   title: string;
   highlights: string[];
@@ -8,6 +11,7 @@ export type ReleaseNote = {
 export const RELEASES: ReleaseNote[] = [
   {
     version: "0.18.0",
+    latestPatch: "0.18.1",
     date: "2026-12-16",
     title: "Recording you can trust",
     highlights: [
@@ -20,30 +24,22 @@ export const RELEASES: ReleaseNote[] = [
       "The result page leads with who won, then lists everyone in order.",
       "Search for a game you don't have yet and add it on the spot, or start recording straight from a game's page.",
       "A clearer menu with icons, bigger buttons, and easier-to-read player circles.",
-    ],
-  },
-  {
-    version: "0.17.1",
-    date: "2026-12-13",
-    title: "Better player cards",
-    highlights: [
-      "Player cards now show a Skill-over-time chart and your achievements, and the share image includes both.",
-      "Recent form reads as W and L, latest on the right, with the tally beside it (for example 6–4).",
-      "Choosing your card's username is clearer: you type just your name, and the full link previews below as you go.",
-      "Jogo checks whether a username is available as you type.",
-      "Choose whether achievements show on your card.",
-      "Show a QR code of your card link so friends can open it at the table.",
+      "A drawn crown now marks winners everywhere, in place of the emoji, and achievements on player cards get a matching trophy.",
     ],
   },
   {
     version: "0.17.0",
+    latestPatch: "0.17.1",
     date: "2026-12-13",
     title: "Your player profile",
     highlights: [
       "Share your player card: pick a username to get a public page at /u/yourname, with a preview image for chats and a Download image button.",
-      "Choose what your card shows (Skill, win rate, favourite games, top rival), make it private anytime, and your username stays yours.",
+      "Cards and their share image include a Skill-over-time chart and your achievements.",
+      "Choose what your card shows (Skill, win rate, favourite games, top rival, achievements), make it private anytime, and your username stays yours.",
+      "Picking a username is easy: type just your name, see the full link as you go, and Jogo checks whether it's available.",
+      "Show a QR code of your card link so friends can open it at the table.",
       "Player pages show head to head against everyone, with your own record first.",
-      "Recent form as win/loss dots and a top rival line at the top of each player page.",
+      "Recent form as W and L, latest on the right, with the tally beside it (for example 6–4), and a top rival line at the top of each player page.",
       "Toughest games: the games a player wins least, next to their best games.",
       "Settings links straight to your own profile.",
     ],
@@ -65,7 +61,7 @@ export const RELEASES: ReleaseNote[] = [
     date: "2026-12-12",
     title: "Faces, not names",
     highlights: [
-      "Winners show as people's colored circles with a 👑 on Games, History, game nights, game pages, and the Scoreboard. Hover a circle for the name.",
+      "Winners show as people's colored circles with a crown on Games, History, game nights, game pages, and the Scoreboard. Hover a circle for the name.",
       "Each game card shows who has played it, most plays first, so you can see whose game it is at a glance.",
       "Filter games by people: tap who's here to see games they've all played, or switch to games none of them have played yet.",
     ],
@@ -83,21 +79,8 @@ export const RELEASES: ReleaseNote[] = [
     ],
   },
   {
-    version: "0.13.1",
-    date: "2026-12-12",
-    title: "Polish pass",
-    highlights: [
-      "Deleting a game result now asks first, with a clear warning, so one stray tap can't erase it.",
-      "If a page fails to load you get a friendly Jogo screen with Try again, not a bare error.",
-      "The player score that moves after every game is now called Skill, so it isn't confused with your 1–10 game ratings.",
-      "Error messages and confirmations look the same everywhere and suit every theme.",
-      "Game, player, and Reports pages show loading placeholders shaped like the page.",
-      "Browsing the catalog shows BoardGameGeek games and your group's own, not other groups' made-up entries.",
-      "Behind the scenes: game times stay exactly as entered, guaranteed by pinning the server's time zone.",
-    ],
-  },
-  {
     version: "0.13.0",
+    latestPatch: "0.13.1",
     date: "2026-12-10",
     title: "BoardGameGeek inside Jogo",
     highlights: [
@@ -105,6 +88,13 @@ export const RELEASES: ReleaseNote[] = [
       "Link games you already have to BoardGameGeek from Manage game. Your name for a game always stays.",
       "Game pages show box art, play time, age, and BGG's rating and complexity next to your group's own ratings. Games list shows box art too.",
       "Play warns when you pick more (or fewer) players than a game supports, and starts co-op games in co-op mode.",
+      "Deleting a game result now asks first, with a clear warning, so one stray tap can't erase it.",
+      "If a page fails to load you get a friendly Jogo screen with Try again, not a bare error.",
+      "The player score that moves after every game is now called Skill, so it isn't confused with your 1–10 game ratings.",
+      "Error messages and confirmations look the same everywhere and suit every theme.",
+      "Game, player, and Reports pages show loading placeholders shaped like the page.",
+      "Browsing the catalog shows BoardGameGeek games and your group's own, not other groups' made-up entries.",
+      "Behind the scenes: game times stay exactly as entered, guaranteed by pinning the server's time zone.",
     ],
   },
   {
@@ -129,16 +119,8 @@ export const RELEASES: ReleaseNote[] = [
     ],
   },
   {
-    version: "0.10.1",
-    date: "2026-12-06",
-    title: "Play again, and a steadier bottom menu",
-    highlights: [
-      "Play again: after logging a game, start the next round with the same game, players, mode, and teams in one tap, or keep the players and pick a new game.",
-      "Fixed: in the home-screen app the bottom menu could slide with the page when scrolling past the top or bottom.",
-    ],
-  },
-  {
     version: "0.10.0",
+    latestPatch: "0.10.1",
     date: "2026-12-05",
     title: "Record book, game champions, and account settings",
     highlights: [
@@ -146,6 +128,8 @@ export const RELEASES: ReleaseNote[] = [
       "Each game’s page crowns a champion (highest rating in that game, 3+ games) and shows ratings for that game alone.",
       "Fixed: in Low score wins games the Play form pre-selected the highest score as the winner. Scores now decide the winner; tap only to break a tie.",
       "Settings has a Your account section: change your name or password, or delete your account.",
+      "Play again: after logging a game, start the next round with the same game, players, mode, and teams in one tap, or keep the players and pick a new game.",
+      "Fixed: in the home-screen app the bottom menu could slide with the page when scrolling past the top or bottom.",
     ],
   },
   {
@@ -214,15 +198,8 @@ export const RELEASES: ReleaseNote[] = [
     ],
   },
   {
-    version: "0.4.1",
-    date: "2026-04-02",
-    title: "Build fix for join links",
-    highlights: [
-      "Moved join-link TTL constant to a client-safe module so Docker / Next builds no longer fail on the Members page.",
-    ],
-  },
-  {
     version: "0.4.0",
+    latestPatch: "0.4.1",
     date: "2026-04-02",
     title: "Join links, co-owners, and clearer permissions",
     highlights: [
@@ -230,6 +207,7 @@ export const RELEASES: ReleaseNote[] = [
       "Members can record games; owners/co-owners edit scores and delete sessions.",
       "Recorders get a 15-minute grace window to fix their own entry.",
       "Promote linked members to co-owners; transfer primary ownership; leave a group as an ex-member (history kept).",
+      "Fixed: Docker and Next builds no longer fail on the Members page.",
     ],
   },
   {

@@ -38,6 +38,7 @@ export default function ReleasesPage() {
                 </h2>
                 <p className="text-sm text-[var(--color-muted)]">
                   {release.date}
+                  {release.latestPatch && ` · includes ${release.latestPatch}`}
                 </p>
               </div>
               <p className="mt-1 font-semibold text-[var(--color-ink)]">

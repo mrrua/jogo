@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
+import { Trophy } from "@/components/ui/icons";
 import { Sparkline } from "@/components/stats/sparkline";
 import { PublicCard } from "@/components/ratings/public-card";
 import { Avatar } from "@/components/ui/avatar";
@@ -181,8 +182,9 @@ export default async function PublicPlayerCardPage({ params }: Props) {
                 title={`${a.description} (${format(a.unlockedAt, "MMM d, yyyy")})`}
                 className="rounded-xl border border-[var(--color-amber)]/30 bg-[var(--color-amber)]/[0.06] px-3 py-2"
               >
-                <p className="truncate text-sm font-semibold text-[var(--color-amber)]">
-                  🏆 {a.title}
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--color-amber)]">
+                  <Trophy className="h-3.5 w-3.5" />
+                  <span className="truncate">{a.title}</span>
                 </p>
                 <p className="line-clamp-2 text-xs text-[var(--color-muted)]">
                   {a.description}
