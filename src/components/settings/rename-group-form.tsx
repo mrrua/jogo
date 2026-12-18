@@ -5,7 +5,7 @@ import { useState } from "react";
 import { renameGroupAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FormError } from "@/components/ui/form-message";
+import { FormError, FormSuccess } from "@/components/ui/form-message";
 
 export function RenameGroupForm({
   groupId,
@@ -18,21 +18,29 @@ export function RenameGroupForm({
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setPending(true);
     setError(null);
+    setSaved(false);
     const formData = new FormData();
     formData.set("groupId", groupId);
     formData.set("name", name);
-    const result = await renameGroupAction(formData);
-    setPending(false);
-    if (result?.error) {
-      setError(result.error);
-      return;
+    try {
+      const result = await renameGroupAction(formData);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      setSaved(true);
+      router.refresh();
+    } catch {
+      setError("Couldn’t reach Jogo. Check your connection and try again.");
+    } finally {
+      setPending(false);
     }
-    router.refresh();
   }
 
   return (
@@ -41,7 +49,10 @@ export function RenameGroupForm({
         <Input
           name="name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            setSaved(false);
+          }}
           aria-label="Group name"
           required
         />
@@ -49,7 +60,10 @@ export function RenameGroupForm({
       <Button type="submit" size="sm" variant="secondary" disabled={pending}>
         {pending ? "Saving…" : "Rename"}
       </Button>
-      <FormError>{error}</FormError>
+      <div role="status" className="basis-full empty:hidden">
+        {saved && <FormSuccess>Group renamed.</FormSuccess>}
+      </div>
+      <FormError className="basis-full">{error}</FormError>
     </form>
   );
 }

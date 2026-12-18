@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { formatGameRating } from "@/lib/game-rating-math";
 import type { GameSummary } from "@/lib/stats";
 import { Crown } from "@/components/ui/icons";
-import { Faces } from "@/components/ui/winner-faces";
+import { Faces, namesShort } from "@/components/ui/winner-faces";
 
 type CardGame = {
   id: string;
@@ -83,24 +83,34 @@ export function GameCard({
             {game.name}
           </Link>
         </p>
-        <p className="truncate text-sm text-[var(--color-teal)]">{facts.join(" · ")}</p>
+        <p className="truncate text-sm text-[var(--color-teal)]">
+          {/* Phones have no stats column, so the count joins this line. */}
+          {played > 0 && <span className="sm:hidden">{played} played · </span>}
+          {facts.join(" · ")}
+        </p>
         {played === 0 ? (
           <p className="truncate text-sm text-[var(--color-muted)]">Not played yet</p>
         ) : (
           <div className="flex h-6 items-center gap-3 overflow-hidden text-xs text-[var(--color-muted)]">
             {winners.length > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5">
+              <span className="inline-flex min-w-0 items-center gap-1.5">
                 <Crown className="h-3 w-[1.125rem]" />
                 <Faces people={winners.map(face)} max={3} label="Top winner" />
-                <span className="tabular-nums">
-                  {winners[0]!.wins} win{winners[0]!.wins === 1 ? "" : "s"}
+                <span className="truncate">
+                  <span aria-hidden className="font-medium text-[var(--color-ink-soft)]">
+                    {namesShort(winners)}
+                  </span>
+                  <span className="tabular-nums">
+                    {" · "}
+                    {winners[0]!.wins} win{winners[0]!.wins === 1 ? "" : "s"}
+                  </span>
                 </span>
               </span>
             ) : (
               <span className="shrink-0">No winner yet</span>
             )}
             {(summary?.players.length ?? 0) > 0 && (
-              <span className="inline-flex min-w-0 items-center gap-1.5 border-l border-[var(--color-border)] pl-3">
+              <span className="hidden min-w-0 items-center gap-1.5 border-l border-[var(--color-border)] pl-3 sm:inline-flex">
                 <span className="hidden sm:inline">Played by</span>
                 <Faces
                   people={summary!.players.map(face)}
@@ -129,15 +139,15 @@ export function GameCard({
           </span>
         )}
       </div>
-      <span className="sm:hidden shrink-0 text-sm tabular-nums text-[var(--color-muted)]">
-        {played}×
-      </span>
       <Link
         href={`/play?game=${game.id}`}
         aria-label={`Play ${game.name}`}
-        className="relative z-10 inline-flex h-10 shrink-0 items-center rounded-xl bg-[var(--color-teal)] px-3 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110"
+        className="relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--color-teal)] text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 sm:w-auto sm:px-3"
       >
-        ▶ Play
+        <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
+          <path d="M4 2.6v10.8a.8.8 0 0 0 1.2.7l8.6-5.4a.8.8 0 0 0 0-1.4L5.2 1.9A.8.8 0 0 0 4 2.6Z" />
+        </svg>
+        <span className="hidden sm:inline">Play</span>
       </Link>
     </div>
   );
@@ -160,7 +170,7 @@ export function GameRow({
       ? `${range(game.minPlaytime, game.maxPlaytime)}m`
       : "—";
   return (
-    <div className="relative flex h-12 items-center gap-3 px-4 text-sm hover:bg-white/[0.04]">
+    <div className="relative flex h-12 items-center gap-3 px-4 text-sm hover:bg-[var(--color-tint)]">
       <Link
         href={`/games/${game.id}`}
         className="min-w-0 flex-1 truncate font-medium after:absolute after:inset-0"

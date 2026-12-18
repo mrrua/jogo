@@ -354,23 +354,31 @@ export async function addMemberAction(formData: FormData) {
     },
   });
 
-  if (email && !linkedUserId) {
+  // What happened to the invite, so the form can say so.
+  let invite: "none" | "linked" | "sent" | "failed" = email
+    ? linkedUserId
+      ? "linked"
+      : "sent"
+    : "none";
+  if (invite === "sent") {
     try {
-      await sendGroupInviteEmail({
-        to: email,
+      const sent = await sendGroupInviteEmail({
+        to: email!,
         groupName: group.name,
         memberName: parsed.data.displayName,
         inviterName: session.user.name || "A group member",
       });
+      if (sent.skipped) invite = "failed";
     } catch (error) {
       console.error("[invite-email]", error);
+      invite = "failed";
     }
   }
 
   revalidatePath("/members");
   revalidatePath("/play");
   revalidatePath("/dashboard");
-  return { success: true };
+  return { success: true, name: parsed.data.displayName, invite };
 }
 
 export async function updateMemberAction(formData: FormData) {

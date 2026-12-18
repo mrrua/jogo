@@ -94,12 +94,12 @@ export function RecordBookView({
             Best single score in each game: highest, or lowest where low score
             wins.
           </p>
-          <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+          <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
             {book.scoreRecords.map((r) => (
               <li key={`${r.gameId}-${r.direction}`}>
                 <Link
                   href={`/history/${r.sessionId}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04]"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
                 >
                   <div className="min-w-0">
                     <p className="font-semibold truncate">

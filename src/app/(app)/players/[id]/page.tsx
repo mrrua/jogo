@@ -149,7 +149,7 @@ export default async function PlayerPage({
           )}
         </div>
         <div className="rounded-2xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-4 shadow-[var(--glow-lime)]">
-          <p className="text-xs font-bold uppercase tracking-wide opacity-70">Wins</p>
+          <p className="text-xs font-bold uppercase tracking-wide">Wins</p>
           <p className="stat-number text-3xl mt-1">{stats.wins}</p>
         </div>
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
@@ -371,12 +371,12 @@ export default async function PlayerPage({
         {stats.recent.length === 0 ? (
           <p className="text-[var(--color-muted)]">No results yet.</p>
         ) : (
-          <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+          <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
             {stats.recent.map((row) => (
               <li key={row.sessionId}>
                 <Link
                   href={`/history/${row.sessionId}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04]"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
                 >
                   <div>
                     <p className="font-medium">{row.gameName}</p>

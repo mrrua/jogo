@@ -94,7 +94,7 @@ export default async function SettingsPage() {
           </p>
         </div>
 
-        <ul className="divide-y divide-white/5 rounded-2xl border border-[var(--color-border)] overflow-hidden">
+        <ul className="divide-y divide-[var(--color-divider)] rounded-2xl border border-[var(--color-border)] overflow-hidden">
           {groups.map((g) => {
             const active = g.groupId === group.id;
             const owns =
@@ -199,12 +199,12 @@ export default async function SettingsPage() {
           </p>
         </div>
         <AccountNameForm initialName={session.user.name} />
-        <div className="border-t border-white/5 pt-6">
+        <div className="border-t border-[var(--color-divider)] pt-6">
           <RatingEmailsToggle
             initialEnabled={groups.every((g) => !g.ratingEmailsOff)}
           />
         </div>
-        <div className="border-t border-white/5 pt-6">
+        <div className="border-t border-[var(--color-divider)] pt-6">
           <h3 className="font-semibold mb-3">Change password</h3>
           <ChangePasswordForm email={session.user.email} />
         </div>

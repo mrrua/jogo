@@ -37,10 +37,8 @@ export function Faces({
             key={p.id}
             name={p.name}
             color={p.color}
-            className={cn(
-              "ring-2 ring-[var(--color-panel)]",
-              size === "xs" ? "h-6 w-6 text-[10px]" : "h-8 w-8 text-xs",
-            )}
+            size={size}
+            className="ring-2 ring-[var(--color-panel)]"
           />
         ))}
       </span>
@@ -53,6 +51,14 @@ export function Faces({
       </span>
     </span>
   );
+}
+
+/** "Ana", or "Ana +2" when more people share it. */
+export function namesShort(people: { name: string }[]) {
+  if (people.length === 0) return "";
+  return people.length === 1
+    ? people[0]!.name
+    : `${people[0]!.name} +${people.length - 1}`;
 }
 
 /**
@@ -79,12 +85,20 @@ export function ResultFaces({
   }
   if (winners.length === 0) return null;
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-sm", className)}>
+    <span
+      className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 text-sm", className)}
+    >
       <Crown className="h-3 w-[1.125rem]" />
       {teamLabel && (
-        <span className="font-semibold text-[var(--color-amber)]">{teamLabel}</span>
+        <span className="shrink-0 font-semibold text-[var(--color-amber)]">{teamLabel}</span>
       )}
       <Faces people={winners} label="Won by" />
+      {/* Names in words too, for phones (no hover); readers get them from Faces. */}
+      {!teamLabel && (
+        <span aria-hidden className="min-w-0 truncate font-medium text-[var(--color-ink-soft)]">
+          {winners.length === 1 ? `${winners[0]!.name} won` : namesShort(winners)}
+        </span>
+      )}
     </span>
   );
 }

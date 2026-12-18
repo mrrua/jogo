@@ -53,7 +53,7 @@ export function AppNav({
                       ? "bg-[var(--color-teal)] text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
                       : link.href === "/play"
                         ? "border border-[var(--color-teal)] text-[var(--color-teal)] hover:bg-[var(--color-teal)]/10"
-                        : "text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)] hover:bg-black/[0.04]",
+                        : "text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)] hover:bg-[var(--color-tint)]",
                   )}
                 >
                   {link.label}

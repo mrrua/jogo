@@ -12,17 +12,22 @@ import { FormError } from "@/components/ui/form-message";
 export function AuthForm({
   mode,
   joinToken,
+  next,
 }: {
   mode: "login" | "signup";
   joinToken?: string | null;
+  /** A checked path inside Jogo to open after signing in. */
+  next?: string | null;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const joinQuery = joinToken
+  const query = joinToken
     ? `?join=${encodeURIComponent(joinToken)}`
-    : "";
-  const afterAuth = joinToken ? `/join/${joinToken}` : "/dashboard";
+    : next
+      ? `?next=${encodeURIComponent(next)}`
+      : "";
+  const afterAuth = joinToken ? `/join/${joinToken}` : (next ?? "/dashboard");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,7 +67,7 @@ export function AuthForm({
   return (
     <form
       method="post"
-      action={mode === "signup" ? `/signup${joinQuery}` : `/login${joinQuery}`}
+      action={mode === "signup" ? `/signup${query}` : `/login${query}`}
       autoComplete="on"
       onSubmit={onSubmit}
       className="space-y-4"
@@ -137,7 +142,7 @@ export function AuthForm({
           <>
             Already have an account?{" "}
             <Link
-              href={`/login${joinQuery}`}
+              href={`/login${query}`}
               className="text-[var(--color-teal)] font-medium"
             >
               Sign in
@@ -147,7 +152,7 @@ export function AuthForm({
           <>
             New to Jogo?{" "}
             <Link
-              href={`/signup${joinQuery}`}
+              href={`/signup${query}`}
               className="text-[var(--color-teal)] font-medium"
             >
               Create an account

@@ -61,7 +61,7 @@ export function Leaderboard({
               <li key={row.memberId}>
                 <Link
                   href={`/players/${row.memberId}`}
-                  className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/5 transition"
+                  className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-[var(--color-tint)] transition"
                 >
                   <span
                     className={`rank-badge w-6 text-sm tabular-nums ${
@@ -128,7 +128,7 @@ export function GameStreakLeaderboard({
             <li key={`${row.memberId}-${row.gameId}`}>
               <Link
                 href={`/players/${row.memberId}`}
-                className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/5 transition"
+                className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-[var(--color-tint)] transition"
               >
                 <span
                   className={`rank-badge w-6 text-sm tabular-nums ${

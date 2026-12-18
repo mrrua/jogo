@@ -108,14 +108,14 @@ export function BggSearch({
         </p>
       )}
       {!short && results.length > 0 && (
-        <ul className="divide-y divide-white/5 rounded-2xl border border-[var(--color-border)] overflow-hidden">
+        <ul className="divide-y divide-[var(--color-divider)] rounded-2xl border border-[var(--color-border)] overflow-hidden">
           {results.map((r) => (
             <li key={r.bggId}>
               <button
                 type="button"
                 disabled={pendingId != null}
                 onClick={() => pick(r)}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.04] disabled:opacity-60"
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-[var(--color-tint)] disabled:opacity-60"
               >
                 <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-sand-deep)]">
                   {r.thumbnail && (

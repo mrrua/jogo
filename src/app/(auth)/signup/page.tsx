@@ -3,23 +3,25 @@ import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
+import { safeNextPath } from "@/lib/safe-path";
 
 export const metadata = { title: "Sign up" };
 
 export default async function SignupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ join?: string }>;
+  searchParams: Promise<{ join?: string; next?: string }>;
 }) {
   const params = await searchParams;
   const joinToken = params.join?.trim() || null;
+  const next = safeNextPath(params.next);
   if (joinToken) {
     await setJoinTokenCookie(joinToken);
   }
 
   const session = await getSession();
   if (session?.user) {
-    redirect(joinToken ? `/join/${joinToken}` : "/dashboard");
+    redirect(joinToken ? `/join/${joinToken}` : (next ?? "/dashboard"));
   }
 
   return (
@@ -41,7 +43,7 @@ export default async function SignupPage({
             : "Invited by email? You’ll join that group automatically."}
         </p>
         <div className="neon-panel rounded-3xl p-6">
-          <AuthForm mode="signup" joinToken={joinToken} />
+          <AuthForm mode="signup" joinToken={joinToken} next={next} />
         </div>
       </div>
     </main>

@@ -47,7 +47,7 @@ export function RatingLeaderboard({
               <li key={row.memberId}>
                 <Link
                   href={`/players/${row.memberId}`}
-                  className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/5 transition"
+                  className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-[var(--color-tint)] transition"
                 >
                   <span
                     className={cn(
@@ -76,9 +76,7 @@ export function RatingLeaderboard({
                       "text-xs tabular-nums w-10 text-right",
                       delta > 0
                         ? "text-[var(--color-teal)]"
-                        : delta < 0
-                          ? "text-[var(--color-amber)]"
-                          : "text-[var(--color-muted)]",
+                        : "text-[var(--color-muted)]",
                     )}
                     title="Change from their last game"
                   >
@@ -135,7 +133,7 @@ function LineupList({
       {rows.slice(0, limit).map((row) => (
         <li
           key={row.key}
-          className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/5 px-3 py-2"
+          className="flex items-center justify-between gap-3 rounded-xl bg-[var(--color-tint)] border border-[var(--color-divider)] px-3 py-2"
         >
           <Lineup ids={row.memberIds} people={people} />
           <span className="text-sm tabular-nums shrink-0 text-[var(--color-muted)]">
@@ -225,7 +223,7 @@ export function CoopRecord({ stats }: { stats: TeamAndCoopStats }) {
           <li key={g.gameId}>
             <Link
               href={`/games/${g.gameId}`}
-              className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/5 px-3 py-2 hover:border-[var(--color-teal)]/40 transition"
+              className="flex items-center justify-between gap-3 rounded-xl bg-[var(--color-tint)] border border-[var(--color-divider)] px-3 py-2 hover:border-[var(--color-teal)]/40 transition"
             >
               <span className="font-semibold truncate">{g.gameName}</span>
               <span className="text-sm tabular-nums text-[var(--color-muted)] shrink-0">

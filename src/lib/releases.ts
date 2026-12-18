@@ -10,6 +10,26 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.19.0",
+    date: "2026-12-17",
+    title: "Clearer everywhere, safer for owners",
+    highlights: [
+      "Lists say who won in words, not just initials, and small player circles are back to their intended size, so game names have room on phones.",
+      "Easier to read in the light theme: darker secondary text, visible dividers and field edges, and readable labels on colored stat cards in every theme.",
+      "Pink now always means winning; Skill losses are shown in grey instead.",
+      "The logo glows a few times and then rests, and nothing moves on its own if your device asks for reduced motion.",
+      "Tapping a filter on an iPhone no longer zooms the page.",
+      "Delete and other risky dialogs start on Cancel, so a stray Enter can't delete anything.",
+      "The group menu works with a keyboard and closes with Escape, and the current Reports tab is announced.",
+      "Replacing or turning off a join link asks first, since the link you sent will stop working.",
+      "Adding a member says it worked and whether the invite email went out.",
+      "Settings confirm when they're saved, and a change that didn't save goes back and says so.",
+      "Open a link to a game while signed out, and you land on that game after signing in.",
+      "Broken or expired password reset links explain what happened and offer a new one; a successful reset is confirmed.",
+      "Member and Settings pages describe permissions correctly (thanks to a community contribution).",
+    ],
+  },
+  {
     version: "0.18.0",
     latestPatch: "0.18.1",
     date: "2026-12-16",

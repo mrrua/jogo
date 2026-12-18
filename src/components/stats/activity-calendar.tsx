@@ -132,7 +132,7 @@ export function ActivityCalendar({
                 const className = cn(
                   "h-3 w-3 rounded-[3px] border",
                   day.inYear
-                    ? "border-white/5"
+                    ? "border-[var(--color-divider)]"
                     : "border-transparent",
                   day.count > 0 &&
                     "hover:ring-1 hover:ring-[var(--color-cyan)] cursor-pointer",
@@ -169,7 +169,7 @@ export function ActivityCalendar({
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <span
             key={t}
-            className="h-3 w-3 rounded-[3px] border border-white/5"
+            className="h-3 w-3 rounded-[3px] border border-[var(--color-divider)]"
             style={{
               backgroundColor:
                 t === 0

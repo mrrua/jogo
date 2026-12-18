@@ -113,7 +113,7 @@ export function ShareCardPanel({
         </label>
         <div className="flex h-11 items-stretch overflow-hidden rounded-xl border border-[var(--color-border)] focus-within:border-[var(--color-teal)]">
           <span
-            className="flex items-center border-r border-[var(--color-border)] bg-white/[0.04] px-3 font-semibold text-[var(--color-muted)]"
+            className="flex items-center border-r border-[var(--color-border)] bg-[var(--color-tint)] px-3 font-semibold text-[var(--color-muted)]"
             aria-hidden
           >
             /u/

@@ -3,23 +3,25 @@ import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
+import { safeNextPath } from "@/lib/safe-path";
 
 export const metadata = { title: "Sign in" };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ join?: string }>;
+  searchParams: Promise<{ join?: string; next?: string; reset?: string }>;
 }) {
   const params = await searchParams;
   const joinToken = params.join?.trim() || null;
+  const next = safeNextPath(params.next);
   if (joinToken) {
     await setJoinTokenCookie(joinToken);
   }
 
   const session = await getSession();
   if (session?.user) {
-    redirect(joinToken ? `/join/${joinToken}` : "/dashboard");
+    redirect(joinToken ? `/join/${joinToken}` : (next ?? "/dashboard"));
   }
 
   return (
@@ -40,8 +42,16 @@ export default async function LoginPage({
             ? "Sign in to join the group from your invite link."
             : "Sign in to see who’s lighting up the scoreboard."}
         </p>
+        {params.reset === "1" && (
+          <p
+            role="status"
+            className="-mt-4 mb-6 rounded-xl border border-[var(--color-teal)]/40 bg-[var(--color-teal)]/10 px-3 py-2 text-sm"
+          >
+            Password updated. Sign in with your new password.
+          </p>
+        )}
         <div className="neon-panel rounded-3xl p-6">
-          <AuthForm mode="login" joinToken={joinToken} />
+          <AuthForm mode="login" joinToken={joinToken} next={next} />
         </div>
       </div>
     </main>

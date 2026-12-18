@@ -212,7 +212,7 @@ export default async function HistoryPage({
                   {night.sessions.length === 1 ? "" : "s"}
                 </span>
               </h2>
-              <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+              <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
                 {night.sessions.map((session) => {
                   const result = describeResult(
                     session.outcomeMode,
@@ -223,7 +223,7 @@ export default async function HistoryPage({
                     <li key={session.id}>
                       <Link
                         href={`/history/${session.id}`}
-                        className="block px-4 py-4 hover:bg-white/[0.04]"
+                        className="block px-4 py-4 hover:bg-[var(--color-tint)]"
                       >
                         <div className="flex items-center justify-between gap-4">
                           <div className="min-w-0">

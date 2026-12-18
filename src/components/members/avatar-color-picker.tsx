@@ -23,7 +23,7 @@ export function AvatarColorPicker({
             className={`h-9 w-9 rounded-full transition-transform ${
               selected
                 ? "scale-110 ring-2 ring-[var(--color-ink)] ring-offset-2 ring-offset-[var(--color-panel)] shadow-[var(--glow-lime)]"
-                : "ring-1 ring-white/25 hover:scale-105"
+                : "ring-1 ring-[var(--color-field-border)] hover:scale-105"
             }`}
             style={{ backgroundColor: c }}
           />

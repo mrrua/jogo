@@ -32,7 +32,7 @@ export function SessionHighlight({
 
   return (
     <section id="highlight" className="scroll-mt-20 rounded-3xl border border-[var(--color-amber)]/30 bg-[var(--color-panel)] overflow-hidden">
-      <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between gap-3">
+      <div className="px-4 py-3 border-b border-[var(--color-divider)] flex items-center justify-between gap-3">
         <h2 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-amber)]">
           Highlight
         </h2>

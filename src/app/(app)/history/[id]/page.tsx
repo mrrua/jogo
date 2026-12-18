@@ -201,7 +201,7 @@ export default async function SessionDetailPage({
           )}
         >
           {g.label && (
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--color-divider)]">
               <h2 className="font-bold">{g.label}</h2>
               {g.won && (
                 <span className="text-sm font-bold text-[var(--color-amber)]">
@@ -210,7 +210,7 @@ export default async function SessionDetailPage({
               )}
             </div>
           )}
-          <ul className="divide-y divide-white/5">
+          <ul className="divide-y divide-[var(--color-divider)]">
             {g.players.map((player) => {
               const delta = deltas?.get(player.memberId);
               return (
@@ -236,7 +236,7 @@ export default async function SessionDetailPage({
                         ) : null}
                       </Link>
                       {player.isWinner && mode !== "coop" ? (
-                        <p className="text-sm font-semibold text-[var(--color-teal)]">
+                        <p className="text-sm font-semibold text-[var(--color-amber)]">
                           Winner
                         </p>
                       ) : mode !== "team" && player.placement != null ? (
@@ -257,9 +257,7 @@ export default async function SessionDetailPage({
                           "text-xs tabular-nums",
                           Math.round(delta) > 0
                             ? "text-[var(--color-teal)]"
-                            : Math.round(delta) < 0
-                              ? "text-[var(--color-amber)]"
-                              : "text-[var(--color-muted)]",
+                            : "text-[var(--color-muted)]",
                         )}
                       >
                         Skill {formatRatingDelta(delta)}

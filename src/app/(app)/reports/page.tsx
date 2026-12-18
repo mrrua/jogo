@@ -148,8 +148,9 @@ export default async function ReportsPage({
       <nav className="flex gap-2 border-b border-[var(--color-border)] pb-px">
         <Link
           href={tabHref("you")}
+          aria-current={tab === "you" ? "page" : undefined}
           className={cn(
-            "px-4 py-2.5 text-sm font-bold rounded-t-xl border border-b-0 transition",
+            "inline-flex min-h-11 items-center px-4 text-sm font-bold rounded-t-xl border border-b-0 transition",
             tab === "you"
               ? "bg-[var(--color-panel)] border-[var(--color-border)] text-[var(--color-teal)] -mb-px"
               : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-cyan)]",
@@ -159,8 +160,9 @@ export default async function ReportsPage({
         </Link>
         <Link
           href={tabHref("group")}
+          aria-current={tab === "group" ? "page" : undefined}
           className={cn(
-            "px-4 py-2.5 text-sm font-bold rounded-t-xl border border-b-0 transition",
+            "inline-flex min-h-11 items-center px-4 text-sm font-bold rounded-t-xl border border-b-0 transition",
             tab === "group"
               ? "bg-[var(--color-panel)] border-[var(--color-border)] text-[var(--color-teal)] -mb-px"
               : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-cyan)]",
@@ -170,8 +172,9 @@ export default async function ReportsPage({
         </Link>
         <Link
           href={tabHref("records")}
+          aria-current={tab === "records" ? "page" : undefined}
           className={cn(
-            "px-4 py-2.5 text-sm font-bold rounded-t-xl border border-b-0 transition",
+            "inline-flex min-h-11 items-center px-4 text-sm font-bold rounded-t-xl border border-b-0 transition",
             tab === "records"
               ? "bg-[var(--color-panel)] border-[var(--color-border)] text-[var(--color-teal)] -mb-px"
               : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-cyan)]",
@@ -229,7 +232,7 @@ export default async function ReportsPage({
 
           <section className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
-              <p className="text-sm font-bold uppercase tracking-wide opacity-70">
+              <p className="text-sm font-bold uppercase tracking-wide">
                 Wins
               </p>
               <p className="stat-number mt-2 text-5xl">{personal.wins}</p>
@@ -256,7 +259,7 @@ export default async function ReportsPage({
                   <li key={g.groupId}>
                     <Link
                       href={`/reports?tab=you&group=${g.groupId}`}
-                      className="flex items-center justify-between gap-3 rounded-xl px-2 py-2 hover:bg-white/5"
+                      className="flex items-center justify-between gap-3 rounded-xl px-2 py-2 hover:bg-[var(--color-tint)]"
                     >
                       <span className="font-semibold">{g.groupName}</span>
                       <span className="text-sm tabular-nums text-[var(--color-muted)]">
@@ -308,12 +311,12 @@ export default async function ReportsPage({
             {personal.recent.length === 0 ? (
               <p className="text-[var(--color-muted)]">No games yet.</p>
             ) : (
-              <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+              <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
                 {personal.recent.map((row) => (
                   <li key={`${row.sessionId}-${row.playedAt.toISOString()}`}>
                     <Link
                       href={`/history/${row.sessionId}`}
-                      className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04]"
+                      className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
                     >
                       <div>
                         <p className="font-medium">{row.gameName}</p>
@@ -409,7 +412,7 @@ export default async function ReportsPage({
 
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
-              <p className="text-sm font-bold uppercase tracking-wide opacity-70">
+              <p className="text-sm font-bold uppercase tracking-wide">
                 Games logged
               </p>
               <p className="stat-number mt-2 text-5xl">{report.totalGames}</p>
@@ -537,7 +540,7 @@ export default async function ReportsPage({
                               {m.played}
                             </span>
                           </div>
-                          <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                          <div className="h-2 rounded-full bg-[var(--color-tint)] overflow-hidden">
                             <div
                               className="h-full rounded-full bg-gradient-to-r from-[var(--color-teal)] to-[var(--color-cyan)]"
                               style={{
@@ -632,7 +635,7 @@ export default async function ReportsPage({
                     key={night.dateKey}
                     className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden"
                   >
-                    <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between gap-3">
+                    <div className="px-4 py-3 border-b border-[var(--color-divider)] flex items-center justify-between gap-3">
                       <Link
                         href={`/nights/${night.dateKey}`}
                         className="font-semibold hover:text-[var(--color-cyan)]"
@@ -644,12 +647,12 @@ export default async function ReportsPage({
                         {night.sessions.length === 1 ? "" : "s"}
                       </p>
                     </div>
-                    <ul className="divide-y divide-white/5">
+                    <ul className="divide-y divide-[var(--color-divider)]">
                       {night.sessions.map((s) => (
                         <li key={s.id}>
                           <Link
                             href={`/history/${s.id}`}
-                            className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-white/[0.04] transition"
+                            className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--color-tint)] transition"
                           >
                             <span className="font-medium truncate flex items-center gap-2">
                               <span className="truncate">{s.gameName}</span>

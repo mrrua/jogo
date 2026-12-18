@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 type ConfirmOptions = {
@@ -51,15 +51,23 @@ function ConfirmDialog({
   onClose: (ok: boolean) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const okRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const messageId = useId();
 
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
-  }, []);
+    // For anything destructive, Enter must not be the way to say yes.
+    (pending.danger ? cancelRef : okRef).current?.focus();
+  }, [pending.danger]);
 
   return (
     <dialog
       ref={ref}
+      aria-labelledby={pending.title ? titleId : messageId}
+      aria-describedby={pending.title ? messageId : undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose(false);
@@ -68,20 +76,26 @@ function ConfirmDialog({
     >
       <div className="space-y-4 p-5">
         {pending.title && (
-          <h2 className="font-[family-name:var(--font-display)] text-2xl">
+          <h2 id={titleId} className="font-[family-name:var(--font-display)] text-2xl">
             {pending.title}
           </h2>
         )}
-        <p className="text-[var(--color-ink-soft)]">{pending.message}</p>
+        <p id={messageId} className="text-[var(--color-ink-soft)]">
+          {pending.message}
+        </p>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={() => onClose(false)}>
+          <Button
+            ref={cancelRef}
+            type="button"
+            variant="ghost"
+            onClick={() => onClose(false)}
+          >
             Cancel
           </Button>
           <Button
             type="button"
-            size="sm"
+            ref={okRef}
             variant={pending.danger ? "danger" : "primary"}
-            autoFocus
             onClick={() => onClose(true)}
           >
             {pending.confirmLabel ?? "OK"}

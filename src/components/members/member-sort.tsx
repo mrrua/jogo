@@ -25,7 +25,7 @@ export function MemberSortSelect({ value }: { value: MemberSort }) {
             );
           });
         }}
-        className="h-10 rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] px-2"
+        className="h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-panel)] px-2"
       >
         {Object.entries(MEMBER_SORTS).map(([key, label]) => (
           <option key={key} value={key}>

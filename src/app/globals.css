@@ -9,6 +9,9 @@
 
 /* ── Neon (default) ─────────────────────────────────────────── */
 [data-theme="neon"] {
+  --color-divider: rgba(255, 255, 255, 0.06);
+  --color-tint: rgba(255, 255, 255, 0.05);
+  --color-field-border: var(--color-border);
   --color-teal: #39ff14;
   --color-teal-deep: #22c55e;
   --color-amber: #ff2bd6;
@@ -50,6 +53,10 @@
 
 /* ── Light (calm / normal) ──────────────────────────────────── */
 [data-theme="light"] {
+  --color-divider: #e7e5e4;
+  --color-tint: rgba(28, 25, 23, 0.04);
+  /* 3.5:1 on white, so fields stay findable. */
+  --color-field-border: #8f8883;
   --color-teal: #0f766e;
   --color-teal-deep: #0d5c56;
   --color-amber: #c2410c;
@@ -62,7 +69,8 @@
   --color-ink: #1c1917;
   --color-danger: #b91c1c;
   --color-ink-soft: #44403c;
-  --color-muted: #78716c;
+  /* 5.2:1 on the page background. */
+  --color-muted: #6b6560;
   --color-border: #e7e5e4;
   --color-border-hot: #fdba74;
   --color-on-primary: #ffffff;
@@ -86,6 +94,9 @@
 
 /* ── Dark (normal, no neon) ─────────────────────────────────── */
 [data-theme="dark"] {
+  --color-divider: rgba(148, 163, 184, 0.14);
+  --color-tint: rgba(255, 255, 255, 0.05);
+  --color-field-border: rgba(148, 163, 184, 0.45);
   --color-teal: #2dd4bf;
   --color-teal-deep: #14b8a6;
   --color-amber: #fb923c;
@@ -246,7 +257,8 @@ option {
 }
 
 [data-theme="neon"] .animate-neon-pulse {
-  animation: pulseGlow 2.4s ease-in-out infinite;
+  /* A few breaths when a page opens, then it rests. */
+  animation: pulseGlow 2.4s ease-in-out 3;
 }
 
 /* The winner arriving, once, right after a game is recorded. */
@@ -271,5 +283,27 @@ option {
   from {
     opacity: 0;
     transform: translateY(-1.75rem) rotate(-14deg);
+  }
+}
+
+/* iPhones zoom into any field under 16px when it's tapped. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* When the device asks for less motion, nothing moves on its own. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

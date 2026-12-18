@@ -12,7 +12,7 @@ import {
 } from "@/lib/game-list";
 
 const fieldClass =
-  "mt-1 w-full h-10 rounded-xl border border-[var(--color-border)] px-2 bg-[var(--color-panel)]";
+  "mt-1 w-full h-11 rounded-xl border border-[var(--color-field-border)] px-2 bg-[var(--color-panel)]";
 
 /** Games page filters: apply as they change (search waits for a pause). */
 export function GamesFilters({
@@ -175,7 +175,7 @@ export function GamesFilters({
                   peopleMode: e.target.value as GameFilterValues["peopleMode"],
                 })
               }
-              className="h-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-panel)] px-2"
+              className="h-11 rounded-lg border border-[var(--color-field-border)] bg-[var(--color-panel)] px-2"
               aria-label="People filter mode"
             >
               <option value="">have all played</option>
@@ -204,7 +204,7 @@ export function GamesFilters({
                       : "border-[var(--color-border)] text-[var(--color-muted)] opacity-80 hover:opacity-100",
                   )}
                 >
-                  <Avatar name={m.name} color={m.color} className="h-6 w-6 text-[10px]" />
+                  <Avatar name={m.name} color={m.color} size="xs" />
                   {m.name}
                 </button>
               );

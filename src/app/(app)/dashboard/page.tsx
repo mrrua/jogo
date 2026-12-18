@@ -81,7 +81,7 @@ export default async function DashboardPage() {
 
       {stats.totalGames === 0 && (
         <section className="neon-panel neon-panel-hot rounded-3xl p-5 sm:p-6 animate-float-in">
-          <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-amber)]">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl">
             Start your rivalry in 3 steps
           </h2>
           <ol className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -110,7 +110,7 @@ export default async function DashboardPage() {
             ].map((step) => (
               <li
                 key={step.n}
-                className="rounded-2xl bg-white/[0.03] border border-white/5 p-4"
+                className="rounded-2xl bg-[var(--color-tint)] border border-[var(--color-divider)] p-4"
               >
                 <p className="stat-number text-3xl text-[var(--color-teal)]">
                   {step.n}
@@ -133,7 +133,7 @@ export default async function DashboardPage() {
 
       <section className="grid gap-4 sm:grid-cols-3 animate-float-in [animation-delay:80ms]">
         <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
-          <p className="text-sm font-bold uppercase tracking-wide opacity-70">
+          <p className="text-sm font-bold uppercase tracking-wide">
             Games played
           </p>
           <p className="stat-number mt-2 text-6xl">{stats.totalGames}</p>
@@ -168,7 +168,7 @@ export default async function DashboardPage() {
 
       {achievements.length > 0 && (
         <section>
-          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3 text-[var(--color-amber)]">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
             Recent achievements
           </h2>
           <ul className="flex gap-3 overflow-x-auto pb-2">
@@ -238,7 +238,7 @@ export default async function DashboardPage() {
                         {game.count}×
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                    <div className="h-2 rounded-full bg-[var(--color-tint)] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-[var(--color-cyan)] to-[var(--color-teal)]"
                         style={{
@@ -272,7 +272,7 @@ export default async function DashboardPage() {
               {stats.gameChampions.map((champ) => (
                 <li
                   key={champ.gameId}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] border border-white/5 px-3 py-3"
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--color-tint)] border border-[var(--color-divider)] px-3 py-3"
                 >
                   <div className="min-w-0">
                     <Link
@@ -362,12 +362,12 @@ export default async function DashboardPage() {
             Your first win is waiting to be recorded.
           </p>
         ) : (
-          <ul className="neon-panel rounded-3xl overflow-hidden divide-y divide-white/5">
+          <ul className="neon-panel rounded-3xl overflow-hidden divide-y divide-[var(--color-divider)]">
             {stats.recentSessions.map((session) => (
               <li key={session.id}>
                 <Link
                   href={`/history/${session.id}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04] transition"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)] transition"
                 >
                   <div className="min-w-0">
                     <p className="font-semibold flex items-center gap-2">

@@ -8,6 +8,7 @@ import {
 import { INVITE_LINK_TTL_DAYS } from "@/lib/join-constants";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-message";
+import { useConfirm } from "@/components/ui/confirm";
 
 export function JoinLinkPanel({
   initialToken,
@@ -23,6 +24,7 @@ export function JoinLinkPanel({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, setPending] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const origin =
     appOrigin ||
@@ -30,10 +32,22 @@ export function JoinLinkPanel({
   const url = token && origin ? `${origin}/join/${token}` : token ? `/join/${token}` : null;
 
   async function createLink() {
+    if (
+      token &&
+      !(await confirm(
+        "The link you already sent will stop working. Anyone who hasn’t joined yet will need the new one.",
+        { title: "Replace the join link?", confirmLabel: "Replace link", danger: true },
+      ))
+    ) {
+      return;
+    }
     setPending(true);
     setError(null);
     setCopied(false);
-    const result = await createJoinLinkAction();
+    const result = await createJoinLinkAction().catch(() => ({
+      error: "Couldn’t reach Jogo. Check your connection and try again.",
+      token: undefined,
+    }));
     setPending(false);
     if (result?.error) {
       setError(result.error);
@@ -48,10 +62,20 @@ export function JoinLinkPanel({
   }
 
   async function revokeLink() {
+    if (
+      !(await confirm(
+        "The link you already sent will stop working, and no one new can join until you create another.",
+        { title: "Turn off the join link?", confirmLabel: "Turn off link", danger: true },
+      ))
+    ) {
+      return;
+    }
     setPending(true);
     setError(null);
     setCopied(false);
-    const result = await revokeJoinLinkAction();
+    const result = await revokeJoinLinkAction().catch(() => ({
+      error: "Couldn’t reach Jogo. Check your connection and try again.",
+    }));
     setPending(false);
     if (result?.error) {
       setError(result.error);
@@ -109,7 +133,7 @@ export function JoinLinkPanel({
               onClick={createLink}
               disabled={pending}
             >
-              {pending ? "Working…" : "Regenerate"}
+              {pending ? "Working…" : "Replace link"}
             </Button>
             <Button
               type="button"
@@ -117,7 +141,7 @@ export function JoinLinkPanel({
               onClick={revokeLink}
               disabled={pending}
             >
-              Revoke
+              Turn off
             </Button>
           </div>
         </div>
@@ -128,6 +152,7 @@ export function JoinLinkPanel({
       )}
 
       <FormError>{error}</FormError>
+      {confirmDialog}
     </div>
   );
 }

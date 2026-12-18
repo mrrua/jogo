@@ -103,7 +103,7 @@ export default async function GamesPage({
               the plays under one name.
             </p>
           </div>
-          <ul className="divide-y divide-white/5">
+          <ul className="divide-y divide-[var(--color-divider)]">
             {duplicates.map(({ keep, merge }) => (
               <li
                 key={`${merge.id}-${keep.id}`}
@@ -243,7 +243,7 @@ export default async function GamesPage({
       ) : filters.view === "compact" ? (
         <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
           <GameRowHeader />
-          <ul className="divide-y divide-white/5 border-t border-white/5">
+          <ul className="divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)]">
             {visibleGames.map((game) => (
               <li key={game.id}>
                 <GameRow

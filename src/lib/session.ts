@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { cookies } from "next/headers";
+import { PATH_HEADER, safeNextPath } from "@/lib/safe-path";
 
 export async function getSession() {
   return auth.api.getSession({
@@ -25,7 +26,9 @@ async function linkPendingMemberships(userId: string, email: string) {
 export async function requireUser() {
   const session = await getSession();
   if (!session?.user) {
-    redirect("/login");
+    // Come back to the page that was opened once signed in.
+    const next = safeNextPath((await headers()).get(PATH_HEADER));
+    redirect(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }
   await linkPendingMemberships(session.user.id, session.user.email);
   return session;

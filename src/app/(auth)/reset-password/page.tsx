@@ -13,31 +13,56 @@ function ResetPasswordForm() {
   const router = useRouter();
   const params = useSearchParams();
   const token = params.get("token") ?? "";
+  // The emailed link lands here with ?error= when it's used up or too old.
+  const linkError = params.get("error");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!token) {
-      setError("Missing reset token. Request a new link.");
-      return;
-    }
     setPending(true);
     setError(null);
 
-    const result = await authClient.resetPassword({
-      newPassword: password,
-      token,
-    });
-
-    setPending(false);
-    if (result.error) {
-      setError(result.error.message ?? "Could not reset password.");
+    try {
+      const result = await authClient.resetPassword({
+        newPassword: password,
+        token,
+      });
+      if (result.error) {
+        setError(
+          result.error.code === "INVALID_TOKEN"
+            ? "This link has expired or was already used. Send yourself a new one below."
+            : (result.error.message ?? "Couldn’t update your password."),
+        );
+        return;
+      }
+    } catch {
+      setError("Couldn’t reach Jogo. Check your connection and try again.");
       return;
+    } finally {
+      setPending(false);
     }
-    router.push("/login");
+    router.push("/login?reset=1");
     router.refresh();
+  }
+
+  if (!token || linkError) {
+    return (
+      <div role="alert" className="neon-panel space-y-4 rounded-3xl p-6">
+        <p>
+          {linkError
+            ? "This reset link has expired or was already used."
+            : "This reset link is incomplete. It may have been cut off when it was copied."}
+        </p>
+        <Link
+          href="/forgot-password"
+          className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
+        >
+          Send a new link
+        </Link>
+      </div>
+    );
   }
 
   return (
@@ -55,8 +80,18 @@ function ResetPasswordForm() {
           onChange={(e) => setPassword(e.target.value)}
         />
       </div>
-      <FormError>{error}</FormError>
-      <Button type="submit" className="w-full" disabled={pending || !token}>
+      <FormError>
+        {error}
+        {error?.includes("new one") && (
+          <>
+            {" "}
+            <Link href="/forgot-password" className="font-semibold underline">
+              Send a new link
+            </Link>
+          </>
+        )}
+      </FormError>
+      <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Saving…" : "Update password"}
       </Button>
     </form>

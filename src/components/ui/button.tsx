@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
@@ -10,7 +10,7 @@ const variants: Record<Variant, string> = {
   secondary:
     "bg-[var(--color-panel)] text-[var(--color-ink)] border border-[var(--color-cyan)]/40 hover:border-[var(--color-cyan)] hover:shadow-[var(--glow-cyan)]",
   ghost:
-    "bg-transparent text-[var(--color-ink-soft)] hover:text-[var(--color-teal)] hover:bg-black/[0.04]",
+    "bg-transparent text-[var(--color-ink-soft)] hover:text-[var(--color-teal)] hover:bg-[var(--color-tint)]",
   danger:
     "bg-[#e11d48] text-white hover:brightness-110",
 };
@@ -26,7 +26,7 @@ export function Button({
   variant = "primary",
   size = "md",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentProps<"button"> & {
   variant?: Variant;
   size?: Size;
 }) {

@@ -21,7 +21,7 @@ export type HistoryFilterValues = {
 };
 
 const fieldClass =
-  "mt-1 w-full h-10 rounded-xl border border-[var(--color-border)] px-2 bg-[var(--color-panel)]";
+  "mt-1 w-full h-11 rounded-xl border border-[var(--color-field-border)] px-2 bg-[var(--color-panel)]";
 
 /** Filters apply as soon as they change (text search waits for a pause in typing). */
 export function HistoryFilters({
@@ -154,7 +154,7 @@ export function HistoryFilters({
                   who: e.target.value as HistoryFilterValues["who"],
                 })
               }
-              className="h-8 rounded-lg border border-[var(--color-border)] bg-[var(--color-panel)] px-2"
+              className="h-11 rounded-lg border border-[var(--color-field-border)] bg-[var(--color-panel)] px-2"
               aria-label="People filter mode"
             >
               <option value="">
@@ -184,7 +184,7 @@ export function HistoryFilters({
                   <Avatar
                     name={m.name}
                     color={m.color}
-                    className="h-6 w-6 text-[10px]"
+                    size="xs"
                   />
                   {m.name}
                 </button>

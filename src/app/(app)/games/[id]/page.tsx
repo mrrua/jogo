@@ -176,7 +176,7 @@ export default async function GameDetailPage({
 
       <section className="grid grid-cols-3 gap-3">
         <div className="rounded-2xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-4 shadow-[var(--glow-lime)]">
-          <p className="text-xs font-bold uppercase tracking-wide opacity-70">
+          <p className="text-xs font-bold uppercase tracking-wide">
             Played
           </p>
           <p className="stat-number text-3xl mt-1">{stats.timesPlayed}</p>
@@ -272,12 +272,12 @@ export default async function GameDetailPage({
             Nobody has rated {game.name} yet.
           </p>
         ) : (
-          <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+          <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
             {ratedRows.map((row) => (
               <li key={row.memberId}>
                 <Link
                   href={`/players/${row.memberId}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04]"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar name={row.name} color={row.color} />
@@ -315,12 +315,12 @@ export default async function GameDetailPage({
             Record a session of {game.name} to see standings.
           </p>
         ) : (
-          <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+          <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
             {stats.breakdown.map((row) => (
               <li key={row.memberId}>
                 <Link
                   href={`/players/${row.memberId}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04]"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar
@@ -356,14 +356,14 @@ export default async function GameDetailPage({
         {stats.recent.length === 0 ? (
           <p className="text-[var(--color-muted)]">No sessions yet.</p>
         ) : (
-          <ul className="divide-y divide-white/5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
+          <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
             {stats.recent.map((session) => {
               const result = describeResult(session.outcomeMode, session.players);
               return (
                 <li key={session.id}>
                   <Link
                     href={`/history/${session.id}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-white/[0.04]"
+                    className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
                   >
                     <div>
                       <p className="font-medium">
@@ -440,7 +440,7 @@ export default async function GameDetailPage({
             )}
 
             {editable && isBggConfigured() && (
-              <section className="space-y-3 border-t border-white/5 pt-5">
+              <section className="space-y-3 border-t border-[var(--color-divider)] pt-5">
                 <h3 className="font-semibold">BoardGameGeek</h3>
                 {game.bggId ? (
                   <div className="space-y-2">
@@ -472,7 +472,7 @@ export default async function GameDetailPage({
             )}
 
             {manage.groupPlays > 0 && (
-              <section className="space-y-3 border-t border-white/5 pt-5">
+              <section className="space-y-3 border-t border-[var(--color-divider)] pt-5">
                 <div>
                   <h3 className="font-semibold">Merge into another game</h3>
                   <p className="text-sm text-[var(--color-muted)]">
@@ -492,7 +492,7 @@ export default async function GameDetailPage({
             )}
 
             {editable && manage.totalPlays === 0 && (
-              <section className="border-t border-white/5 pt-5">
+              <section className="border-t border-[var(--color-divider)] pt-5">
                 <DeleteGameButton gameId={game.id} name={game.name} />
               </section>
             )}
