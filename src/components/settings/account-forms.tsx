@@ -69,8 +69,8 @@ export function AccountNameForm({ initialName }: { initialName: string }) {
         </Button>
       </div>
       <p className="text-xs text-[var(--color-muted)]">
-        Shown as “recorded by” on games. Your player name in each group is set
-        on its Members page.
+        Shown as “recorded by” on games. A group owner can change your player
+        name on the group’s Members page.
       </p>
       <Status error={error} success={success} />
     </form>
