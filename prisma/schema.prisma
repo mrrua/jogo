@@ -17,6 +17,9 @@ model User {
   email         String
   emailVerified Boolean  @default(false)
   image         String?
+  /// Set by a site admin: the account can't sign in while this is set.
+  bannedAt      DateTime?
+  bannedReason  String?  @db.VarChar(200)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -132,6 +135,8 @@ model Member {
   publicShowFavourites Boolean  @default(true)
   publicShowRival      Boolean  @default(true)
   publicShowAchievements Boolean @default(true)
+  /// Set by a site admin: the card stays off and the player can't turn it on.
+  publicHiddenAt       DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -272,4 +277,26 @@ model GameRating {
   @@index([memberId, gameId])
   @@index([gameId])
   @@map("game_rating")
+}
+
+// ─── Site admin ────────────────────────────────────────────────
+
+/// Every change a site admin makes, newest first on /admin/log. The admin's
+/// email and the target's name are copied in, so the log still reads after
+/// either is deleted.
+model AdminAction {
+  id          String   @id @default(cuid())
+  adminUserId String
+  adminEmail  String
+  /// e.g. "user.ban", "game.merge"
+  action      String   @db.VarChar(40)
+  targetType  String   @db.VarChar(20) // "user" | "member" | "game" | "group"
+  targetId    String
+  targetLabel String   @db.VarChar(200)
+  detail      String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+  @@map("admin_action")
 }

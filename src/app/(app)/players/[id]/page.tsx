@@ -196,7 +196,17 @@ export default async function PlayerPage({
         </section>
       )}
 
-      {viewingSelf && stats.member.userId && !retired && (
+      {viewingSelf && stats.member.userId && !retired && stats.member.publicHiddenAt && (
+        <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl">Your player card</h2>
+          <p className="mt-1 text-sm text-[var(--color-muted)]">
+            A Jogo admin took your public card down, so it can&apos;t be shared for now. Your
+            stats and games here aren&apos;t affected.
+          </p>
+        </section>
+      )}
+
+      {viewingSelf && stats.member.userId && !retired && !stats.member.publicHiddenAt && (
         <ShareCardPanel
           origin={(
             process.env.NEXT_PUBLIC_APP_URL ??

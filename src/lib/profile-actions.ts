@@ -18,13 +18,22 @@ export async function savePublicCardAction(
   const session = await requireUser();
   const member = await prisma.member.findUnique({
     where: { id: input.memberId },
-    select: { id: true, userId: true, retiredAt: true, publicUsername: true },
+    select: {
+      id: true,
+      userId: true,
+      retiredAt: true,
+      publicUsername: true,
+      publicHiddenAt: true,
+    },
   });
   if (!member || member.userId !== session.user.id) {
     return { error: "You can only share your own card." };
   }
   if (member.retiredAt && input.enabled) {
     return { error: "Retired players can't share a card." };
+  }
+  if (member.publicHiddenAt && input.enabled) {
+    return { error: "A Jogo admin took your card down, so it can't be shared for now." };
   }
 
   const username = normalizeUsername(input.username);

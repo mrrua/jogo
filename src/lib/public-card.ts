@@ -31,7 +31,13 @@ export async function getPublicCard(rawUsername: string): Promise<PublicCardData
   const member = await prisma.member.findUnique({
     where: { publicUsername: username },
   });
-  if (!member || !member.publicProfile || member.retiredAt || !member.userId) {
+  if (
+    !member ||
+    !member.publicProfile ||
+    member.publicHiddenAt ||
+    member.retiredAt ||
+    !member.userId
+  ) {
     return null;
   }
 

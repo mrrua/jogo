@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
 import { sendPasswordResetEmail } from "@/lib/email";
@@ -54,6 +55,23 @@ export const auth = betterAuth({
     "http://localhost:3010",
   ],
   databaseHooks: {
+    session: {
+      create: {
+        // A suspended account can't sign in (or get a session any other way).
+        before: async (session) => {
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { bannedAt: true },
+          });
+          if (user?.bannedAt) {
+            throw new APIError("FORBIDDEN", {
+              message: "This account has been suspended.",
+              code: "BANNED_USER",
+            });
+          }
+        },
+      },
+    },
     user: {
       create: {
         after: async (user) => {

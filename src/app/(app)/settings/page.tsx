@@ -8,6 +8,7 @@ import {
 import { CreateGroupForm } from "@/components/settings/create-group-form";
 import { RatingEmailsToggle } from "@/components/settings/rating-emails-toggle";
 import { getAccountDeletionImpact } from "@/lib/account";
+import { isAdminEmail } from "@/lib/admin";
 import { LeaveGroupButton } from "@/components/settings/leave-group-button";
 import { RenameGroupForm } from "@/components/settings/rename-group-form";
 import { SwitchGroupButton } from "@/components/settings/switch-group-button";
@@ -74,13 +75,28 @@ export default async function SettingsPage() {
         <span>
           <span className="block font-semibold">Your player profile</span>
           <span className="block text-sm text-[var(--color-muted)]">
-            {membership.publicProfile && membership.publicUsername
+            {membership.publicProfile && !membership.publicHiddenAt && membership.publicUsername
               ? `Your card is public at /u/${membership.publicUsername}`
               : "See your stats, and share your player card with a username"}
           </span>
         </span>
         <span className="font-bold text-[var(--color-teal)]">→</span>
       </Link>
+
+      {isAdminEmail(session.user.email) && (
+        <Link
+          href="/admin"
+          className="flex items-center justify-between gap-3 rounded-3xl border border-[var(--color-cyan)]/40 bg-[var(--color-panel)] px-5 py-4 hover:border-[var(--color-cyan)]"
+        >
+          <span>
+            <span className="block font-semibold">Admin</span>
+            <span className="block text-sm text-[var(--color-muted)]">
+              Accounts, games and groups across all of Jogo
+            </span>
+          </span>
+          <span className="font-bold text-[var(--color-cyan)]">→</span>
+        </Link>
+      )}
 
       <section className="neon-panel rounded-3xl p-5 sm:p-6 space-y-4">
         <div>

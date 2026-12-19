@@ -144,6 +144,45 @@ EMAIL_FROM="Jogo <noreply@your-verified-domain.com>"
 
 Used for password-reset emails and invite emails when a member is added with an address. Signup/signin still work if Brevo isn’t configured yet.
 
+## Site admin (`/admin`)
+
+Jogo is open to anyone, so site admins can step in across every group. List
+admins by email in `.env`:
+
+```env
+ADMIN_EMAILS="you@example.com,friend@example.com"
+```
+
+Sign up first, then add your email and restart. Jogo doesn’t verify email
+addresses, so **never list an email that has no account yet**: whoever signs up
+with it first becomes an admin. Admin rights can only be given here, never from
+the website, and an admin can’t suspend or delete another admin (remove them
+from the list first).
+
+To everyone else `/admin` is a plain 404. Admins get an **Admin** link in
+Settings (or open `/admin` directly). It has:
+
+- **Overview**: accounts, groups and games recorded (total, last 7 and 30 days),
+  the newest accounts, and recent admin activity.
+- **Accounts**: search by name, email or card username. For each account:
+  - take a public player card down (the player can’t turn it back on until
+    allowed), or clear an offensive username so anyone can take it;
+  - rename a player or the account;
+  - sign out everywhere;
+  - **suspend**: signed out everywhere and blocked from signing in, with an
+    optional note; nothing is deleted and it can be lifted;
+  - **delete**, with the same rules as deleting your own account (blocked while
+    they’re primary owner of a group other people use).
+- **Games**: the whole shared catalog, with filters for games not on
+  BoardGameGeek, never played, and likely duplicates. Edit any game, unlink a
+  wrong BGG match, delete a game nobody has played, or **merge** one into
+  another, which moves every group’s plays and ratings and deletes the old one.
+- **Groups**: search by name or owner email, see members and when they were last
+  seen, rename, and **transfer ownership** to any current member with a login
+  (the old owner stays a co-owner).
+- **Log**: every admin change, with who made it and when. The admin’s email and
+  the target’s name are copied in, so entries still read after either is deleted.
+
 ## Deploy on Caravela (`jogo.usecaravela.app`)
 
 1. Set production URLs in `.env` (already prepared for this host):

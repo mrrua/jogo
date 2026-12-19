@@ -1,12 +1,10 @@
 "use server";
 
-import fs from "node:fs/promises";
 import { verifyPassword } from "better-auth/crypto";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { auth } from "@/lib/auth";
-import { resolveDataKey } from "@/lib/data-dir";
-import { getAccountDeletionImpact } from "@/lib/account";
+import { deleteUserAccount, getAccountDeletionImpact } from "@/lib/account";
 import { prisma } from "@/lib/db";
 import { ACTIVE_GROUP_COOKIE, requireUser } from "@/lib/session";
 
@@ -78,58 +76,7 @@ export async function deleteAccountAction(formData: FormData): Promise<Result> {
       error: `Transfer ownership of ${blocking.map((g) => g.name).join(", ")} before deleting your account.`,
     };
   }
-  const deletedIds = deletedGroups.map((g) => g.id);
-
-  await prisma.$transaction(async (tx) => {
-    if (deletedIds.length > 0) {
-      const where = { groupId: { in: deletedIds } };
-      await tx.achievementUnlock.deleteMany({ where });
-      await tx.gameSessionPlayer.deleteMany({
-        where: { session: { groupId: { in: deletedIds } } },
-      });
-      await tx.gameSession.deleteMany({ where });
-      await tx.groupInviteLink.deleteMany({ where });
-      await tx.member.deleteMany({ where });
-      await tx.group.deleteMany({ where: { id: { in: deletedIds } } });
-    }
-
-    // Games they recorded elsewhere are credited to each group's owner.
-    const recorded = await tx.gameSession.groupBy({
-      by: ["groupId"],
-      where: { createdByUserId: userId },
-    });
-    for (const { groupId } of recorded) {
-      const g = await tx.group.findUnique({
-        where: { id: groupId },
-        select: { ownerUserId: true },
-      });
-      if (!g) continue;
-      await tx.gameSession.updateMany({
-        where: { groupId, createdByUserId: userId },
-        data: { createdByUserId: g.ownerUserId },
-      });
-    }
-
-    // Keep their player and history in other groups, unlinked and retired.
-    await tx.member.updateMany({
-      where: { userId },
-      data: { userId: null, role: "member", retiredAt: new Date() },
-    });
-
-    // Sessions and accounts cascade with the user.
-    await tx.user.delete({ where: { id: userId } });
-  });
-
-  for (const id of deletedIds) {
-    try {
-      await fs.rm(resolveDataKey(`highlights/${id}`), {
-        recursive: true,
-        force: true,
-      });
-    } catch {
-      /* photos are best-effort cleanup */
-    }
-  }
+  await deleteUserAccount(userId, deletedGroups.map((g) => g.id));
 
   const jar = await cookies();
   jar.delete(ACTIVE_GROUP_COOKIE);

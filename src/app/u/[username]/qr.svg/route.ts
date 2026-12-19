@@ -10,9 +10,11 @@ export async function GET(
   const username = normalizeUsername(decodeURIComponent((await params).username));
   const member = await prisma.member.findUnique({
     where: { publicUsername: username },
-    select: { publicProfile: true },
+    select: { publicProfile: true, publicHiddenAt: true },
   });
-  if (!member?.publicProfile) return new Response("Not found", { status: 404 });
+  if (!member?.publicProfile || member.publicHiddenAt) {
+    return new Response("Not found", { status: 404 });
+  }
 
   const origin = (
     process.env.NEXT_PUBLIC_APP_URL ??

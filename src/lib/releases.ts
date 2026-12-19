@@ -10,6 +10,19 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.21.0",
+    date: "2026-12-19",
+    title: "Looked after",
+    highlights: [
+      "Jogo now has a small admin team who can step in when something goes wrong, so it stays a friendly place as more people join.",
+      "Public player cards and usernames that break the rules can be taken down. If that happens to yours, your player page says so, and your stats and games aren't touched.",
+      "Duplicate and misspelled games in the shared catalog can be merged for everyone, keeping every play and rating.",
+      "Accounts used for spam or abuse can be suspended, which signs them out everywhere and stops them signing in.",
+      "If a group's owner goes quiet, ownership can be handed to another member who has a login.",
+      "Every admin change is written to a log, so there's always a record of who did what and when.",
+    ],
+  },
+  {
     version: "0.20.0",
     date: "2026-12-18",
     title: "Faster at the table, safe everywhere",
