@@ -32,7 +32,3 @@ export function LegalPage({
     </main>
   );
 }
-
-export function ContactLink() {
-  return <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>;
-}

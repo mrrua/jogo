@@ -1,192 +1,139 @@
 import Link from "next/link";
-import { ContactLink, LegalPage } from "@/components/legal/legal-page";
+import { LegalPage } from "@/components/legal/legal-page";
 import { LEGAL } from "@/lib/legal";
 
 export const metadata = {
-  title: "Privacy Policy",
-  description: "What Jogo stores about you, who can see it, and how to delete it.",
+  title: "Privacy",
+  description: "What Jogo keeps about you, who can see it, and how to delete it.",
 };
 
 export default function PrivacyPage() {
   return (
     <LegalPage
-      title="Privacy Policy"
+      title="Privacy"
       intro={
         <p>
-          Jogo keeps score for your game nights. This page explains, in plain words, what we store
-          to do that, who can see it, and how to get it removed. The short version: we keep only
-          what Jogo needs, we don&apos;t sell it, and there are no ads or trackers.
+          Jogo is a little website for keeping score at game night, made by {LEGAL.operator}.
+          Here&apos;s what it keeps about you, in plain English.
         </p>
       }
     >
       <section>
-        <h2>Who runs Jogo</h2>
+        <h2>The short version</h2>
         <p>
-          Jogo is run by {LEGAL.operator} (&ldquo;we&rdquo;). For anything about your data, email{" "}
-          <ContactLink />.
+          No ads, no selling your data, no trackers. Jogo keeps what it needs to keep score, and
+          you can delete your account whenever you like.
         </p>
       </section>
 
       <section>
-        <h2>What we store</h2>
+        <h2>What Jogo keeps</h2>
         <ul>
           <li>
-            <strong>Your account:</strong> your name, email address and when you joined. Your
-            password is stored only as a secure hash, so nobody (including us) can read it.
+            <strong>Your account:</strong> your name and email. Your password is scrambled before
+            it&apos;s saved, so nobody can read it, not even us.
           </li>
           <li>
-            <strong>Sign-ins:</strong> for each device you&apos;re signed in on, its IP address, a
-            description of the browser and device, and when it was last used. These go away when
-            you sign out, or after 7 days without use.
+            <strong>Where you&apos;re signed in:</strong> the device, browser and IP address, so you
+            stay signed in. It&apos;s cleared when you sign out, or after a week without use.
           </li>
           <li>
-            <strong>Your game nights:</strong> your groups, their members (names, avatar colours
-            and, if added, email addresses), the games you play, results, scores, notes, photos,
-            ratings and achievements.
+            <strong>Your game nights:</strong> groups, players, games, results, scores, notes,
+            photos and ratings.
           </li>
           <li>
-            <strong>Your public player card,</strong> only if you turn it on: your username and the
-            stats you choose to show.
+            <strong>Your player card,</strong> if you share one: your username and the stats you
+            pick.
           </li>
           <li>
-            <strong>Your settings,</strong> such as your theme and whether you get rating emails.
-          </li>
-          <li>
-            <strong>Admin records:</strong> if a Jogo admin acts on your account or content (for
-            example to take down a card or suspend an account), we keep a record of what was done,
-            when, and by whom.
+            <strong>Your settings,</strong> like your theme and whether you get rating emails.
           </li>
         </ul>
         <p>
-          Some of this is added by other people. A group owner can add you as a player by name, and
-          optionally by email, before you have an account. When you sign up with that email,
-          you&apos;re linked to that player.
+          Some of it comes from your friends: a group owner can add you as a player, by name or
+          email, before you sign up. When you sign up with that email, that player becomes yours.
         </p>
       </section>
 
       <section>
-        <h2>What we don&apos;t do</h2>
-        <ul>
-          <li>We don&apos;t sell or rent your data, or share it for advertising.</li>
-          <li>We don&apos;t show ads.</li>
-          <li>We don&apos;t use analytics, tracking scripts or third-party cookies.</li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>Who can see what</h2>
+        <h2>Who sees what</h2>
         <ul>
           <li>
-            <strong>Your group</strong> sees the group&apos;s players, games, results, notes and
-            photos. Group owners also see members&apos; email addresses.
+            <strong>Your group</strong> sees its players, games, results, notes and photos. Group
+            owners also see the emails of the players they add.
           </li>
           <li>
-            <strong>Anyone with the link</strong> can see your public player card, if you turn it
-            on. Cards ask search engines not to list them, and you can turn yours off at any time.
+            <strong>Anyone with your card&apos;s link</strong> can see your player card, if you
+            share it. Search engines are asked to skip it, and you can turn it off any time.
           </li>
           <li>
-            <strong>Everyone on Jogo</strong> shares one catalog of games, so the names and
-            descriptions of games you add can be seen by other groups.
+            <strong>Everyone on Jogo</strong> shares one list of games, so a game you add can show
+            up for other groups.
           </li>
           <li>
-            <strong>Jogo admins</strong> can see account details and group data when they need to,
-            to keep Jogo running and safe (for example to deal with spam or abuse). Admin changes
-            are logged.
+            <strong>Jogo&apos;s admins</strong> can look at accounts and groups when they need to,
+            for example to deal with spam. If they change something, it&apos;s written down.
           </li>
         </ul>
       </section>
 
       <section>
-        <h2>Cookies and storage on your device</h2>
-        <p>Jogo uses a few cookies of its own, all needed for it to work:</p>
-        <ul>
-          <li>a sign-in cookie, so you stay signed in;</li>
-          <li>which group you were last looking at;</li>
-          <li>your theme, and whether reports include guests.</li>
-        </ul>
+        <h2>Cookies</h2>
         <p>
-          While you&apos;re recording a game, Jogo keeps the unfinished form in your browser for up
-          to 12 hours, so a reload doesn&apos;t lose it. It never leaves your device until you save.
+          Just the ones Jogo needs: one to keep you signed in, and a few to remember your group,
+          theme and report settings. While you&apos;re recording a game, the unfinished form is
+          kept in your browser for up to 12 hours so a reload doesn&apos;t lose it.
         </p>
       </section>
 
       <section>
-        <h2>Services that help run Jogo</h2>
+        <h2>Who helps run it</h2>
         <ul>
+          <li>A hosting company runs the server where Jogo and your photos live.</li>
           <li>
-            <strong>Hosting:</strong> Jogo, its database and your photos are stored with our hosting
-            provider.
+            Brevo sends Jogo&apos;s emails (password resets, invites, and &ldquo;how was the
+            game?&rdquo;), so it gets your email address and the message.
           </li>
           <li>
-            <strong>Email:</strong> we use Brevo to send password-reset emails, group invites and
-            &ldquo;rate this game&rdquo; emails. Brevo receives the email address and the message.
+            Game details and pictures come from BoardGameGeek. Jogo fetches them itself, so
+            BoardGameGeek never hears about you.
           </li>
-          <li>
-            <strong>BoardGameGeek:</strong> we look up game details and pictures on BoardGameGeek.
-            We copy pictures to our own server, so your browser doesn&apos;t contact BoardGameGeek,
-            and we never send them anything about you.
-          </li>
-        </ul>
-        <p>These services only use your data to provide their service to us.</p>
-      </section>
-
-      <section>
-        <h2>How long we keep it</h2>
-        <p>We keep your data while you have an account. When you delete your account:</p>
-        <ul>
-          <li>your account, sign-ins and settings are deleted;</li>
-          <li>groups that only you use are deleted with everything in them;</li>
-          <li>
-            in groups other people use, your player and their results stay, under the name that
-            group gave you, so everyone else&apos;s history still adds up. That player is no longer
-            linked to you, and the group&apos;s owner can rename it;
-          </li>
-          <li>admin records about your account are kept, so there&apos;s a record of what admins did.</li>
         </ul>
       </section>
 
       <section>
-        <h2>Your choices</h2>
-        <ul>
-          <li>
-            <strong>See and fix your details</strong> in <Link href="/settings">Settings</Link>.
-          </li>
-          <li>
-            <strong>Download</strong> your group&apos;s games as a spreadsheet from Reports.
-          </li>
-          <li>
-            <strong>Turn your public card off,</strong> or change what it shows, from your player
-            page.
-          </li>
-          <li>
-            <strong>Stop rating emails</strong> from Settings, or with the link in any of them.
-          </li>
-          <li>
-            <strong>Delete your account</strong> at any time in Settings.
-          </li>
-        </ul>
+        <h2>Deleting your account</h2>
         <p>
-          Depending on where you live (for example in the EU or UK), you may also have the right to
-          get a copy of your data, have it corrected or deleted, or object to how we use it, and to
-          complain to your data protection authority. To ask for any of these, email{" "}
-          <ContactLink />.
+          Do it any time in <Link href="/settings">Settings</Link>. Your account goes, and so do
+          groups that only you use. In groups other people use, your past results stay (otherwise
+          everyone else&apos;s scores would stop adding up), but they&apos;re no longer linked to
+          you, and the group owner can rename your player. Notes about what admins did are kept.
         </p>
       </section>
 
       <section>
-        <h2>Children</h2>
+        <h2>Things you can do yourself</h2>
+        <ul>
+          <li>Fix your name or password in <Link href="/settings">Settings</Link>.</li>
+          <li>Download your group&apos;s games as a spreadsheet from Reports.</li>
+          <li>Turn your player card off, or change what it shows, from your player page.</li>
+          <li>Stop rating emails in Settings, or from the link in any of them.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Kids</h2>
         <p>
-          You need to be at least {LEGAL.minimumAge} (or older, if your country requires it) to
-          have a Jogo account. Families can add younger children to a group as players without an
-          account; please use just a first name or nickname for them.
+          You need to be {LEGAL.minimumAge} or older to have an account. Kids can still play: add
+          them to your group as a player, with just a first name or nickname.
         </p>
       </section>
 
       <section>
-        <h2>Changes to this policy</h2>
+        <h2>Changes</h2>
         <p>
-          If we change this policy, we&apos;ll update the date at the top. Bigger changes will also
-          be in the <Link href="/releases">release notes</Link>.
+          If this page changes, the date at the top will too, and anything big will be in the{" "}
+          <Link href="/releases">release notes</Link>.
         </p>
       </section>
     </LegalPage>

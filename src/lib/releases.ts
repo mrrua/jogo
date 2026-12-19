@@ -22,7 +22,7 @@ export const RELEASES: ReleaseNote[] = [
       "If a group's owner goes quiet, ownership can be handed to another member who has a login.",
       "Every admin change is written to a log, so there's always a record of who did what and when.",
       "A footer on every page shows which version of Jogo you're on, linked to these notes.",
-      "Jogo now has a Privacy Policy and Terms of Use, written in plain words, linked from the footer and the sign-up page.",
+      "New Privacy and Terms pages say, in plain English, what Jogo keeps about you and the house rules. They're linked from the footer and the sign-up page.",
     ],
   },
   {

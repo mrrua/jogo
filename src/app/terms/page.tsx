@@ -1,127 +1,99 @@
 import Link from "next/link";
-import { ContactLink, LegalPage } from "@/components/legal/legal-page";
+import { LegalPage } from "@/components/legal/legal-page";
 import { LEGAL } from "@/lib/legal";
 
 export const metadata = {
-  title: "Terms of Use",
-  description: "The rules for using Jogo.",
+  title: "Terms",
+  description: "Jogo's house rules.",
 };
 
 export default function TermsPage() {
   return (
     <LegalPage
-      title="Terms of Use"
+      title="Terms"
       intro={
         <p>
-          These are the rules for using Jogo. By creating an account or using Jogo, you agree to
-          them. They sit alongside our <Link href="/privacy">Privacy Policy</Link>, which explains
-          what we do with your data.
+          Jogo is free and made for fun by {LEGAL.operator}. Using it means you&apos;re OK with
+          these house rules and with how Jogo handles your data, explained on the{" "}
+          <Link href="/privacy">Privacy</Link> page.
         </p>
       }
     >
       <section>
-        <h2>About Jogo</h2>
-        <p>
-          Jogo is a free website for tracking game nights, run by {LEGAL.operator}{" "}
-          (&ldquo;we&rdquo;). We may add, change or remove features as Jogo grows.
-        </p>
-      </section>
-
-      <section>
         <h2>Your account</h2>
         <ul>
-          <li>You need to be at least {LEGAL.minimumAge}, or older if your country requires it.</li>
-          <li>Use an email address that&apos;s yours, and keep your password to yourself.</li>
-          <li>One person per account. You&apos;re responsible for what happens under yours.</li>
-          <li>Tell us at <ContactLink /> if you think someone else has got into your account.</li>
+          <li>You need to be {LEGAL.minimumAge} or older.</li>
+          <li>Use your own email, and keep your password to yourself.</li>
+          <li>One person per account.</li>
         </ul>
       </section>
 
       <section>
-        <h2>What you add</h2>
+        <h2>Your stuff</h2>
         <p>
-          Names, results, notes, photos, ratings and games you add stay yours. You let us store
-          them and show them to the people they&apos;re meant for (your group, everyone on Jogo for
-          games in the shared catalog, or anyone with the link if you share your player card), only
-          to run Jogo.
+          The results, notes, photos and ratings you add are yours. Jogo just stores them and shows
+          them to the people they&apos;re meant for: your group, or anyone with the link if you
+          share your player card.
         </p>
         <ul>
-          <li>Only add people who are happy to be added, and use just a first name or nickname for children.</li>
-          <li>Only upload photos you took or have permission to share.</li>
+          <li>Only add people who are happy to be added.</li>
+          <li>Only upload photos that are yours to share.</li>
           <li>
-            Games are one shared catalog, so names and details you add can be seen, corrected or
-            merged by other groups&apos; owners and by Jogo admins.
+            The list of games is shared by everyone, so other groups&apos; owners and Jogo&apos;s
+            admins may tidy up games you add (fix a typo, merge a duplicate).
           </li>
         </ul>
       </section>
 
       <section>
         <h2>Be a good sport</h2>
-        <p>Don&apos;t use Jogo to:</p>
+        <p>Please don&apos;t:</p>
         <ul>
-          <li>post names, usernames, photos or notes that are hateful, harassing, sexual or otherwise offensive;</li>
+          <li>use names, usernames, photos or notes that are hateful, nasty or explicit;</li>
           <li>pretend to be someone else;</li>
-          <li>send spam, create fake or bulk accounts, or use bots and scripts;</li>
-          <li>try to get into other people&apos;s accounts or groups, or to break or overload Jogo;</li>
+          <li>spam, make fake accounts, or use bots;</li>
+          <li>try to get into other people&apos;s accounts, or break Jogo;</li>
           <li>do anything illegal.</li>
         </ul>
       </section>
 
       <section>
-        <h2>When rules are broken</h2>
+        <h2>If someone isn&apos;t</h2>
         <p>
-          To keep Jogo friendly, we may edit or remove content, take down player cards, clear
-          usernames, fix or merge games, and suspend or delete accounts that break these terms. We
-          keep a record of these actions. Where we reasonably can, we&apos;ll keep a group&apos;s
-          history intact for everyone else in it.
+          Jogo&apos;s admins can remove things, take player cards down, clear usernames, and
+          suspend or delete accounts. We&apos;ll try to keep everyone else&apos;s game history
+          intact when we do.
         </p>
       </section>
 
       <section>
-        <h2>Game information</h2>
+        <h2>Game info</h2>
         <p>
           Game details and pictures come from{" "}
           <a href="https://boardgamegeek.com" target="_blank" rel="noreferrer">
             BoardGameGeek
           </a>{" "}
-          and belong to them and the games&apos; publishers. Game names are used only to identify
-          the games you played.
+          and belong to them and the games&apos; publishers.
         </p>
       </section>
 
       <section>
-        <h2>Leaving, or Jogo closing</h2>
+        <h2>No promises</h2>
         <p>
-          You can delete your account at any time in <Link href="/settings">Settings</Link>. If we
-          ever decide to close Jogo, we&apos;ll try to give you notice so you can download your
-          games from Reports first.
+          Jogo is a free, for-fun project, offered as it is. It might be down sometimes, have bugs,
+          or (we hope never) lose data, so download your games from Reports now and then if they
+          matter to you. Jogo might change, or one day close; if it does, we&apos;ll try to warn
+          you first so you can download your games. As far as the law allows, Jogo isn&apos;t
+          responsible for losses from using it. None of this takes away rights you have by law.
         </p>
       </section>
 
       <section>
-        <h2>No guarantees</h2>
+        <h2>Changes</h2>
         <p>
-          Jogo is provided free and &ldquo;as is&rdquo;. We work to keep it running and your data
-          safe, but we can&apos;t promise it will always be available, error-free, or that data will
-          never be lost. As far as the law allows, we aren&apos;t liable for indirect or
-          consequential losses from using Jogo. Nothing here takes away rights you have by law.
-        </p>
-      </section>
-
-      <section>
-        <h2>Changes to these terms</h2>
-        <p>
-          If we change these terms, we&apos;ll update the date at the top, and bigger changes will
-          be in the <Link href="/releases">release notes</Link>. If you keep using Jogo after a
-          change, the new terms apply.
-        </p>
-      </section>
-
-      <section>
-        <h2>Law and contact</h2>
-        <p>
-          These terms are governed by the laws of {LEGAL.governingLaw}. Questions? Email{" "}
-          <ContactLink />.
+          If these rules change, the date at the top will too, and anything big will be in the{" "}
+          <Link href="/releases">release notes</Link>. You can always delete your account in{" "}
+          <Link href="/settings">Settings</Link> if you&apos;re not happy with a change.
         </p>
       </section>
     </LegalPage>

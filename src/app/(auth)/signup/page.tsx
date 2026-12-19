@@ -46,13 +46,13 @@ export default async function SignupPage({
           <AuthForm mode="signup" joinToken={joinToken} next={next} />
         </div>
         <p className="mt-4 text-sm text-[var(--color-muted)]">
-          By creating an account, you agree to the{" "}
+          By signing up, you&apos;re OK with Jogo&apos;s{" "}
           <Link href="/terms" className="text-[var(--color-teal)] underline underline-offset-4">
-            Terms of Use
+            house rules
           </Link>{" "}
           and{" "}
           <Link href="/privacy" className="text-[var(--color-teal)] underline underline-offset-4">
-            Privacy Policy
+            privacy notes
           </Link>
           .
         </p>
