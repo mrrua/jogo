@@ -25,7 +25,7 @@ export default async function SignupPage({
   }
 
   return (
-    <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+    <main className="flex-1 hero-atmosphere relative flex items-center justify-center px-4 py-12">
       <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
       <div className="relative w-full max-w-md">
         <Link
@@ -45,6 +45,17 @@ export default async function SignupPage({
         <div className="neon-panel rounded-3xl p-6">
           <AuthForm mode="signup" joinToken={joinToken} next={next} />
         </div>
+        <p className="mt-4 text-sm text-[var(--color-muted)]">
+          By creating an account, you agree to the{" "}
+          <Link href="/terms" className="text-[var(--color-teal)] underline underline-offset-4">
+            Terms of Use
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="text-[var(--color-teal)] underline underline-offset-4">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </div>
     </main>
   );

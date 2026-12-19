@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function ReleasesPage() {
   return (
-    <main className="min-h-dvh hero-atmosphere relative px-4 py-12">
+    <main className="flex-1 hero-atmosphere relative px-4 py-12">
       <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
       <div className="relative mx-auto max-w-2xl space-y-10">
         <header>

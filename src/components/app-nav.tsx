@@ -21,10 +21,12 @@ export function AppNav({
   groupName,
   groupId,
   groups,
+  isAdmin = false,
 }: {
   groupName: string;
   groupId: string;
   groups: { groupId: string; name: string }[];
+  isAdmin?: boolean;
 }) {
   const pathname = usePathname();
 
@@ -62,6 +64,17 @@ export function AppNav({
             })}
           </nav>
           <div className="flex items-center gap-3 min-w-0">
+            {isAdmin && (
+              <Link
+                href="/admin"
+                title="You're a Jogo admin. Open the admin area."
+                className="inline-flex min-h-11 shrink-0 items-center"
+              >
+                <span className="rounded-full border border-[var(--color-cyan)]/60 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[var(--color-cyan)] hover:bg-[var(--color-tint)]">
+                  Admin
+                </span>
+              </Link>
+            )}
             <Link
               href="/settings"
               className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-cyan)] md:hidden"
@@ -77,7 +90,7 @@ export function AppNav({
         </div>
       </header>
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-sand)]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
+      <nav data-bottom-nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-sand)]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
         <div className="grid h-15 grid-cols-6">
           {links.map((link) => {
             const active =

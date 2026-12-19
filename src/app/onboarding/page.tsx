@@ -14,7 +14,7 @@ export default async function OnboardingPage() {
   if (joinToken) redirect(`/join/${joinToken}`);
 
   return (
-    <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+    <main className="flex-1 hero-atmosphere relative flex items-center justify-center px-4 py-12">
       <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
       <div className="relative w-full max-w-lg">
         <p className="font-[family-name:var(--font-display)] text-3xl neon-text">

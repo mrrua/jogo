@@ -33,7 +33,7 @@ export default async function JoinGroupPage({
 
   if (!invite) {
     return (
-      <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+      <main className="flex-1 hero-atmosphere relative flex items-center justify-center px-4 py-12">
         <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
         <div className="relative w-full max-w-md neon-panel rounded-3xl p-6 space-y-4">
           <h1 className="font-[family-name:var(--font-display)] text-3xl">
@@ -61,7 +61,7 @@ export default async function JoinGroupPage({
 
   if (session?.user) {
     return (
-      <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+      <main className="flex-1 hero-atmosphere relative flex items-center justify-center px-4 py-12">
         <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
         <div className="relative w-full max-w-md neon-panel rounded-3xl p-6 space-y-5">
           <div>
@@ -83,7 +83,7 @@ export default async function JoinGroupPage({
   }
 
   return (
-    <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+    <main className="flex-1 hero-atmosphere relative flex items-center justify-center px-4 py-12">
       <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
       <div className="relative w-full max-w-md neon-panel rounded-3xl p-6 space-y-5">
         <div>

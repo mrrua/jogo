@@ -1,4 +1,5 @@
 import { AppNav } from "@/components/app-nav";
+import { isAdminEmail } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 
@@ -18,7 +19,7 @@ export default async function AppLayout({
   return (
     // overflow-x-clip (not hidden) so this wrapper never becomes a scroll
     // container, which would stop the fixed bottom nav from staying pinned.
-    <div className="min-h-dvh bg-[var(--color-sand)] relative overflow-x-clip">
+    <div className="flex-1 bg-[var(--color-sand)] relative overflow-x-clip">
       {/* Decorations live in one clipped, fixed layer so their off-screen
           parts can't widen the page on phones (which un-pins fixed bars). */}
       <div
@@ -37,8 +38,9 @@ export default async function AppLayout({
             groupId: m.groupId,
             name: m.group.name,
           }))}
+          isAdmin={isAdminEmail(session.user.email)}
         />
-        <main className="mx-auto max-w-6xl px-4 py-6 pb-32 md:pb-10">
+        <main className="mx-auto max-w-6xl px-4 py-6 pb-10">
           {children}
         </main>
       </div>

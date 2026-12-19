@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main className="min-h-dvh hero-atmosphere relative flex items-center justify-center px-4 py-12">
+    <main className="flex-1 hero-atmosphere relative flex items-center justify-center px-4 py-12">
       <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
       <div className="relative w-full max-w-md neon-panel rounded-3xl p-6 space-y-4 text-center">
         <p className="stat-number text-6xl text-[var(--color-teal)]">404</p>

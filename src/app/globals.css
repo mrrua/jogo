@@ -307,3 +307,10 @@ option {
     scroll-behavior: auto !important;
   }
 }
+
+/* Pages with the app's bottom menu (phones): keep the footer clear of it. */
+@media (max-width: 767px) {
+  body:has([data-bottom-nav]) .site-footer {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}

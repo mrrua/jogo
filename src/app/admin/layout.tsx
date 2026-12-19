@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
   return (
-    <div className="min-h-dvh bg-[var(--color-sand)]">
+    <div className="flex-1 bg-[var(--color-sand)]">
       <div className="border-b border-[var(--color-border)] bg-[var(--color-panel)]">
         <div className="mx-auto max-w-6xl space-y-2 px-4 pt-4 pb-2">
           <div className="flex items-center justify-between gap-3 text-sm">

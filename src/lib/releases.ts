@@ -11,6 +11,7 @@ export type ReleaseNote = {
 export const RELEASES: ReleaseNote[] = [
   {
     version: "0.21.0",
+    latestPatch: "0.21.1",
     date: "2026-12-19",
     title: "Looked after",
     highlights: [
@@ -20,6 +21,8 @@ export const RELEASES: ReleaseNote[] = [
       "Accounts used for spam or abuse can be suspended, which signs them out everywhere and stops them signing in.",
       "If a group's owner goes quiet, ownership can be handed to another member who has a login.",
       "Every admin change is written to a log, so there's always a record of who did what and when.",
+      "A footer on every page shows which version of Jogo you're on, linked to these notes.",
+      "Jogo now has a Privacy Policy and Terms of Use, written in plain words, linked from the footer and the sign-up page.",
     ],
   },
   {

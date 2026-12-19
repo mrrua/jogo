@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import Script from "next/script";
 import { Outfit, Syne } from "next/font/google";
+import { SiteFooter } from "@/components/site-footer";
+import { getAdmin } from "@/lib/admin";
 import { BRAND } from "@/lib/brand";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import "./globals.css";
@@ -61,6 +63,8 @@ export default async function RootLayout({
 }>) {
   const cookieStore = await cookies();
   const theme = parseTheme(cookieStore.get(THEME_COOKIE)?.value);
+  // The footer's Admin link. A failed lookup just hides it.
+  const admin = await getAdmin().catch(() => null);
 
   return (
     <html
@@ -74,6 +78,7 @@ export default async function RootLayout({
           {themeBootScript}
         </Script>
         {children}
+        <SiteFooter isAdmin={!!admin} />
       </body>
     </html>
   );
