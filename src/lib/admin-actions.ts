@@ -572,3 +572,68 @@ export async function transferGroupAdminAction(
   revalidatePath("/", "layout");
   return { success: `${member.displayName} is now the primary owner.` };
 }
+
+// --- Messages ---------------------------------------------------------------
+
+async function findMessage(messageId: string) {
+  return prisma.contactMessage.findUnique({
+    where: { id: messageId },
+    select: { id: true, email: true, topic: true, doneAt: true },
+  });
+}
+
+function revalidateMessages() {
+  revalidatePath("/admin/messages");
+  revalidatePath("/admin");
+}
+
+export async function markMessageDoneAction(messageId: string): Promise<Result> {
+  const admin = await requireAdmin();
+  const message = await findMessage(messageId);
+  if (!message) return { error: "Message not found." };
+  if (message.doneAt) return { success: "Already done." };
+  await prisma.$transaction(async (tx) => {
+    await tx.contactMessage.update({ where: { id: message.id }, data: { doneAt: new Date() } });
+    await logAdminAction(
+      admin,
+      { action: "message.done", targetType: "message", targetId: message.id, targetLabel: message.email },
+      tx,
+    );
+  });
+  revalidateMessages();
+  return { success: "Marked done." };
+}
+
+export async function reopenMessageAction(messageId: string): Promise<Result> {
+  const admin = await requireAdmin();
+  const message = await findMessage(messageId);
+  if (!message) return { error: "Message not found." };
+  if (!message.doneAt) return { success: "It's already open." };
+  await prisma.$transaction(async (tx) => {
+    await tx.contactMessage.update({ where: { id: message.id }, data: { doneAt: null } });
+    await logAdminAction(
+      admin,
+      { action: "message.reopen", targetType: "message", targetId: message.id, targetLabel: message.email },
+      tx,
+    );
+  });
+  revalidateMessages();
+  return { success: "Reopened." };
+}
+
+/** For spam. Real messages are better marked done, so there's a record. */
+export async function deleteMessageAction(messageId: string): Promise<Result> {
+  const admin = await requireAdmin();
+  const message = await findMessage(messageId);
+  if (!message) return { error: "Message not found." };
+  await prisma.$transaction(async (tx) => {
+    await tx.contactMessage.delete({ where: { id: message.id } });
+    await logAdminAction(
+      admin,
+      { action: "message.delete", targetType: "message", targetId: message.id, targetLabel: message.email },
+      tx,
+    );
+  });
+  revalidateMessages();
+  return { success: "Deleted." };
+}

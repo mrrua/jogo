@@ -33,6 +33,7 @@ export async function getAdminOverview() {
     games,
     suspended,
     publicCards,
+    openMessages,
     newestUsers,
     recentActions,
   ] = await Promise.all([
@@ -50,6 +51,7 @@ export async function getAdminOverview() {
     prisma.member.count({
       where: { publicProfile: true, publicHiddenAt: null, retiredAt: null, userId: { not: null } },
     }),
+    prisma.contactMessage.count({ where: { doneAt: null } }),
     prisma.user.findMany({
       orderBy: { createdAt: "desc" },
       take: 10,
@@ -74,6 +76,7 @@ export async function getAdminOverview() {
     games,
     suspended,
     publicCards,
+    openMessages,
     newestUsers,
     recentActions,
   };
@@ -358,4 +361,25 @@ export async function getAdminLog(input: { page?: string }) {
     }),
   ]);
   return { total, page: current, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), entries };
+}
+
+// --- Messages ---------------------------------------------------------------
+
+export async function getAdminMessages(input: { filter?: string; page?: string }) {
+  const filter = input.filter === "done" || input.filter === "all" ? input.filter : "open";
+  const current = page(input.page);
+  const where =
+    filter === "open" ? { doneAt: null } : filter === "done" ? { doneAt: { not: null } } : {};
+  const [total, messages] = await Promise.all([
+    prisma.contactMessage.count({ where }),
+    prisma.contactMessage.findMany({
+      where,
+      // Open messages oldest first, so nothing waits forever; done ones newest first.
+      orderBy: { createdAt: filter === "open" ? "asc" : "desc" },
+      skip: (current - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: { user: { select: { id: true, email: true, bannedAt: true } } },
+    }),
+  ]);
+  return { filter, total, page: current, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), messages };
 }

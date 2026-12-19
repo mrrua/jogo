@@ -22,6 +22,9 @@ export function SiteFooter({ isAdmin }: { isAdmin: boolean }) {
           <Link href="/terms" className={linkClass}>
             Terms
           </Link>
+          <Link href="/contact" className={linkClass}>
+            Contact
+          </Link>
           {isAdmin && (
             <Link href="/admin" className={`${linkClass} font-semibold text-[var(--color-cyan)]`}>
               Admin

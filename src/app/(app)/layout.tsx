@@ -1,5 +1,5 @@
 import { AppNav } from "@/components/app-nav";
-import { isAdminEmail } from "@/lib/admin";
+import { countOpenMessages, isAdminEmail } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 
@@ -9,6 +9,9 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const { group, session } = await requireGroupAccess();
+
+  const isAdmin = isAdminEmail(session.user.email);
+  const openMessages = isAdmin ? await countOpenMessages().catch(() => 0) : 0;
 
   const memberships = await prisma.member.findMany({
     where: { userId: session.user.id },
@@ -38,7 +41,8 @@ export default async function AppLayout({
             groupId: m.groupId,
             name: m.group.name,
           }))}
-          isAdmin={isAdminEmail(session.user.email)}
+          isAdmin={isAdmin}
+          openMessages={openMessages}
         />
         <main className="mx-auto max-w-6xl px-4 py-6 pb-10">
           {children}

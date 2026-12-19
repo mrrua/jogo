@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminNav } from "@/components/admin/admin-nav";
-import { requireAdmin } from "@/lib/admin";
+import { countOpenMessages, requireAdmin } from "@/lib/admin";
 
 export const metadata: Metadata = {
   title: { template: "%s · Admin · Jogo", default: "Admin · Jogo" },
@@ -14,6 +14,7 @@ export const metadata: Metadata = {
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
+  const openMessages = await countOpenMessages();
   return (
     <div className="flex-1 bg-[var(--color-sand)]">
       <div className="border-b border-[var(--color-border)] bg-[var(--color-panel)]">
@@ -27,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               Back to Jogo →
             </Link>
           </div>
-          <AdminNav />
+          <AdminNav openMessages={openMessages} />
         </div>
       </div>
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-6 pb-16">{children}</main>

@@ -9,10 +9,11 @@ const LINKS = [
   { href: "/admin/users", label: "Accounts" },
   { href: "/admin/games", label: "Games" },
   { href: "/admin/groups", label: "Groups" },
+  { href: "/admin/messages", label: "Messages" },
   { href: "/admin/log", label: "Log" },
 ];
 
-export function AdminNav() {
+export function AdminNav({ openMessages }: { openMessages: number }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Admin" className="-mx-4 overflow-x-auto px-4">
@@ -33,6 +34,13 @@ export function AdminNav() {
                 )}
               >
                 {l.label}
+                {l.href === "/admin/messages" && openMessages > 0 && (
+                  <span className="ml-1.5 rounded-full bg-[var(--color-teal)] px-1.5 py-0.5 text-xs font-bold text-[var(--color-on-primary)]">
+                    <span className="sr-only">, </span>
+                    {openMessages}
+                    <span className="sr-only"> open</span>
+                  </span>
+                )}
               </Link>
             </li>
           );

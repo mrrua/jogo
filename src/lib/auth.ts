@@ -65,7 +65,7 @@ export const auth = betterAuth({
           });
           if (user?.bannedAt) {
             throw new APIError("FORBIDDEN", {
-              message: "This account has been suspended.",
+              message: "This account has been suspended. If you think that’s a mistake, use Contact at the bottom of the page.",
               code: "BANNED_USER",
             });
           }

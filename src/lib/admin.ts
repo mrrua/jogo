@@ -46,7 +46,7 @@ export async function requireAdmin(): Promise<Admin> {
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-export type AdminTarget = "user" | "member" | "game" | "group";
+export type AdminTarget = "user" | "member" | "game" | "group" | "message";
 
 /** Record an admin change in the audit log. Pass `tx` inside a transaction. */
 export async function logAdminAction(
@@ -73,6 +73,11 @@ export async function logAdminAction(
   });
 }
 
+/** Messages from the Contact page nobody has dealt with yet. */
+export async function countOpenMessages() {
+  return prisma.contactMessage.count({ where: { doneAt: null } });
+}
+
 /** Words for each logged action, for the log and recent-activity lists. */
 export const ADMIN_ACTION_LABELS: Record<string, string> = {
   "user.ban": "Suspended account",
@@ -90,4 +95,7 @@ export const ADMIN_ACTION_LABELS: Record<string, string> = {
   "game.unlink-bgg": "Unlinked from BoardGameGeek",
   "group.rename": "Renamed group",
   "group.transfer": "Transferred ownership",
+  "message.done": "Marked message done",
+  "message.reopen": "Reopened message",
+  "message.delete": "Deleted message",
 };

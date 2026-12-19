@@ -229,7 +229,11 @@ export function LogList({ entries, empty }: { entries: LogEntry[]; empty: string
             <p>
               <span className="font-semibold">{ADMIN_ACTION_LABELS[e.action] ?? e.action}</span>
               {" · "}
-              {path && e.action !== "user.delete" && e.action !== "game.delete" ? (
+              {e.targetType === "message" && e.action !== "message.delete" ? (
+                <Link href="/admin/messages?filter=all" className="text-[var(--color-teal)] hover:underline">
+                  {e.targetLabel}
+                </Link>
+              ) : path && e.action !== "user.delete" && e.action !== "game.delete" ? (
                 <Link href={`${path}${e.targetId}`} className="text-[var(--color-teal)] hover:underline">
                   {e.targetLabel}
                 </Link>

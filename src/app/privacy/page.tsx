@@ -48,6 +48,10 @@ export default function PrivacyPage() {
           <li>
             <strong>Your settings,</strong> like your theme and whether you get rating emails.
           </li>
+          <li>
+            <strong>Messages you send us</strong> from the <Link href="/contact">Contact</Link>{" "}
+            page, with the name and email to reply to.
+          </li>
         </ul>
         <p>
           Some of it comes from your friends: a group owner can add you as a player, by name or
@@ -119,6 +123,10 @@ export default function PrivacyPage() {
           <li>Turn your player card off, or change what it shows, from your player page.</li>
           <li>Stop rating emails in Settings, or from the link in any of them.</li>
         </ul>
+        <p>
+          For anything else, like a question about your data or something you can&apos;t do
+          yourself, send a message from the <Link href="/contact">Contact</Link> page.
+        </p>
       </section>
 
       <section>

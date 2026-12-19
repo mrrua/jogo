@@ -62,7 +62,8 @@ export default function TermsPage() {
         <p>
           Jogo&apos;s admins can remove things, take player cards down, clear usernames, and
           suspend or delete accounts. We&apos;ll try to keep everyone else&apos;s game history
-          intact when we do.
+          intact when we do. Seen something that breaks these rules, or think we got it wrong?{" "}
+          <Link href="/contact?topic=report">Let us know</Link>.
         </p>
       </section>
 

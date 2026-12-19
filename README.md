@@ -180,6 +180,11 @@ Settings (or open `/admin` directly). It has:
 - **Groups**: search by name or owner email, see members and when they were last
   seen, rename, and **transfer ownership** to any current member with a login
   (the old owner stays a co-owner).
+- **Messages**: what people send from the public **Contact** page (linked in
+  the footer). It works signed out too, so people who can't sign in can still
+  reach you, with a hidden spam trap and a limit of 3 messages an hour from one
+  place (10 a day per account). Reply by email from the message, then mark it
+  done. Open messages show as a count on the Admin badge and the Messages tab.
 - **Log**: every admin change, with who made it and when. The admin’s email and
   the target’s name are copied in, so entries still read after either is deleted.
 

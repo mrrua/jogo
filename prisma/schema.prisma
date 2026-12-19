@@ -28,6 +28,7 @@ model User {
   ownedGroups     Group[]       @relation("GroupOwner")
   memberships     Member[]
   sessionsCreated GameSession[] @relation("SessionCreator")
+  contactMessages ContactMessage[]
 
   @@unique([email])
   @@map("user")
@@ -299,4 +300,27 @@ model AdminAction {
   @@index([createdAt])
   @@index([targetType, targetId])
   @@map("admin_action")
+}
+
+/// A message sent from the Contact page, read by site admins in /admin/messages.
+model ContactMessage {
+  id         String    @id @default(cuid())
+  /// The sender's account, if they were signed in.
+  userId     String?
+  /// Name and email to reply to, as typed (or from the account).
+  name       String    @db.VarChar(80)
+  email      String    @db.VarChar(191)
+  topic      String    @db.VarChar(20)
+  body       String    @db.Text
+  /// Hash of the sender's IP, only to limit how often one place can send.
+  ipHash     String?   @db.VarChar(64)
+  doneAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([doneAt, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([userId])
+  @@map("contact_message")
 }

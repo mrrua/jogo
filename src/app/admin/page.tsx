@@ -34,6 +34,18 @@ export default async function AdminOverviewPage() {
         ))}
       </div>
 
+      {o.openMessages > 0 && (
+        <Link
+          href="/admin/messages"
+          className="flex items-center justify-between gap-3 rounded-3xl border border-[var(--color-teal)]/50 bg-[var(--color-panel)] px-5 py-4 hover:border-[var(--color-teal)]"
+        >
+          <span className="font-semibold">
+            {o.openMessages} open message{o.openMessages === 1 ? "" : "s"} from the Contact page
+          </span>
+          <span className="font-bold text-[var(--color-teal)]">Read →</span>
+        </Link>
+      )}
+
       <p className="text-sm text-[var(--color-muted)]">
         {o.games.toLocaleString()} games in the catalog ·{" "}
         {o.publicCards.toLocaleString()} public player cards ·{" "}

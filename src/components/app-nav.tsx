@@ -22,11 +22,13 @@ export function AppNav({
   groupId,
   groups,
   isAdmin = false,
+  openMessages = 0,
 }: {
   groupName: string;
   groupId: string;
   groups: { groupId: string; name: string }[];
   isAdmin?: boolean;
+  openMessages?: number;
 }) {
   const pathname = usePathname();
 
@@ -66,12 +68,24 @@ export function AppNav({
           <div className="flex items-center gap-3 min-w-0">
             {isAdmin && (
               <Link
-                href="/admin"
-                title="You're a Jogo admin. Open the admin area."
+                href={openMessages > 0 ? "/admin/messages" : "/admin"}
+                title={
+                  openMessages > 0
+                    ? `You're a Jogo admin. ${openMessages} open message${openMessages === 1 ? "" : "s"}.`
+                    : "You're a Jogo admin. Open the admin area."
+                }
                 className="inline-flex min-h-11 shrink-0 items-center"
               >
                 <span className="rounded-full border border-[var(--color-cyan)]/60 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[var(--color-cyan)] hover:bg-[var(--color-tint)]">
                   Admin
+                  {openMessages > 0 && (
+                    <>
+                      <span className="sr-only">, {openMessages} open messages</span>
+                      <span aria-hidden className="ml-1 rounded-full bg-[var(--color-teal)] px-1.5 text-[var(--color-on-primary)]">
+                        {openMessages}
+                      </span>
+                    </>
+                  )}
                 </span>
               </Link>
             )}
