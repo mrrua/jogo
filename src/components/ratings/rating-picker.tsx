@@ -7,6 +7,7 @@ import {
   formatGameRating,
   type RatingSaveResult,
 } from "@/lib/game-rating-math";
+import { attempt } from "@/lib/attempt";
 import { cn } from "@/lib/utils";
 import { FormError } from "@/components/ui/form-message";
 
@@ -81,7 +82,7 @@ export function PlayRatingPicker({
     setValue(next);
     setError(null);
     startTransition(async () => {
-      const result = await save(next);
+      const result = await attempt(() => save(next));
       if ("error" in result) {
         setValue(previous);
         setError(result.error);

@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { leaveGroupAction } from "@/lib/actions";
+import { LOAD_FAILED, attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { FormError } from "@/components/ui/form-message";
 
 export function LeaveGroupButton({ groupName }: { groupName: string }) {
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
 
   async function onLeave() {
@@ -20,14 +21,12 @@ export function LeaveGroupButton({ groupName }: { groupName: string }) {
     ) {
       return;
     }
-    setPending(true);
     setError(null);
-    const result = await leaveGroupAction();
-    // redirect throws; if we get a result it's an error
-    setPending(false);
-    if (result?.error) {
-      setError(result.error);
-    }
+    startTransition(async () => {
+      // Leaving redirects, so any answer is an error.
+      const result = await attempt(() => leaveGroupAction(), LOAD_FAILED);
+      if (result?.error) setError(result.error);
+    });
   }
 
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { setActiveGroupAction } from "@/lib/actions";
+import { SwitchGroupButton } from "@/components/settings/switch-group-button";
 
 type GroupOption = {
   groupId: string;
@@ -99,14 +99,12 @@ export function GroupSwitcher({
               </li>
             ) : (
               <li key={group.groupId}>
-                <form action={setActiveGroupAction.bind(null, group.groupId)}>
-                  <button
-                    type="submit"
-                    className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-[var(--color-ink-soft)] hover:bg-[var(--color-tint)] hover:text-[var(--color-ink)]"
-                  >
-                    {group.name}
-                  </button>
-                </form>
+                <SwitchGroupButton
+                  groupId={group.groupId}
+                  className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-[var(--color-ink-soft)] hover:bg-[var(--color-tint)] hover:text-[var(--color-ink)]"
+                >
+                  {group.name}
+                </SwitchGroupButton>
               </li>
             ),
           )}

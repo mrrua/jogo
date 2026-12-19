@@ -1,10 +1,12 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { setIncludeGuestsAction } from "@/lib/actions";
+import { attempt } from "@/lib/attempt";
 
 export function GuestStatsToggle({ includeGuests }: { includeGuests: boolean }) {
   const [pending, startTransition] = useTransition();
+  const [failed, setFailed] = useState(false);
 
   return (
     <label className="inline-flex items-center gap-2 text-sm text-[var(--color-ink-soft)]">
@@ -14,12 +16,20 @@ export function GuestStatsToggle({ includeGuests }: { includeGuests: boolean }) 
         checked={includeGuests}
         disabled={pending}
         onChange={(e) => {
+          const next = e.target.checked;
+          setFailed(false);
           startTransition(async () => {
-            await setIncludeGuestsAction(e.target.checked);
+            const result = await attempt(() => setIncludeGuestsAction(next));
+            if (result?.error) setFailed(true);
           });
         }}
       />
       Include guests in stats
+      {failed && (
+        <span role="alert" className="text-[var(--color-danger)]">
+          Couldn’t save. Try again.
+        </span>
+      )}
     </label>
   );
 }

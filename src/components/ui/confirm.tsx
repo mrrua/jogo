@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 type ConfirmOptions = {
   title?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
 };
 
@@ -90,7 +91,7 @@ function ConfirmDialog({
             variant="ghost"
             onClick={() => onClose(false)}
           >
-            Cancel
+            {pending.cancelLabel ?? "Cancel"}
           </Button>
           <Button
             type="button"

@@ -7,7 +7,7 @@ const SELECTED = {
   teal: "bg-[var(--color-teal)] border-[var(--color-teal)] text-[var(--color-on-primary)] font-bold",
   accent:
     "bg-[var(--color-amber)] border-[var(--color-amber)] text-[var(--color-on-accent)] font-bold",
-  cyan: "bg-[var(--color-cyan)]/20 border-[var(--color-cyan)] text-[var(--color-cyan)] font-bold",
+  cyan: "bg-[var(--color-cyan)]/20 border-[var(--color-cyan)] text-[var(--color-ink)] font-bold",
   quiet: "bg-[var(--color-ink-soft)]/20 border-[var(--color-ink-soft)] font-bold",
 };
 
@@ -34,6 +34,47 @@ export function ChoiceGroup({
       </legend>
       {children}
     </fieldset>
+  );
+}
+
+/** A drawn checkbox. The real one is the Choice around it. */
+export function TickBox({
+  checked,
+  className,
+}: {
+  checked: boolean;
+  /** Fill and tick colors while checked. */
+  className: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2",
+        checked ? className : "border-[var(--color-field-border)]",
+      )}
+    >
+      {checked && <Tick />}
+    </span>
+  );
+}
+
+export function Tick() {
+  return (
+    <svg
+      aria-hidden
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0"
+    >
+      <path d="M2.5 7.5l3 3 6-7" />
+    </svg>
   );
 }
 

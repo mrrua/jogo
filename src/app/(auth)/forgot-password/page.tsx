@@ -20,17 +20,21 @@ export default function ForgotPasswordPage() {
     setError(null);
     setMessage(null);
 
-    const result = await authClient.requestPasswordReset({
-      email,
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-
-    setPending(false);
-    if (result.error) {
-      setError(result.error.message ?? "Could not send reset email.");
-      return;
+    try {
+      const result = await authClient.requestPasswordReset({
+        email,
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (result.error) {
+        setError(result.error.message ?? "Could not send reset email.");
+        return;
+      }
+      setMessage("If that email exists, a reset link is on the way.");
+    } catch {
+      setError("Couldn’t reach Jogo. Check your connection and try again.");
+    } finally {
+      setPending(false);
     }
-    setMessage("If that email exists, a reset link is on the way.");
   }
 
   return (

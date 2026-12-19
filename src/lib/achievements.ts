@@ -248,12 +248,24 @@ export async function evaluateAchievementsForSession(sessionId: string) {
   return toCreate;
 }
 
+/**
+ * Achievements count from when the game was played, not when it was typed in
+ * or imported. Without its game (deleted since), the saved date is all there is.
+ */
+export function newestFirst<
+  T extends { unlockedAt: Date; session: { playedAt: Date } | null },
+>(rows: T[]): T[] {
+  return rows
+    .map((r) => ({ ...r, unlockedAt: r.session?.playedAt ?? r.unlockedAt }))
+    .sort((a, b) => b.unlockedAt.getTime() - a.unlockedAt.getTime());
+}
+
 export async function getMemberAchievements(memberId: string) {
   const rows = await prisma.achievementUnlock.findMany({
     where: { memberId },
-    orderBy: { unlockedAt: "desc" },
+    include: { session: { select: { playedAt: true } } },
   });
-  return rows.map((r) => ({
+  return newestFirst(rows).map((r) => ({
     ...r,
     rule: achievementById(r.ruleId),
   }));
@@ -264,11 +276,10 @@ export async function getRecentGroupAchievements(groupId: string, take = 8) {
     where: { groupId },
     include: {
       member: { select: { displayName: true, avatarColor: true } },
+      session: { select: { playedAt: true } },
     },
-    orderBy: { unlockedAt: "desc" },
-    take,
   });
-  return rows.map((r) => ({
+  return newestFirst(rows).slice(0, take).map((r) => ({
     id: r.id,
     ruleId: r.ruleId,
     rule: achievementById(r.ruleId),

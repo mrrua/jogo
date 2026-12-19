@@ -9,6 +9,7 @@ import {
   unretireMemberAction,
   updateMemberAction,
 } from "@/lib/actions";
+import { attempt } from "@/lib/attempt";
 import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
@@ -52,54 +53,44 @@ export function EditMemberForm({
   const isRegularMember = member.role !== "owner";
   const canBeGuest = !isPrimaryMember && member.role !== "owner";
 
-  async function onSave(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  /** Run a change and say how it went. The buttons always come back. */
+  async function run(
+    change: () => Promise<{ error?: string; success?: boolean }>,
+    /** Leave out when the page is about to close. */
+    done?: string,
+  ) {
     setPending(true);
     setError(null);
     setMessage(null);
+    const result = await attempt(change);
+    setPending(false);
+    if (result.error) {
+      setError(result.error);
+      return false;
+    }
+    if (done) {
+      setMessage(done);
+      router.refresh();
+    }
+    return true;
+  }
+
+  async function onSave(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     const formData = new FormData();
     formData.set("memberId", member.id);
     formData.set("displayName", name);
     formData.set("email", email);
     formData.set("avatarColor", color);
     formData.set("isGuest", canBeGuest && isGuest ? "1" : "0");
-    const result = await updateMemberAction(formData);
-    setPending(false);
-    if (result?.error) {
-      setError(result.error);
-      return;
-    }
-    setMessage("Saved.");
-    router.refresh();
+    await run(() => updateMemberAction(formData), "Saved.");
   }
 
-  async function onRetire() {
-    setPending(true);
-    setError(null);
-    setMessage(null);
-    const result = await retireMemberAction(member.id);
-    setPending(false);
-    if (result?.error) {
-      setError(result.error);
-      return;
-    }
-    setMessage("Retired from play.");
-    router.refresh();
-  }
+  const onRetire = () =>
+    run(() => retireMemberAction(member.id), "Retired from play.");
 
-  async function onUnretire() {
-    setPending(true);
-    setError(null);
-    setMessage(null);
-    const result = await unretireMemberAction(member.id);
-    setPending(false);
-    if (result?.error) {
-      setError(result.error);
-      return;
-    }
-    setMessage("Back in the roster.");
-    router.refresh();
-  }
+  const onUnretire = () =>
+    run(() => unretireMemberAction(member.id), "Back in the roster.");
 
   async function onRemove() {
     if (
@@ -111,46 +102,16 @@ export function EditMemberForm({
     ) {
       return;
     }
-    setPending(true);
-    setError(null);
-    setMessage(null);
-    const result = await deleteMemberAction(member.id);
-    setPending(false);
-    if (result?.error) {
-      setError(result.error);
-      return;
-    }
+    if (!(await run(() => deleteMemberAction(member.id)))) return;
     router.push("/members");
     router.refresh();
   }
 
-  async function onPromote() {
-    setPending(true);
-    setError(null);
-    setMessage(null);
-    const result = await setMemberRoleAction(member.id, "owner");
-    setPending(false);
-    if (result?.error) {
-      setError(result.error);
-      return;
-    }
-    setMessage("Promoted to co-owner.");
-    router.refresh();
-  }
+  const onPromote = () =>
+    run(() => setMemberRoleAction(member.id, "owner"), "Promoted to co-owner.");
 
-  async function onDemote() {
-    setPending(true);
-    setError(null);
-    setMessage(null);
-    const result = await setMemberRoleAction(member.id, "member");
-    setPending(false);
-    if (result?.error) {
-      setError(result.error);
-      return;
-    }
-    setMessage("Moved back to member.");
-    router.refresh();
-  }
+  const onDemote = () =>
+    run(() => setMemberRoleAction(member.id, "member"), "Moved back to member.");
 
   return (
     <form onSubmit={onSave} className="space-y-4">

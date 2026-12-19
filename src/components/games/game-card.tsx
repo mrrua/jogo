@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { format } from "date-fns";
 import { formatGameRating } from "@/lib/game-rating-math";
 import type { GameSummary } from "@/lib/stats";
@@ -24,8 +25,8 @@ function range(min: number | null, max: number | null) {
 }
 
 /**
- * Full-width, fixed-height row for the Games list. Every line is truncated so
- * all cards are the same height whatever the game's data.
+ * Full-width row for the Games list. Cards are the same height on wider
+ * screens; on phones they grow so the facts are never cut off.
  */
 export function GameCard({
   game,
@@ -48,8 +49,7 @@ export function GameCard({
       ? `${range(game.minPlaytime, game.maxPlaytime)} min`
       : null,
     game.isCooperative ? "co-op" : null,
-    game.yearPublished ? String(game.yearPublished) : null,
-  ].filter(Boolean);
+  ].filter((fact) => fact != null);
 
   const played = summary?.timesPlayed ?? 0;
   const winners = summary?.topWinners ?? [];
@@ -59,8 +59,8 @@ export function GameCard({
     color: colors.get(p.memberId) ?? "#39ff14",
   });
   return (
-    <div className="relative flex h-28 items-center gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3 pr-3 transition hover:border-[var(--color-teal)]/50">
-      <div className="flex h-full aspect-square shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-sand-deep)]">
+    <div className="relative flex min-h-28 items-center gap-3 sm:h-28 sm:gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3 pr-3 transition hover:border-[var(--color-teal)]/50">
+      <div className="flex h-16 w-16 shrink-0 sm:h-[5.5rem] sm:w-[5.5rem] items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-sand-deep)]">
         {game.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -83,10 +83,19 @@ export function GameCard({
             {game.name}
           </Link>
         </p>
-        <p className="truncate text-sm text-[var(--color-teal)]">
+        <p className="text-sm text-[var(--color-teal)] sm:truncate">
           {/* Phones have no stats column, so the count joins this line. */}
-          {played > 0 && <span className="sm:hidden">{played} played · </span>}
-          {facts.join(" · ")}
+          {played > 0 && <span className="sm:hidden">{played}&nbsp;played · </span>}
+          {/* Lines break between facts, not inside one. */}
+          {facts.map((fact, i) => (
+            <Fragment key={fact}>
+              {i > 0 && " · "}
+              <span className="whitespace-nowrap">{fact}</span>
+            </Fragment>
+          ))}
+          {game.yearPublished && (
+            <span className="hidden sm:inline"> · {game.yearPublished}</span>
+          )}
         </p>
         {played === 0 ? (
           <p className="truncate text-sm text-[var(--color-muted)]">Not played yet</p>

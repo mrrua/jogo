@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { RatingChips, overallLine } from "@/components/ratings/rating-picker";
+import { attempt } from "@/lib/attempt";
 import { ratePlayWithTokenAction } from "@/lib/rating-actions";
 import { FormError } from "@/components/ui/form-message";
 
@@ -36,7 +37,9 @@ export function RateByLinkForm({
     if (value == null) return;
     setError(null);
     startTransition(async () => {
-      const result = await ratePlayWithTokenAction(sessionId, memberId, token, value);
+      const result = await attempt(() =>
+        ratePlayWithTokenAction(sessionId, memberId, token, value),
+      );
       if ("error" in result) setError(result.error);
       else setSaved(overallLine(gameName, result.overall));
     });

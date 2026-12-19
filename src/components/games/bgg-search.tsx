@@ -10,6 +10,7 @@ import {
   type BggPick,
   type PickedGame,
 } from "@/lib/game-actions";
+import { LOAD_FAILED, attempt } from "@/lib/attempt";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { FormError } from "@/components/ui/form-message";
@@ -63,7 +64,7 @@ export function BggSearch({
     const timer = setTimeout(async () => {
       setSearching(true);
       setError(null);
-      const result = await searchBggAction(q);
+      const result = await attempt(() => searchBggAction(q), LOAD_FAILED);
       if (ticket !== latest.current) return;
       setSearching(false);
       if ("error" in result) {
@@ -80,9 +81,9 @@ export function BggSearch({
     setPendingId(p.bggId);
     setError(null);
     startTransition(async () => {
-      const problem = await onPick(p);
+      const result = await attempt(() => onPick(p));
       setPendingId(null);
-      if (problem) setError(problem);
+      if (result) setError(typeof result === "string" ? result : result.error);
     });
   }
 

@@ -48,9 +48,6 @@ export async function updateGameAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   const { minPlayers, maxPlayers } = parsed.data;
-  if (minPlayers && maxPlayers && minPlayers > maxPlayers) {
-    return { error: "Min players can't be more than max players." };
-  }
 
   const name = parsed.data.name.trim();
   const nameNormalized = normalizeGameName(name);

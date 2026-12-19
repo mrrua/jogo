@@ -41,6 +41,7 @@ import {
   addMemberSchema,
   createGroupSchema,
   createGameSchema,
+  guestNameSchema,
   recordSessionSchema,
   renameGroupSchema,
   updateMemberSchema,
@@ -209,6 +210,22 @@ function normalizeEmail(email?: string | null) {
   return trimmed.length === 0 ? null : trimmed;
 }
 
+/** The first thing wrong with a form, and the field it's about. */
+function firstIssue(error: { issues: { message: string; path: PropertyKey[] }[] }) {
+  const issue = error.issues[0];
+  return {
+    error: issue?.message ?? "Something in the form isn’t right.",
+    field: issue?.path[0] == null ? undefined : String(issue.path[0]),
+  };
+}
+
+// Devices are up to 14 hours ahead of UTC, and games are saved in local time.
+const FUTURE_TOLERANCE_MS = 14.5 * 60 * 60 * 1000;
+
+function isInFuture(playedAt: Date) {
+  return playedAt.getTime() > Date.now() + FUTURE_TOLERANCE_MS;
+}
+
 export async function createGroupAction(formData: FormData) {
   const session = await requireUser();
   const parsed = createGroupSchema.safeParse({
@@ -216,9 +233,7 @@ export async function createGroupAction(formData: FormData) {
     ownerDisplayName: formData.get("ownerDisplayName"),
   });
 
-  if (!parsed.success) {
-    throw new Error(parsed.error.issues[0]?.message ?? "Invalid input");
-  }
+  if (!parsed.success) return firstIssue(parsed.error);
 
   const memberCount = await prisma.member.count({
     where: { userId: session.user.id },
@@ -379,6 +394,46 @@ export async function addMemberAction(formData: FormData) {
   revalidatePath("/play");
   revalidatePath("/dashboard");
   return { success: true, name: parsed.data.displayName, invite };
+}
+
+/**
+ * Add a drop-in guest while recording a game. Anyone who can record may do
+ * this; emails, invites and everything else about members stay with owners.
+ */
+export async function addGuestAction(name: string) {
+  const { group } = await requireGroupAccess();
+  const parsed = guestNameSchema.safeParse(name);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Type the guest’s name" };
+  }
+
+  const players = await prisma.member.findMany({
+    where: { groupId: group.id, retiredAt: null },
+    select: { id: true, displayName: true, avatarColor: true, isGuest: true },
+  });
+  const wanted = parsed.data.toLowerCase();
+  const same = players.find((m) => m.displayName.trim().toLowerCase() === wanted);
+  if (same && !same.isGuest) {
+    return { error: `${same.displayName} is already in the group. Tick their name above.` };
+  }
+  // Already a guest, maybe from a try whose answer got lost: use that one.
+  if (same) return { guest: same };
+
+  const guest = await prisma.member.create({
+    data: {
+      groupId: group.id,
+      displayName: parsed.data,
+      role: "member",
+      isGuest: true,
+      avatarColor: AVATAR_COLORS[players.length % AVATAR_COLORS.length],
+    },
+    select: { id: true, displayName: true, avatarColor: true, isGuest: true },
+  });
+
+  revalidatePath("/members");
+  revalidatePath("/play");
+  revalidatePath("/dashboard");
+  return { guest };
 }
 
 export async function updateMemberAction(formData: FormData) {
@@ -577,9 +632,7 @@ export async function revokeJoinLinkAction() {
 
 export async function acceptJoinInviteAction(
   token: string,
-  formData?: FormData,
-) {
-  void formData;
+): Promise<{ error: string }> {
   const session = await requireUser();
   const result = await acceptInviteForUser({
     token,
@@ -587,9 +640,7 @@ export async function acceptJoinInviteAction(
     userName: session.user.name,
     userEmail: session.user.email,
   });
-  if (result.error) {
-    throw new Error(result.error);
-  }
+  if (result.error) return { error: result.error };
 
   revalidatePath("/", "layout");
   revalidatePath("/members");
@@ -600,14 +651,14 @@ export async function acceptJoinInviteAction(
 
 export async function setActiveGroupAction(
   groupId: string,
-  formData?: FormData,
-) {
+  next?: "/settings",
+): Promise<{ error: string }> {
   const session = await requireUser();
   const membership = await prisma.member.findFirst({
     where: { groupId, userId: session.user.id },
   });
   if (!membership) {
-    throw new Error("You are not a member of that group.");
+    return { error: "You’re no longer a member of that group." };
   }
 
   const cookieStore = await cookies();
@@ -618,11 +669,21 @@ export async function setActiveGroupAction(
 
   revalidatePath("/", "layout");
   revalidatePath("/settings");
-  const next = String(formData?.get("next") ?? "").trim();
   redirect(next === "/settings" ? "/settings" : "/dashboard");
 }
 
-export async function createGameAction(formData: FormData) {
+export type CreateGameResult =
+  | { error: string; field?: string }
+  | {
+      error?: undefined;
+      success: true;
+      gameId: string;
+      game: { id: string; name: string; category: string };
+    };
+
+export async function createGameAction(
+  formData: FormData,
+): Promise<CreateGameResult> {
   const { group } = await requireGroupAccess();
 
   const parsed = createGameSchema.safeParse({
@@ -633,9 +694,7 @@ export async function createGameAction(formData: FormData) {
     maxPlayers: formData.get("maxPlayers") || null,
   });
 
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
-  }
+  if (!parsed.success) return firstIssue(parsed.error);
 
   const nameNormalized = normalizeGameName(parsed.data.name);
   const existing = await prisma.game.findUnique({
@@ -786,6 +845,9 @@ export async function recordSessionAction(
   if (Number.isNaN(playedAt.getTime())) {
     return { error: "Invalid date." };
   }
+  if (isInFuture(playedAt)) {
+    return { error: "That date is in the future. Set when you played." };
+  }
 
   const data: Prisma.GameSessionUncheckedCreateInput = {
     groupId: group.id,
@@ -912,6 +974,10 @@ export async function updateSessionAction(
   const playedAt = new Date(parsed.data.playedAt);
   if (Number.isNaN(playedAt.getTime())) {
     return { error: "Invalid date." };
+  }
+  // An old future date can stay, so the rest of that game can still be fixed.
+  if (isInFuture(playedAt) && playedAt.getTime() !== existing.playedAt.getTime()) {
+    return { error: "That date is in the future. Set when you played." };
   }
 
   await prisma.$transaction([
@@ -1046,7 +1112,7 @@ async function deleteSessionInternal(sessionId: string) {
     where: { id: sessionId, groupId: group.id },
   });
   if (!existing) {
-    return { error: "Session not found." };
+    return { error: "This game has already been deleted." };
   }
 
   if (
@@ -1059,10 +1125,12 @@ async function deleteSessionInternal(sessionId: string) {
   ) {
     return {
       error:
-        "Only owners can delete after the 15-minute grace period for the person who recorded it.",
+        "It’s been more than 15 minutes, so only a group owner can delete this game now.",
     };
   }
 
+  await prisma.gameSession.delete({ where: { id: sessionId } });
+  // Only once the game is gone, so a failed delete keeps its photo.
   if (existing.highlightImageKey) {
     try {
       await fs.unlink(resolveDataKey(existing.highlightImageKey));
@@ -1070,8 +1138,6 @@ async function deleteSessionInternal(sessionId: string) {
       /* ignore */
     }
   }
-
-  await prisma.gameSession.delete({ where: { id: sessionId } });
   revalidatePath("/dashboard");
   revalidatePath("/history");
   revalidatePath("/reports");
@@ -1079,9 +1145,11 @@ async function deleteSessionInternal(sessionId: string) {
   return { success: true as const };
 }
 
-export async function deleteSessionAction(sessionId: string) {
+export async function deleteSessionAction(
+  sessionId: string,
+): Promise<{ error: string }> {
   const result = await deleteSessionInternal(sessionId);
-  if (result.error) throw new Error(result.error);
+  if (result.error !== undefined) return { error: result.error };
   redirect("/history");
 }
 
@@ -1235,11 +1303,6 @@ export async function transferPrimaryOwnershipAction(memberId: string) {
 
 export async function createGameFormAction(formData: FormData) {
   const result = await createGameAction(formData);
-  if (result?.error) {
-    throw new Error(result.error);
-  }
-  if (result?.gameId) {
-    redirect(`/games/${result.gameId}`);
-  }
-  redirect("/games");
+  if (result.error !== undefined) return { error: result.error, field: result.field };
+  redirect(`/games/${result.gameId}`);
 }

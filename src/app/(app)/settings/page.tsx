@@ -10,11 +10,10 @@ import { RatingEmailsToggle } from "@/components/settings/rating-emails-toggle";
 import { getAccountDeletionImpact } from "@/lib/account";
 import { LeaveGroupButton } from "@/components/settings/leave-group-button";
 import { RenameGroupForm } from "@/components/settings/rename-group-form";
+import { SwitchGroupButton } from "@/components/settings/switch-group-button";
 import { TransferOwnershipForm } from "@/components/settings/transfer-ownership-form";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemePicker } from "@/components/theme-picker";
-import { setActiveGroupAction } from "@/lib/actions";
-import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
@@ -130,12 +129,13 @@ export default async function SettingsPage() {
                         Members
                       </Link>
                     ) : (
-                      <form action={setActiveGroupAction.bind(null, g.groupId)}>
-                        <input type="hidden" name="next" value="/settings" />
-                        <Button type="submit" size="sm" variant="secondary">
-                          Switch
-                        </Button>
-                      </form>
+                      <SwitchGroupButton
+                        groupId={g.groupId}
+                        next="/settings"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-cyan)]/40 bg-[var(--color-panel)] px-3 text-sm font-medium hover:border-[var(--color-cyan)] disabled:opacity-50"
+                      >
+                        Switch
+                      </SwitchGroupButton>
                     )}
                   </div>
                 </div>

@@ -117,6 +117,43 @@ export default async function HistoryPage({
     }),
   ]);
 
+  const filtered = Boolean(
+    q || params.game || people.length > 0 || mode || from || to,
+  );
+  if (total === 0 && !filtered) {
+    return (
+      <div className="space-y-6">
+        <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
+          Game history
+        </h1>
+        <div className="space-y-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-6">
+          <div>
+            <p className="text-lg font-semibold">No games yet</p>
+            <p className="mt-1 text-[var(--color-muted)]">
+              Every game you record is kept here, with who played and who won.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link
+              href="/play"
+              className="inline-flex h-12 items-center rounded-xl bg-[var(--color-teal)] px-5 font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
+            >
+              Record your first game
+            </Link>
+            {isOwner && (
+              <Link
+                href="/history/import"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
+              >
+                Import from CSV →
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // Group this page's games by the night they were played.
   const nights: { dateKey: string; date: Date; sessions: typeof sessions }[] =
@@ -168,6 +205,7 @@ export default async function HistoryPage({
       </header>
 
       <HistoryFilters
+        total={total}
         games={games}
         members={members
           .filter((m) => !m.retiredAt || people.includes(m.id))
@@ -188,11 +226,7 @@ export default async function HistoryPage({
         }}
       />
 
-      {sessions.length === 0 ? (
-        <p className="text-[var(--color-muted)]">
-          No games match these filters.
-        </p>
-      ) : (
+      {total > 0 && (
         <>
           <p className="text-sm text-[var(--color-muted)]">
             {total} game{total === 1 ? "" : "s"}
@@ -237,10 +271,7 @@ export default async function HistoryPage({
                               />
                             </p>
                             <p className="text-sm text-[var(--color-muted)]">
-                              {format(
-                                session.playedAt,
-                                "EEEE, MMM d, yyyy · h:mm a",
-                              )}
+                              {format(session.playedAt, "h:mm a")}
                             </p>
                             {result && (
                               <ResultFaces
@@ -280,7 +311,7 @@ export default async function HistoryPage({
             >
               {page > 1 ? (
                 <Link
-                  href={pageHref(page - 1)}
+                  href={pageHref(Math.min(page - 1, pageCount))}
                   className="text-[var(--color-teal)]"
                 >
                   ← Newer

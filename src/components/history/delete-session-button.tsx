@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteSessionAction } from "@/lib/actions";
+import { LOAD_FAILED, attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { FormError } from "@/components/ui/form-message";
@@ -25,11 +26,9 @@ export function DeleteSessionButton({
     if (!ok) return;
     setError(null);
     startTransition(async () => {
-      try {
-        await deleteSessionAction(sessionId);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Couldn't delete this game.");
-      }
+      // Deleting redirects to History, so any answer is an error.
+      const result = await attempt(() => deleteSessionAction(sessionId), LOAD_FAILED);
+      if (result?.error) setError(result.error);
     });
   }
 

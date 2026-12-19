@@ -1,5 +1,5 @@
 import { buildYearCalendarDays, localDateKey } from "@/lib/calendar";
-import { achievementById } from "@/lib/achievements";
+import { achievementById, newestFirst } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
 import { computeRecordBook } from "@/lib/records";
 import { describeResult, isCompetitiveMode } from "@/lib/outcome";
@@ -1098,7 +1098,7 @@ export async function getPersonalStats(
     }),
     prisma.achievementUnlock.findMany({
       where: { memberId: { in: memberIds } },
-      orderBy: { unlockedAt: "desc" },
+      include: { session: { select: { playedAt: true } } },
     }),
   ]);
 
@@ -1138,7 +1138,7 @@ export async function getPersonalStats(
     wins,
     winPct: played === 0 ? 0 : wins / played,
     groups,
-    achievements: unlocks.map((u) => {
+    achievements: newestFirst(unlocks).map((u) => {
       const rule = achievementById(u.ruleId);
       return {
         id: u.id,

@@ -10,6 +10,26 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.20.0",
+    date: "2026-12-18",
+    title: "Faster at the table, safe everywhere",
+    highlights: [
+      "Recording is shorter: game, players, winner. The time (now) and the scoring are one line each, with a Change button.",
+      "Every member starts ticked, with a tick you can see, so you only untick who isn't playing.",
+      "Add a guest by name while recording, without leaving the form. Anyone in the group who can record can do it.",
+      "Removing a team says who moved, and a date in the future is caught before it's saved.",
+      "Editing a result shows its game with a Change button instead of the whole list, has a Cancel button, and asks before you leave with unsaved changes.",
+      "If the connection drops while you're saving anything, what you typed stays put and Jogo says to try again. Buttons no longer get stuck on \"Saving…\".",
+      "Adding a game, creating a group and joining one now explain what's wrong beside the form, and buttons show they're working.",
+      "On phones, filters fold behind one button so results come first. Active filters are listed, and one tap removes each.",
+      "Filters work the same way in History, Games and Reports: they apply as soon as you change them, and people are easier to pick.",
+      "Game and member cards show all their details on phones, and owners see at a glance who has signed up.",
+      "A new group's History says how to start, instead of \"No games match these filters\".",
+      "Achievements show the date of the game that earned them, not the day it was typed in.",
+      "The welcome page and selected choices are easy to read in the light theme, and the Games list credits BoardGameGeek.",
+    ],
+  },
+  {
     version: "0.19.0",
     date: "2026-12-17",
     title: "Clearer everywhere, safer for owners",

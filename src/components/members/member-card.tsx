@@ -40,8 +40,8 @@ function Badge({
 }
 
 /**
- * Full-width, fixed-height member card. Lines truncate so every card is the
- * same height. Sign-in details (email, invite) only show to owners.
+ * Full-width member card. It grows on phones rather than cutting details off.
+ * Whether someone has signed up only shows to owners.
  */
 export function MemberCard({
   member,
@@ -81,7 +81,7 @@ export function MemberCard({
   return (
     <div
       className={cn(
-        "relative flex h-24 items-center gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 transition hover:border-[var(--color-teal)]/50",
+        "relative flex min-h-24 items-center gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 py-3 transition hover:border-[var(--color-teal)]/50",
         retired && "opacity-60",
       )}
     >
@@ -98,24 +98,30 @@ export function MemberCard({
           {member.isGuest && <Badge tone="amber">guest</Badge>}
           {roleLabel !== "Member" && <Badge>{roleLabel}</Badge>}
         </div>
-        <p className="truncate text-sm text-[var(--color-teal)]">
+        <p className="text-sm text-[var(--color-teal)] sm:truncate">
           {numbers.join(" · ")}
         </p>
-        <p className="truncate text-xs text-[var(--color-muted)]">
-          {[
-            favourite
-              ? `♥ ${favourite.name} ${formatGameRating(favourite.average)}/10`
-              : stats?.mostPlayed
-                ? `Most played: ${stats.mostPlayed.name}`
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {account && (
+            <Badge tone={account === "invite pending" ? "amber" : "muted"}>
+              {account}
+            </Badge>
+          )}
+          <p className="min-w-0 text-xs text-[var(--color-muted)]">
+            {[
+              favourite
+                ? `♥ ${favourite.name} ${formatGameRating(favourite.average)}/10`
+                : stats?.mostPlayed
+                  ? `Most played: ${stats.mostPlayed.name}`
+                  : null,
+              stats?.lastPlayedAt
+                ? `last played ${format(stats.lastPlayedAt, "MMM'\u00a0'd")}`
                 : null,
-            stats?.lastPlayedAt
-              ? `last played ${format(stats.lastPlayedAt, "MMM d")}`
-              : null,
-            account,
-          ]
-            .filter(Boolean)
-            .join(" · ") || " "}
-        </p>
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
       </div>
       <span className="hidden sm:block shrink-0 text-sm font-medium text-[var(--color-teal)]">
         {showAccountInfo ? "Edit →" : "View →"}

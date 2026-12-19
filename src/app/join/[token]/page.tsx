@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { acceptJoinInviteAction } from "@/lib/actions";
-import { Button } from "@/components/ui/button";
+import { JoinGroupButton } from "@/components/members/join-group-button";
 import { findInviteByToken, setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
 
@@ -77,11 +76,7 @@ export default async function JoinGroupPage({
               see shared history and record results.
             </p>
           </div>
-          <form action={acceptJoinInviteAction.bind(null, token)}>
-            <Button type="submit" className="w-full" size="lg">
-              Join {invite.group.name}
-            </Button>
-          </form>
+          <JoinGroupButton token={token} groupName={invite.group.name} />
         </div>
       </main>
     );

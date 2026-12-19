@@ -9,6 +9,7 @@ import {
   unlinkGameFromBggAction,
   updateGameAction,
 } from "@/lib/game-actions";
+import { attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,10 +53,12 @@ export function EditGameForm({
     setSuccess(null);
     setExistingId(null);
     startTransition(async () => {
-      const result = await updateGameAction(game.id, fd);
+      const result = await attempt<Awaited<ReturnType<typeof updateGameAction>>>(() =>
+        updateGameAction(game.id, fd),
+      );
       if ("error" in result) {
         setError(result.error);
-        setExistingId(result.existingId ?? null);
+        setExistingId("existingId" in result ? (result.existingId ?? null) : null);
       } else {
         setSuccess(result.success);
         router.refresh();
@@ -234,7 +237,7 @@ export function MergeGameForm({
               onClick={() =>
                 startTransition(async () => {
                   setError(null);
-                  const result = await mergeGameAction(game.id, targetId);
+                  const result = await attempt(() => mergeGameAction(game.id, targetId));
                   if (result && "error" in result) setError(result.error);
                 })
               }
@@ -280,7 +283,8 @@ export function DeleteGameButton({ gameId, name }: { gameId: string; name: strin
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              const result = await deleteGameAction(gameId);
+              setError(null);
+              const result = await attempt(() => deleteGameAction(gameId));
               if (result && "error" in result) setError(result.error);
             })
           }
@@ -309,7 +313,8 @@ export function UnlinkBggButton({ gameId }: { gameId: string }) {
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
-            const result = await unlinkGameFromBggAction(gameId);
+            setError(null);
+            const result = await attempt(() => unlinkGameFromBggAction(gameId));
             if ("error" in result) setError(result.error);
             else router.refresh();
           })

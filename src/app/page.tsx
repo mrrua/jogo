@@ -1,16 +1,23 @@
 import Image from "next/image";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
+import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 
 export default async function LandingPage() {
   const session = await getSession();
   if (session?.user) {
     redirect("/dashboard");
   }
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
-    <main className="relative min-h-dvh overflow-hidden">
+    // The photo is always dark, so the light theme's dark text can't be used here.
+    <main
+      data-theme={theme === "light" ? "neon" : theme}
+      className="relative min-h-dvh overflow-hidden bg-[var(--color-sand)] text-[var(--color-ink)]"
+    >
       <div className="absolute inset-0">
         <Image
           src="/marketing/jogo-hero-gamenight.jpg"

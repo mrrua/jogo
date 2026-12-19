@@ -3,6 +3,7 @@ import { format, parseISO } from "date-fns";
 import { cookies } from "next/headers";
 import { ActivityCalendar } from "@/components/stats/activity-calendar";
 import { PieChart } from "@/components/stats/pie-chart";
+import { ReportDateFilter, StatsGroupFilter } from "@/components/stats/report-filters";
 import { GuestStatsToggle } from "@/components/stats/guest-toggle";
 import { RecordBookView } from "@/components/stats/record-book";
 import {
@@ -55,7 +56,6 @@ export default async function ReportsPage({
   const to = parseDateParam(sp.to, "end");
   const fromValue = from ? format(from, "yyyy-MM-dd") : "";
   const toValue = to ? format(to, "yyyy-MM-dd") : "";
-  const hasRange = Boolean(from || to);
 
   const allMemberships = await prisma.member.findMany({
     where: { userId: session.user.id, retiredAt: null },
@@ -199,36 +199,10 @@ export default async function ReportsPage({
 
       {tab === "you" && personal && (
         <div className="space-y-8">
-          <form method="get" className="flex flex-wrap items-end gap-3">
-            <input type="hidden" name="tab" value="you" />
-            <div>
-              <label
-                htmlFor="stats-group"
-                className="block text-sm font-medium text-[var(--color-ink-soft)] mb-1"
-              >
-                Group filter
-              </label>
-              <select
-                id="stats-group"
-                name="group"
-                defaultValue={groupFilter ?? "all"}
-                className="h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)]"
-              >
-                <option value="all">Overall (all groups)</option>
-                {allMemberships.map((m) => (
-                  <option key={m.groupId} value={m.groupId}>
-                    {m.group.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="submit"
-              className="h-11 rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
-            >
-              Apply
-            </button>
-          </form>
+          <StatsGroupFilter
+            group={groupFilter ?? ""}
+            groups={allMemberships.map((m) => ({ id: m.groupId, name: m.group.name }))}
+          />
 
           <section className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
@@ -346,59 +320,7 @@ export default async function ReportsPage({
       {tab === "group" && report && calendar && (
         <div className="space-y-10">
           <section className="neon-panel rounded-3xl p-5 space-y-4">
-            <form
-              method="get"
-              className="flex flex-col gap-3 sm:flex-row sm:items-end"
-            >
-              <input type="hidden" name="tab" value="group" />
-              <input type="hidden" name="year" value={String(year)} />
-              <div className="flex-1">
-                <label
-                  htmlFor="report-from"
-                  className="block text-sm font-medium text-[var(--color-ink-soft)] mb-1"
-                >
-                  From
-                </label>
-                <input
-                  id="report-from"
-                  type="date"
-                  name="from"
-                  defaultValue={fromValue}
-                  className="w-full h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)] focus:shadow-[var(--glow-lime)]"
-                />
-              </div>
-              <div className="flex-1">
-                <label
-                  htmlFor="report-to"
-                  className="block text-sm font-medium text-[var(--color-ink-soft)] mb-1"
-                >
-                  To
-                </label>
-                <input
-                  id="report-to"
-                  type="date"
-                  name="to"
-                  defaultValue={toValue}
-                  className="w-full h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)] focus:shadow-[var(--glow-lime)]"
-                />
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  className="inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 transition"
-                >
-                  Apply
-                </button>
-                {hasRange && (
-                  <Link
-                    href={`/reports?tab=group&year=${year}`}
-                    className="inline-flex h-11 items-center justify-center rounded-xl border border-[var(--color-border)] px-4 text-sm font-semibold text-[var(--color-ink-soft)] hover:border-[var(--color-cyan)]/50 transition"
-                  >
-                    Clear
-                  </Link>
-                )}
-              </div>
-            </form>
+            <ReportDateFilter year={String(year)} from={fromValue} to={toValue} />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <GuestStatsToggle includeGuests={includeGuests} />
               <a

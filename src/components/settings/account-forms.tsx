@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import {
   changePasswordAction,
   deleteAccountAction,
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormError } from "@/components/ui/form-message";
+import { useFormAction } from "@/components/ui/use-form-action";
 
 function Status({ error, success }: { error: string | null; success: string | null }) {
   if (error) {
@@ -20,34 +21,9 @@ function Status({ error, success }: { error: string | null; success: string | nu
   return null;
 }
 
-function useFormAction(
-  action: (fd: FormData) => Promise<{ error?: string; success?: string }>,
-  onSuccess?: (form: HTMLFormElement, message: string) => void,
-) {
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    setError(null);
-    setSuccess(null);
-    startTransition(async () => {
-      const result = await action(fd);
-      if (result.error) setError(result.error);
-      else if (result.success) {
-        setSuccess(result.success);
-        onSuccess?.(form, result.success);
-      }
-    });
-  }
-  return { error, success, pending, onSubmit };
-}
-
 export function AccountNameForm({ initialName }: { initialName: string }) {
   const router = useRouter();
-  const { error, success, pending, onSubmit } = useFormAction(
+  const { errorFor, success, pending, onSubmit } = useFormAction(
     updateAccountNameAction,
     () => router.refresh(),
   );
@@ -72,13 +48,13 @@ export function AccountNameForm({ initialName }: { initialName: string }) {
         Shown as “recorded by” on games. A group owner can change your player
         name on the group’s Members page.
       </p>
-      <Status error={error} success={success} />
+      <Status error={errorFor()} success={success} />
     </form>
   );
 }
 
 export function ChangePasswordForm({ email }: { email: string }) {
-  const { error, success, pending, onSubmit } = useFormAction(
+  const { errorFor, success, pending, onSubmit } = useFormAction(
     changePasswordAction,
     (form) => form.reset(),
   );
@@ -123,7 +99,7 @@ export function ChangePasswordForm({ email }: { email: string }) {
       <Button type="submit" size="sm" variant="secondary" disabled={pending}>
         {pending ? "Changing…" : "Change password"}
       </Button>
-      <Status error={error} success={success} />
+      <Status error={errorFor()} success={success} />
     </form>
   );
 }
@@ -137,7 +113,7 @@ export function DeleteAccountForm({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const { error, pending, onSubmit } = useFormAction(deleteAccountAction, () => {
+  const { errorFor, pending, onSubmit } = useFormAction(deleteAccountAction, () => {
     router.replace("/");
     router.refresh();
   });
@@ -201,7 +177,7 @@ export function DeleteAccountForm({
           Cancel
         </Button>
       </div>
-      <Status error={error} success={null} />
+      <Status error={errorFor()} success={null} />
     </form>
   );
 }

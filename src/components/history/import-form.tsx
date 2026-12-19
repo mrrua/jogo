@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { LOAD_FAILED, attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
 import { importSessionsAction, type ImportSummary } from "@/lib/import-actions";
 import { FormError } from "@/components/ui/form-message";
@@ -19,11 +20,12 @@ export function ImportForm() {
     if (!text) return;
     setError(null);
     startTransition(async () => {
-      const result = await importSessionsAction({
-        csv: text,
-        addUnknownAsGuests: guests,
-        dryRun,
-      });
+      const result = await attempt(
+        () => importSessionsAction({ csv: text, addUnknownAsGuests: guests, dryRun }),
+        dryRun
+          ? LOAD_FAILED
+          : "Couldn’t confirm the import finished. Try again: games already imported are skipped.",
+      );
       if ("error" in result) {
         setError(result.error);
         return;
@@ -97,6 +99,11 @@ export function ImportForm() {
 
       {pending && <p className="text-sm text-[var(--color-muted)]">Checking…</p>}
       <FormError>{error}</FormError>
+      {error && csv && !summary && !pending && (
+        <Button type="button" variant="secondary" onClick={() => run(true)}>
+          Check the file again
+        </Button>
+      )}
 
       {summary && (
         <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 space-y-3 text-sm">

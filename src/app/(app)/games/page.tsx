@@ -1,15 +1,12 @@
 import Link from "next/link";
-import { createGameFormAction } from "@/lib/actions";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 import { getGroupGameSummaries } from "@/lib/stats";
 import { GAME_CATEGORIES } from "@/lib/validations";
 import { getGroupDuplicateSuggestions, visibleGamesWhere } from "@/lib/games";
 import { isBggConfigured } from "@/lib/bgg";
-import { AddGameFromBgg } from "@/components/games/bgg-search";
+import { AddGameForm } from "@/components/games/add-game-form";
+import { AddGameFromBgg, BggCredit } from "@/components/games/bgg-search";
 import { GamesFilters } from "@/components/games/games-filters";
 import { GameCard, GameRow, GameRowHeader } from "@/components/games/game-card";
 import { getMemberFavouriteGames } from "@/lib/game-ratings";
@@ -136,7 +133,7 @@ export default async function GamesPage({
             +
           </span>
         </summary>
-{isBggConfigured() ? (
+        {isBggConfigured() ? (
           <div className="mt-4 space-y-4">
             <p className="text-sm text-[var(--color-muted)]">
               Find it on BoardGameGeek to fill in players, play time, and box
@@ -147,81 +144,11 @@ export default async function GamesPage({
               <summary className="cursor-pointer text-sm font-medium">
                 Not on BoardGameGeek? Add it by hand
               </summary>
-                      <form action={createGameFormAction} className="mt-3 space-y-3">
-          <div>
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" required />
-          </div>
-          <div>
-            <Label htmlFor="category">Category</Label>
-            <select
-              id="category"
-              name="category"
-              className="w-full h-11 rounded-xl border border-[var(--color-border)] px-3 bg-[var(--color-panel)]"
-              defaultValue="Board game"
-            >
-              {GAME_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <Label htmlFor="description">Description</Label>
-            <Input id="description" name="description" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="minPlayers">Min players</Label>
-              <Input id="minPlayers" name="minPlayers" type="number" min={1} />
-            </div>
-            <div>
-              <Label htmlFor="maxPlayers">Max players</Label>
-              <Input id="maxPlayers" name="maxPlayers" type="number" min={1} />
-            </div>
-          </div>
-          <Button type="submit">Save game</Button>
-        </form>
+              <AddGameForm className="mt-3 space-y-3" />
             </details>
           </div>
         ) : (
-                  <form action={createGameFormAction} className="mt-4 space-y-3">
-          <div>
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" required />
-          </div>
-          <div>
-            <Label htmlFor="category">Category</Label>
-            <select
-              id="category"
-              name="category"
-              className="w-full h-11 rounded-xl border border-[var(--color-border)] px-3 bg-[var(--color-panel)]"
-              defaultValue="Board game"
-            >
-              {GAME_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <Label htmlFor="description">Description</Label>
-            <Input id="description" name="description" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="minPlayers">Min players</Label>
-              <Input id="minPlayers" name="minPlayers" type="number" min={1} />
-            </div>
-            <div>
-              <Label htmlFor="maxPlayers">Max players</Label>
-              <Input id="maxPlayers" name="maxPlayers" type="number" min={1} />
-            </div>
-          </div>
-          <Button type="submit">Save game</Button>
-        </form>
+          <AddGameForm className="mt-4 space-y-3" />
         )}
       </details>
 
@@ -233,13 +160,12 @@ export default async function GamesPage({
       />
 
       {visibleGames.length === 0 ? (
-        <p className="text-[var(--color-muted)]">
-          {games.length > 0
-            ? "No games match these filters."
-            : showAll || q
-              ? "No games match that search."
-              : "No games played yet. Record one, or switch Show to Full catalog."}
-        </p>
+        // With filters on, the filters themselves say so and offer to clear them.
+        games.length === 0 && !q && (
+          <p className="text-[var(--color-muted)]">
+            No games played yet. Record one, or switch Show to Full catalog.
+          </p>
+        )
       ) : filters.view === "compact" ? (
         <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
           <GameRowHeader />
@@ -269,6 +195,7 @@ export default async function GamesPage({
           ))}
         </ul>
       )}
+      {visibleGames.some((g) => g.bggId) && <BggCredit />}
     </div>
   );
 }

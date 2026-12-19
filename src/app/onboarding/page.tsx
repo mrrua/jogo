@@ -1,8 +1,5 @@
 import { redirect } from "next/navigation";
-import { createGroupAction } from "@/lib/actions";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { CreateGroupForm } from "@/components/settings/create-group-form";
 import { readJoinTokenCookie } from "@/lib/join";
 import { getActiveGroupId, requireUser } from "@/lib/session";
 
@@ -32,32 +29,7 @@ export default async function OnboardingPage() {
           Open it instead of creating a new group.
         </p>
 
-        <form
-          action={createGroupAction}
-          className="neon-panel rounded-3xl p-6 space-y-4"
-        >
-          <div>
-            <Label htmlFor="name">Group name</Label>
-            <Input
-              id="name"
-              name="name"
-              placeholder="Friday Night Crew"
-              required
-            />
-          </div>
-          <div>
-            <Label htmlFor="ownerDisplayName">Your display name</Label>
-            <Input
-              id="ownerDisplayName"
-              name="ownerDisplayName"
-              defaultValue={session.user.name}
-              required
-            />
-          </div>
-          <Button type="submit" className="w-full" size="lg">
-            Continue
-          </Button>
-        </form>
+        <CreateGroupForm defaultDisplayName={session.user.name} firstGroup />
       </div>
     </main>
   );

@@ -179,7 +179,7 @@ export function FinishOrder({
                       className={cn(
                         "h-11 shrink-0 rounded-xl px-2.5 text-sm font-semibold",
                         isTied
-                          ? "bg-[var(--color-cyan)]/20 text-[var(--color-cyan)]"
+                          ? "bg-[var(--color-cyan)]/20 text-[var(--color-ink)]"
                           : "text-[var(--color-muted)]",
                       )}
                     >

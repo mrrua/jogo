@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { LOAD_FAILED, attempt } from "@/lib/attempt";
 import { FormError, FormSuccess } from "@/components/ui/form-message";
 import { checkUsernameAction, savePublicCardAction } from "@/lib/profile-actions";
 import {
@@ -38,7 +39,7 @@ export function ShareCardPanel({
   const username = normalizeUsername(settings.username);
   const [check, setCheck] = useState<{
     for: string;
-    status: "available" | "yours" | "taken" | "invalid";
+    status: "available" | "yours" | "taken" | "invalid" | "failed";
     message?: string;
   } | null>(null);
 
@@ -47,8 +48,16 @@ export function ShareCardPanel({
     if (!username || username === saved.username) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const result = await checkUsernameAction(initial.memberId, username);
-      if (!cancelled) setCheck({ for: username, ...result });
+      const result = await attempt(
+        () => checkUsernameAction(initial.memberId, username),
+        LOAD_FAILED,
+      );
+      if (cancelled) return;
+      setCheck(
+        "error" in result
+          ? { for: username, status: "failed" }
+          : { for: username, ...result },
+      );
     }, 400);
     return () => {
       cancelled = true;
@@ -78,7 +87,7 @@ export function ShareCardPanel({
       }
     }
     startTransition(async () => {
-      const result = await savePublicCardAction(next);
+      const result = await attempt(() => savePublicCardAction(next));
       if ("error" in result) {
         setError(result.error);
         return;
@@ -148,13 +157,15 @@ export function ShareCardPanel({
             className={
               status.status === "available" || status.status === "yours"
                 ? "text-xs font-semibold text-[var(--color-teal)]"
-                : status.status === "checking"
+                : status.status === "checking" || status.status === "failed"
                   ? "text-xs text-[var(--color-muted)]"
                   : "text-xs font-semibold text-[var(--color-danger)]"
             }
           >
             {status.status === "checking"
               ? "Checking…"
+              : status.status === "failed"
+                ? "Couldn’t check this username. You can still try saving it."
               : status.status === "available"
                 ? `✓ ${username} is available`
                 : status.status === "yours"

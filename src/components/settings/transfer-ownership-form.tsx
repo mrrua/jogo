@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { transferPrimaryOwnershipAction } from "@/lib/actions";
+import { attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { FormError } from "@/components/ui/form-message";
@@ -43,9 +44,9 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
     setPending(true);
     setError(null);
     setMessage(null);
-    const result = await transferPrimaryOwnershipAction(memberId);
+    const result = await attempt(() => transferPrimaryOwnershipAction(memberId));
     setPending(false);
-    if (result?.error) {
+    if ("error" in result && result.error) {
       setError(result.error);
       return;
     }
