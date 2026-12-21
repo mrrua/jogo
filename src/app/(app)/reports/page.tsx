@@ -2,7 +2,8 @@ import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { cookies } from "next/headers";
 import { ActivityCalendar } from "@/components/stats/activity-calendar";
-import { PieChart } from "@/components/stats/pie-chart";
+import { RankedBars } from "@/components/stats/ranked-bars";
+import { GameStreakLeaderboard } from "@/components/stats/leaderboard";
 import { ReportDateFilter, StatsGroupFilter } from "@/components/stats/report-filters";
 import { GuestStatsToggle } from "@/components/stats/guest-toggle";
 import { RecordBookView } from "@/components/stats/record-book";
@@ -17,6 +18,7 @@ import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { requireGroupAccess } from "@/lib/session";
 import {
   getGroupCalendarYears,
+  getGroupDashboardStats,
   getGroupRatings,
   getGroupRecordBook,
   getGroupYearCalendar,
@@ -78,7 +80,7 @@ export default async function ReportsPage({
     ? selectedYear
     : calendarYears[0] ?? new Date().getFullYear();
 
-  const [report, headToHead, calendar, personal, ratings, groupMembers, recordBook] =
+  const [report, headToHead, calendar, personal, ratings, groupMembers, recordBook, dashboardStats] =
     await Promise.all([
     tab === "group"
       ? getReportStats(group.id, { includeGuests, from, to })
@@ -101,6 +103,9 @@ export default async function ReportsPage({
       : Promise.resolve([]),
     tab === "records"
       ? getGroupRecordBook(group.id, { includeGuests })
+      : Promise.resolve(null),
+    tab === "group"
+      ? getGroupDashboardStats(group.id, { includeGuests })
       : Promise.resolve(null),
   ]);
 
@@ -455,9 +460,10 @@ export default async function ReportsPage({
                 </ul>
               )}
             </section>
-            <PieChart
+            <RankedBars
               title="Games played by member"
-              slices={report.memberBreakdown.map((m) => ({
+              unit="game"
+              rows={report.memberBreakdown.map((m) => ({
                 label: m.displayName,
                 value: m.played,
                 color: m.avatarColor,
@@ -465,14 +471,22 @@ export default async function ReportsPage({
             />
           </section>
 
-          <PieChart
+          <RankedBars
             title="Games by title"
-            slices={report.gameBreakdown.map((g) => ({
+            unit="game"
+            rows={report.gameBreakdown.map((g) => ({
               label: g.name,
               value: g.count,
-              color: "",
             }))}
           />
+
+          {dashboardStats && (
+            <GameStreakLeaderboard
+              title="Current game streaks"
+              subtitle="Wins in a row in one game. A single win isn’t a streak."
+              rows={dashboardStats.leaderboards.currentGameStreaks}
+            />
+          )}
 
           <section className="neon-panel rounded-3xl p-5">
             <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">

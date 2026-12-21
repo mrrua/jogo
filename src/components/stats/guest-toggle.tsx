@@ -9,7 +9,7 @@ export function GuestStatsToggle({ includeGuests }: { includeGuests: boolean }) 
   const [failed, setFailed] = useState(false);
 
   return (
-    <label className="inline-flex items-center gap-2 text-sm text-[var(--color-ink-soft)]">
+    <label className="inline-flex min-h-11 items-center gap-2 text-sm text-[var(--color-ink-soft)]">
       <input
         type="checkbox"
         className="rounded border-[var(--color-border)]"

@@ -27,7 +27,7 @@ export default function AppError({
         </h1>
         <p className="text-[var(--color-muted)]">
           This page didn&apos;t load. Your games are safe. Try again, or head
-          back to the scoreboard.
+          back to Home.
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button type="button" onClick={() => retry()}>
@@ -37,7 +37,7 @@ export default function AppError({
             href="/dashboard"
             className="inline-flex h-11 items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 text-sm font-semibold"
           >
-            Scoreboard
+            Home
           </Link>
         </div>
         {digest && (

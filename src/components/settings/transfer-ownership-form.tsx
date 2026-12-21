@@ -34,10 +34,14 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
     e.preventDefault();
     const selected = coOwners.find((c) => c.id === memberId);
     if (
-      !(await confirm("You’ll stay as a co-owner.", {
-        title: `Make ${selected?.displayName ?? "this co-owner"} the primary owner?`,
-        confirmLabel: "Transfer ownership",
-      }))
+      !(await confirm(
+        "You stay on as a co-owner. Only they can hand primary ownership back, and you must transfer it before you can leave the group.",
+        {
+          title: `Make ${selected?.displayName ?? "this co-owner"} the primary owner?`,
+          confirmLabel: "Transfer ownership",
+          danger: true,
+        },
+      ))
     ) {
       return;
     }
@@ -57,7 +61,15 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
   return (
     <form onSubmit={onTransfer} className="space-y-3">
       {confirmDialog}
+      <p className="text-sm text-[var(--color-muted)]">
+        The primary owner controls the group. Choose a co-owner to take over;
+        you stay a co-owner afterwards.
+      </p>
+      <label htmlFor="transfer-to" className="block text-sm font-medium">
+        New primary owner
+      </label>
       <select
+        id="transfer-to"
         value={memberId}
         onChange={(e) => setMemberId(e.target.value)}
         className="w-full h-11 rounded-xl border border-[var(--color-border)] px-3 bg-[var(--color-panel)]"

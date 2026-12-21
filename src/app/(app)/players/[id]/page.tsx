@@ -93,9 +93,9 @@ export default async function PlayerPage({
               {stats.member.displayName}
             </h1>
             <p className="text-[var(--color-muted)]">
-              {stats.wins} wins · {formatWinPct(stats.wins, stats.played)} ·{" "}
-              {stats.played} games
-              {stats.currentStreak > 0
+              {stats.wins} {stats.wins === 1 ? "win" : "wins"} · {formatWinPct(stats.wins, stats.played)} ·{" "}
+              {stats.played} {stats.played === 1 ? "game" : "games"}
+              {stats.currentStreak >= 2
                 ? ` · ${stats.currentStreak}-game streak`
                 : ""}
               {retired ? " · retired" : ""}
@@ -131,10 +131,14 @@ export default async function PlayerPage({
       </div>
 
       {isOwner && (
-        <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
+        <details className="group rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-[family-name:var(--font-display)] text-2xl [&::-webkit-details-marker]:hidden">
             Edit member
-          </h2>
+            <span className="rounded-xl border border-[var(--color-teal)]/50 px-4 py-2 font-sans text-sm font-semibold text-[var(--color-teal)] group-open:hidden">
+              Edit
+            </span>
+          </summary>
+          <div className="mt-4">
           <EditMemberForm
             member={{
               id: stats.member.id,
@@ -150,7 +154,8 @@ export default async function PlayerPage({
             canEditEmail={!isPrimaryMember && stats.member.role !== "owner"}
             isPrimaryMember={isPrimaryMember}
           />
-        </section>
+          </div>
+        </details>
       )}
 
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">

@@ -17,7 +17,7 @@ const SCORES = Array.from(
   (_, i) => GAME_RATING_MIN + i,
 );
 
-/** Row of 1–10 chips. Tapping saves; tapping the current one clears it. */
+/** Row of 1–10 chips. Tapping a number saves it. Clearing is a separate link. */
 export function RatingChips({
   value,
   onPick,
@@ -96,13 +96,18 @@ export function PlayRatingPicker({
   const [value, setValue] = useState(initial);
   const [overall, setOverall] = useState(initialOverall);
   const [error, setError] = useState<string | null>(null);
+  /** The last save, so the user can take it back straight away. */
+  const [saved, setSaved] = useState<{
+    rating: number | null;
+    previous: number | null;
+  } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function pick(n: number) {
-    const next = value === n ? null : n;
+  function change(next: number | null, quiet = false) {
     const previous = value;
     setValue(next);
     setError(null);
+    setSaved(null);
     startTransition(async () => {
       const result = await attempt(() => save(next));
       if ("error" in result) {
@@ -110,8 +115,15 @@ export function PlayRatingPicker({
         setError(result.error);
       } else {
         setOverall(result.overall);
+        if (!quiet) setSaved({ rating: next, previous });
       }
     });
+  }
+
+  function pick(n: number) {
+    // Tapping the chosen number again keeps it; clearing needs its own link.
+    if (value === n) return;
+    change(n);
   }
 
   return (
@@ -120,10 +132,38 @@ export function PlayRatingPicker({
       {error ? (
         <FormError>{error}</FormError>
       ) : (
-        <p className="text-sm text-[var(--color-muted)]">
-          {overallLine(gameName, overall)}
-          {value != null ? " · tap your number again to clear it" : ""}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p className="text-sm text-[var(--color-muted)]">
+            {overallLine(gameName, overall)}
+          </p>
+          {saved && (
+            <p role="status" className="text-sm font-semibold text-[var(--color-teal)]">
+              {saved.rating == null
+                ? "Rating cleared."
+                : `Saved ${saved.rating} out of 10.`}
+              {saved.previous !== saved.rating && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => change(saved.previous, true)}
+                  className="ml-3 min-h-11 underline underline-offset-2"
+                >
+                  Undo
+                </button>
+              )}
+            </p>
+          )}
+          {value != null && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => change(null)}
+              className="min-h-11 text-sm font-semibold text-[var(--color-muted)] underline underline-offset-2 hover:text-[var(--color-ink)]"
+            >
+              Clear rating
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
