@@ -26,7 +26,8 @@ export type GameChampion = {
   gameId: string;
   gameName: string;
   timesPlayed: number;
-  championWins: number;
+  /** Skill of the champion(s), rounded, as shown on the game page. */
+  championSkill: number;
   champions: {
     memberId: string;
     name: string;
@@ -103,10 +104,6 @@ export async function getGroupDashboardStats(
     : allMembers.filter((m) => !m.isGuest);
 
   const gameCounts = new Map<string, { name: string; count: number }>();
-  const winsByGame = new Map<
-    string,
-    Map<string, { name: string; wins: number }>
-  >();
   const byMember = new Map<
     string,
     {
@@ -145,23 +142,12 @@ export async function getGroupDashboardStats(
     // Co-op games count as played titles but not toward wins or streaks.
     if (!isCompetitiveMode(session.outcomeMode)) continue;
 
-    if (!winsByGame.has(session.gameId)) {
-      winsByGame.set(session.gameId, new Map());
-    }
-    const gameWins = winsByGame.get(session.gameId)!;
-
     for (const player of session.players) {
       const stats = byMember.get(player.memberId);
       if (!stats) continue;
       stats.played += 1;
       if (player.isWinner) {
         stats.wins += 1;
-        const entry = gameWins.get(player.memberId) ?? {
-          name: player.memberNameSnapshot,
-          wins: 0,
-        };
-        entry.wins += 1;
-        gameWins.set(player.memberId, entry);
       }
       stats.resultsNewestFirst.push({ isWinner: player.isWinner });
 
@@ -198,24 +184,31 @@ export async function getGroupDashboardStats(
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, 8);
 
+  // Same rule as the game page: Skill within that title, not wins.
+  const oldestFirstByGame = new Map<string, typeof sessions>();
+  for (const session of [...sessions].reverse()) {
+    const list = oldestFirstByGame.get(session.gameId) ?? [];
+    list.push(session);
+    oldestFirstByGame.set(session.gameId, list);
+  }
+
   const gameChampions: GameChampion[] = mostPlayed
     .map((game) => {
-      const winners = winsByGame.get(game.gameId);
-      if (!winners || winners.size === 0) return null;
-      const ranked = [...winners.entries()].sort(
-        (a, b) => b[1].wins - a[1].wins || a[1].name.localeCompare(b[1].name),
-      );
-      const topWins = ranked[0]![1].wins;
-      const tied = ranked.filter(([, value]) => value.wins === topWins);
+      const titleSessions = oldestFirstByGame.get(game.gameId) ?? [];
+      const titleRatings = [...computeRatings(titleSessions).byMember.values()]
+        .filter((r) => memberName.has(r.memberId))
+        .map((r) => ({ ...r, name: memberName.get(r.memberId)! }));
+      const champions = pickGameChampions(titleRatings);
+      if (champions.length === 0) return null;
       return {
         gameId: game.gameId,
         gameName: game.name,
         timesPlayed: game.count,
-        championWins: topWins,
-        champions: tied.map(([memberId, value]) => ({
-          memberId,
-          name: value.name,
-          color: memberColor.get(memberId) ?? "#39ff14",
+        championSkill: Math.round(champions[0]!.rating),
+        champions: champions.map((c) => ({
+          memberId: c.memberId,
+          name: c.name,
+          color: memberColor.get(c.memberId) ?? "#39ff14",
         })),
       };
     })
@@ -442,6 +435,21 @@ export async function getPlayerStats(memberId: string) {
 /** Rated games in one title needed before a player can be its champion. */
 export const GAME_CHAMPION_MIN_GAMES = 3;
 
+/**
+ * The one rule for a game's champion: highest Skill in that title, with at
+ * least GAME_CHAMPION_MIN_GAMES games. Ties at the same rounded Skill share it.
+ */
+export function pickGameChampions<T extends { games: number; rating: number }>(
+  ratings: T[],
+): T[] {
+  const eligible = ratings
+    .filter((r) => r.games >= GAME_CHAMPION_MIN_GAMES)
+    .sort((a, b) => b.rating - a.rating);
+  if (!eligible[0]) return [];
+  const top = Math.round(eligible[0].rating);
+  return eligible.filter((r) => Math.round(r.rating) === top);
+}
+
 export async function getGameStats(groupId: string, gameId: string) {
   const sessions = await prisma.gameSession.findMany({
     where: { groupId, gameId },
@@ -502,12 +510,7 @@ export async function getGameStats(groupId: string, gameId: string) {
       name: winCounts.get(r.memberId)?.name ?? "Player",
     }))
     .sort((a, b) => b.rating - a.rating);
-  const eligible = gameRatings.filter((r) => r.games >= GAME_CHAMPION_MIN_GAMES);
-  const topRating = eligible[0] ? Math.round(eligible[0].rating) : null;
-  const ratedChampions =
-    topRating == null
-      ? []
-      : eligible.filter((r) => Math.round(r.rating) === topRating);
+  const ratedChampions = pickGameChampions(gameRatings);
 
   return {
     timesPlayed: sessions.length,
@@ -704,12 +707,29 @@ export type HeadToHeadRow = {
 export async function getHeadToHead(
   groupId: string,
   viewerMemberId: string,
-  options?: { includeGuests?: boolean; againstMemberId?: string },
+  options?: {
+    includeGuests?: boolean;
+    againstMemberId?: string;
+    from?: Date | null;
+    to?: Date | null;
+  },
 ): Promise<HeadToHeadRow[]> {
   const includeGuests = options?.includeGuests ?? false;
+  const from = options?.from ?? null;
+  const to = options?.to ?? null;
   const [sessions, members] = await Promise.all([
     prisma.gameSession.findMany({
-      where: { groupId },
+      where: {
+        groupId,
+        ...(from || to
+          ? {
+              playedAt: {
+                ...(from ? { gte: from } : {}),
+                ...(to ? { lte: to } : {}),
+              },
+            }
+          : {}),
+      },
       include: { players: true },
     }),
     prisma.member.findMany({ where: { groupId } }),
@@ -1044,6 +1064,7 @@ export type PersonalStats = {
     gameName: string;
     playedAt: Date;
     isWinner: boolean;
+    outcomeMode: string;
     groupName: string;
   }[];
 };
@@ -1154,6 +1175,7 @@ export async function getPersonalStats(
       gameName: p.session.gameNameSnapshot,
       playedAt: p.session.playedAt,
       isWinner: p.isWinner,
+      outcomeMode: p.session.outcomeMode,
       groupName:
         groupNameById.get(p.session.groupId) ??
         groupNameByMember.get(p.memberId) ??

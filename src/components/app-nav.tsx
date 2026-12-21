@@ -91,7 +91,11 @@ export function AppNav({
             )}
             <Link
               href="/settings"
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-cyan)] md:hidden"
+              aria-current={pathname.startsWith("/settings") ? "page" : undefined}
+              className={cn(
+                "inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[var(--color-cyan)] md:hidden",
+                pathname.startsWith("/settings") && "bg-[var(--color-cyan)]/15 underline underline-offset-4",
+              )}
             >
               Settings
             </Link>
@@ -125,10 +129,11 @@ export function AppNav({
                 <span
                   className={cn(
                     "flex h-7 items-center justify-center rounded-full",
-                    play
+                    // Only the current page is filled; Play is an outline until then.
+                    active
                       ? "w-12 bg-[var(--color-teal)] text-[var(--color-on-primary)]"
-                      : active
-                        ? "w-12 bg-[var(--color-teal)]/15"
+                      : play
+                        ? "w-12 border border-[var(--color-teal)]"
                         : "w-12",
                   )}
                 >

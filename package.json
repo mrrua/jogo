@@ -1,6 +1,6 @@
 {
   "name": "jogo",
-  "version": "0.21.2",
+  "version": "0.22.0",
   "private": true,
   "scripts": {
     "dev": "TZ=UTC next dev",

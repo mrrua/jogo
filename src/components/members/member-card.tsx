@@ -25,7 +25,7 @@ function Badge({
   return (
     <span
       className={cn(
-        "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+        "shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wide",
         tone === "amber" &&
           "border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 text-[var(--color-amber)]",
         tone === "teal" &&
@@ -62,7 +62,7 @@ export function MemberCard({
   const numbers = stats
     ? [
         stats.skill != null
-          ? `Skill ${Math.round(stats.skill)}${stats.provisional ? "*" : ""}`
+          ? `Skill ${Math.round(stats.skill)}${stats.provisional ? " · settling" : ""}`
           : null,
         `${stats.wins} win${stats.wins === 1 ? "" : "s"}`,
         stats.winPct != null ? `${Math.round(stats.winPct * 100)}%` : null,

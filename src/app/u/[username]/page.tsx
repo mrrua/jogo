@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { Trophy } from "@/components/ui/icons";
 import { Sparkline } from "@/components/stats/sparkline";
 import { PublicCard } from "@/components/ratings/public-card";
+import { ReportCardForm } from "@/components/ratings/report-card-form";
 import { Avatar } from "@/components/ui/avatar";
 import { ResultChip } from "@/components/players/form-dots";
 import { formatGameRating } from "@/lib/game-rating-math";
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3 text-center">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-muted)]">
+      <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-muted)]">
         {label}
       </p>
       <p className={cn("stat-number mt-1 text-3xl", accent && "text-[var(--color-teal)]")}>
@@ -80,6 +81,7 @@ export default async function PublicPlayerCardPage({ params }: Props) {
           <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
             <span className="text-[var(--color-muted)]">
               Skill over {card.skillHistory.length} games
+              {card.skill.provisional ? " · still settling" : ""}
             </span>
             <span className="text-xs tabular-nums text-[var(--color-muted)]">
               Peak <span className="font-bold text-[var(--color-ink)]">{card.skill.peak}</span>
@@ -90,7 +92,7 @@ export default async function PublicPlayerCardPage({ params }: Props) {
             height={64}
             label={`${card.name}'s skill over time, now ${card.skill.value}, peak ${card.skill.peak}`}
           />
-          <div className="mt-1 flex justify-between text-[11px] text-[var(--color-muted)]">
+          <div className="mt-1 flex justify-between text-xs text-[var(--color-muted)]">
             <span>First game</span>
             <span>Now {card.skill.value}</span>
           </div>
@@ -136,7 +138,7 @@ export default async function PublicPlayerCardPage({ params }: Props) {
             <span className="text-[var(--color-muted)]">Top rival</span>
             <span className="inline-flex items-center gap-2 font-medium tabular-nums">
               <span
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-[var(--color-on-avatar)]"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold text-[var(--color-on-avatar)]"
                 style={{ backgroundColor: card.rival.color }}
                 aria-hidden
               >
@@ -206,6 +208,7 @@ export default async function PublicPlayerCardPage({ params }: Props) {
           Start your own →
         </Link>
       </div>
+      <ReportCardForm username={card.username} />
     </PublicCard>
   );
 }

@@ -73,7 +73,7 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
       </Button>
       <FormError>{error}</FormError>
       {message && (
-        <p className="text-sm text-[var(--color-teal)]">{message}</p>
+        <p role="status" className="text-sm text-[var(--color-teal)]">{message}</p>
       )}
     </form>
   );

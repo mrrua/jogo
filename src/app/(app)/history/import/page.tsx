@@ -4,11 +4,6 @@ import { requireGroupAccess } from "@/lib/session";
 
 export const metadata = { title: "Import games" };
 
-const SAMPLE = `playedAt,game,outcomeMode,players,winners,scores,placements,teams,notes
-2026-11-28 20:15,Azul,score,Ana; Bo; Cy,Ana,Ana: 74; Bo: 61; Cy: 58,,,
-2026-11-28 21:30,Codenames,team,Ana; Bo; Cy; Di,Ana; Di,,,Ana: 1; Bo: 2; Cy: 2; Di: 1,
-2026-11-29,Pandemic,coop,Ana; Bo; Cy,Ana; Bo; Cy,,,,Cured all four`;
-
 export default async function ImportPage() {
   const { group, isOwner } = await requireGroupAccess();
 
@@ -22,8 +17,8 @@ export default async function ImportPage() {
           Import games
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
-          Bring past game nights into {group.name} from a spreadsheet. The
-          export on Reports uses the same format.
+          Bring past game nights into {group.name} from a spreadsheet. A file
+          exported from Reports uses the same columns.
         </p>
       </div>
 
@@ -35,23 +30,75 @@ export default async function ImportPage() {
         </p>
       )}
 
-      <section className="space-y-2 text-sm text-[var(--color-ink-soft)]">
-        <h2 className="font-semibold text-[var(--color-ink)]">File format</h2>
+      <section className="space-y-4 text-sm text-[var(--color-ink-soft)]">
+        <div className="space-y-2">
+          <h2 className="font-semibold text-[var(--color-ink)]">
+            Start from the example
+          </h2>
+          <p>
+            Open the example in a spreadsheet, replace its rows with your own
+            nights, and save it as a CSV file. It shows every column with real
+            values.
+          </p>
+          <a
+            href="/examples/jogo-import-example.csv"
+            download
+            className="inline-flex min-h-11 items-center font-semibold text-[var(--color-teal)]"
+          >
+            Download example file (.csv)
+          </a>
+        </div>
+
+        <div className="space-y-2">
+          <h2 className="font-semibold text-[var(--color-ink)]">Columns</h2>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <code>playedAt</code> (or <code>date</code>): when the game was
+              played, such as 2026-11-28 20:15. Required.
+            </li>
+            <li>
+              <code>game</code>: the game’s name. Required.
+            </li>
+            <li>
+              <code>players</code>: who played, separated by <code>;</code>.
+              Required. Names are matched to members of this group.
+            </li>
+            <li>
+              <code>outcomeMode</code>: how the game was decided. Leave it blank
+              for a plain winner. Use <code>score</code> for high score wins,{" "}
+              <code>low_score</code> for low score wins, <code>place</code> for
+              finishing places, <code>team</code> for teams, or{" "}
+              <code>coop</code> for everyone against the game.
+            </li>
+            <li>
+              <code>winners</code>: who won, separated by <code>;</code>. For
+              co-op games, list everyone if the group won.
+            </li>
+            <li>
+              <code>scores</code>: each player’s score, as{" "}
+              <code>Name: value</code>, separated by <code>;</code>.
+            </li>
+            <li>
+              <code>placements</code>: each player’s finishing place, as{" "}
+              <code>Name: place</code>.
+            </li>
+            <li>
+              <code>teams</code>: each player’s team number, as{" "}
+              <code>Name: team</code>.
+            </li>
+            <li>
+              <code>notes</code> and <code>highlightNote</code>: optional
+              text about the night.
+            </li>
+          </ul>
+        </div>
+
         <p>
-          Required columns: <code>playedAt</code> (or <code>date</code>),{" "}
-          <code>game</code>, <code>players</code>. Optional:{" "}
-          <code>outcomeMode</code> (winner, score, low_score, place, team, coop),{" "}
-          <code>winners</code>, <code>scores</code>, <code>placements</code>,{" "}
-          <code>teams</code>, <code>notes</code>, <code>highlightNote</code>.
+          Jogo lists each row it can’t import, with its line number and the
+          reason, such as an unreadable date or an unknown player. The other
+          rows still import. Games already logged at the same
+          minute are skipped, so you can import the same file twice safely.
         </p>
-        <p>
-          Separate names with <code>;</code> and give per-player values as{" "}
-          <code>Name: value</code>. Players are matched to members by name.
-          For co-op games, list the players as winners if the group won.
-        </p>
-        <pre className="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3 text-xs">
-          {SAMPLE}
-        </pre>
       </section>
     </div>
   );

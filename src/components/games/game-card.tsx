@@ -77,12 +77,12 @@ export function GameCard({
       </div>
 
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="truncate text-lg font-semibold">
+        <h2 className="truncate text-lg font-semibold">
           {/* The whole card opens the game; the Play button sits above it. */}
           <Link href={`/games/${game.id}`} className="after:absolute after:inset-0 after:rounded-3xl">
             {game.name}
           </Link>
-        </p>
+        </h2>
         <p className="text-sm text-[var(--color-teal)] sm:truncate">
           {/* Phones have no stats column, so the count joins this line. */}
           {played > 0 && <span className="sm:hidden">{played}&nbsp;played · </span>}
@@ -180,6 +180,7 @@ export function GameRow({
       : "—";
   return (
     <div className="relative flex h-12 items-center gap-3 px-4 text-sm hover:bg-[var(--color-tint)]">
+      <h2 className="contents">
       <Link
         href={`/games/${game.id}`}
         className="min-w-0 flex-1 truncate font-medium after:absolute after:inset-0"
@@ -189,6 +190,7 @@ export function GameRow({
           <span className="ml-2 text-xs text-[var(--color-muted)]">co-op</span>
         )}
       </Link>
+      </h2>
       <span className="w-12 shrink-0 text-right tabular-nums text-[var(--color-muted)]">
         {players}
       </span>

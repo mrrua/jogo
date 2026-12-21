@@ -97,7 +97,7 @@ export default async function GamesPage({
             </h2>
             <p className="text-sm text-[var(--color-muted)]">
               These look like the same game entered twice. Merging puts all
-              the plays under one name.
+              the games under one name.
             </p>
           </div>
           <ul className="divide-y divide-[var(--color-divider)]">

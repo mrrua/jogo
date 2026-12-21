@@ -70,7 +70,7 @@ export function ImportForm() {
 
   return (
     <div className="space-y-5">
-      <label className="block rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-panel)] p-6 text-center cursor-pointer hover:border-[var(--color-teal)]/60 transition">
+      <label className="block rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-panel)] p-6 text-center cursor-pointer hover:border-[var(--color-teal)]/60 transition focus-within:ring-2 focus-within:ring-[var(--color-teal)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--color-sand)]">
         <span className="block font-semibold">
           {fileName || "Choose a .csv file"}
         </span>

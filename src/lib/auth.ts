@@ -3,7 +3,10 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
-import { sendPasswordResetEmail } from "@/lib/email";
+import {
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "@/lib/email";
 
 async function linkMemberships(userId: string, email: string) {
   const normalized = email.trim().toLowerCase();
@@ -47,6 +50,34 @@ export const auth = betterAuth({
       });
     },
   },
+  // Soft gate: unverified accounts can still sign in, but they are not linked
+  // to invited seats until they prove they own the email address.
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60 * 24,
+    sendVerificationEmail: async ({ user, url }) => {
+      void sendVerificationEmail(user.email, url).catch((error) => {
+        console.error("[verification-email]", error);
+      });
+    },
+    afterEmailVerification: async (user) => {
+      await linkMemberships(user.id, user.email);
+    },
+  },
+  // Counts live in the database so limits hold across server instances.
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 15 * 60, max: 5 },
+      "/sign-up/email": { window: 60 * 60, max: 5 },
+      "/request-password-reset": { window: 60 * 60, max: 3 },
+      "/send-verification-email": { window: 60 * 60, max: 5 },
+    },
+  },
   trustedOrigins: [
     appUrl,
     "https://jogo.usecaravela.app",
@@ -69,13 +100,6 @@ export const auth = betterAuth({
               code: "BANNED_USER",
             });
           }
-        },
-      },
-    },
-    user: {
-      create: {
-        after: async (user) => {
-          await linkMemberships(user.id, user.email);
         },
       },
     },

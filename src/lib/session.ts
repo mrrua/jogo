@@ -30,7 +30,10 @@ export async function requireUser() {
     const next = safeNextPath((await headers()).get(PATH_HEADER));
     redirect(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }
-  await linkPendingMemberships(session.user.id, session.user.email);
+  // Only a confirmed address may claim an invited seat.
+  if (session.user.emailVerified) {
+    await linkPendingMemberships(session.user.id, session.user.email);
+  }
   return session;
 }
 
@@ -93,3 +96,17 @@ export async function requireGroupAccess() {
 }
 
 export { ACTIVE_GROUP_COOKIE };
+
+/**
+ * Groups the signed-in person belongs to, for page titles. Returns null when
+ * nobody is signed in, so titles never reveal names to strangers.
+ */
+export async function titleScope() {
+  const session = await getSession();
+  if (!session?.user) return null;
+  const memberships = await prisma.member.findMany({
+    where: { userId: session.user.id },
+    select: { groupId: true },
+  });
+  return { groupIds: memberships.map((m) => m.groupId) };
+}

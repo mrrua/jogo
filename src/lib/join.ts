@@ -71,6 +71,7 @@ export async function acceptInviteForUser(input: {
   userId: string;
   userName: string;
   userEmail: string;
+  userEmailVerified: boolean;
 }) {
   const link = await findInviteByToken(input.token);
   if (!link) {
@@ -78,12 +79,27 @@ export async function acceptInviteForUser(input: {
   }
 
   const email = input.userEmail.trim().toLowerCase();
+  // Only a confirmed address may claim a seat that was added by email.
+  const matchEmail = input.userEmailVerified && email ? email : null;
   const existing = await prisma.member.findFirst({
     where: {
       groupId: link.groupId,
-      OR: [{ userId: input.userId }, ...(email ? [{ email }] : [])],
+      OR: [{ userId: input.userId }, ...(matchEmail ? [{ email: matchEmail }] : [])],
     },
   });
+
+  if (!existing && !input.userEmailVerified && email) {
+    const seatForEmail = await prisma.member.findFirst({
+      where: { groupId: link.groupId, email, userId: null, retiredAt: null },
+      select: { id: true },
+    });
+    if (seatForEmail) {
+      return {
+        error:
+          "This group added a seat for your email. Confirm your email first (the link is in your inbox), then join again." as const,
+      };
+    }
+  }
 
   if (existing) {
     if (!existing.userId) {

@@ -12,7 +12,7 @@ export function OutcomeBadge({
 }) {
   if (mode !== "coop" && mode !== "team") return null;
   const label =
-    mode === "team" ? "Teams" : coopWon ? "Co-op · Won" : "Co-op · Lost";
+    mode === "team" ? "Teams" : coopWon ? "Co-op win" : "Co-op loss";
   return (
     <span
       className={cn(

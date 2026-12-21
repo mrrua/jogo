@@ -57,7 +57,7 @@ export default function ReleasesPage() {
         </ol>
 
         <p className="text-sm text-[var(--color-muted)]">
-          <Link href="/" className="text-[var(--color-teal)] font-medium">
+          <Link href="/" className="text-[var(--color-teal-deep)] font-medium">
             ← Back to home
           </Link>
         </p>

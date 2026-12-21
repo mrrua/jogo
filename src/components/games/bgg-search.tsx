@@ -95,6 +95,7 @@ export function BggSearch({
         id={inputId}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search BoardGameGeek"
         placeholder="Search BoardGameGeek…"
         autoFocus={autoFocus}
         autoComplete="off"

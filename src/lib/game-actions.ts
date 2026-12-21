@@ -100,7 +100,7 @@ export async function deleteGameAction(gameId: string): Promise<Result> {
   }
   const plays = await prisma.gameSession.count({ where: { gameId } });
   if (plays > 0) {
-    return { error: "This game has recorded plays. Merge it into another game instead." };
+    return { error: "This game already has recorded games. Merge it into another game instead." };
   }
   await prisma.game.delete({ where: { id: gameId } });
   revalidateGamePages();

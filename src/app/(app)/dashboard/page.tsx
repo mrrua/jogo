@@ -213,11 +213,11 @@ export default async function DashboardPage() {
             </Link>
           </div>
           {stats.mostPlayed.length === 0 ? (
-            <p className="text-[var(--color-muted)]">No plays yet.</p>
+            <p className="text-[var(--color-muted)]">No games yet.</p>
           ) : (
             <ul className="space-y-3">
               {stats.mostPlayed.map((game, index) => {
-                const { rank, isTieContinuation } = competitionRank(
+                const { rank, isTied } = competitionRank(
                   index,
                   mostPlayedScores,
                 );
@@ -230,7 +230,7 @@ export default async function DashboardPage() {
                     <div className="mb-1 flex items-center justify-between gap-3">
                       <span className="font-semibold group-hover:text-[var(--color-cyan)] transition">
                         <span className="text-[var(--color-muted)] mr-2">
-                          {rankLabel(rank, isTieContinuation)}
+                          {rankLabel(rank, isTied)}
                         </span>
                         {game.name}
                       </span>
@@ -282,8 +282,7 @@ export default async function DashboardPage() {
                       {champ.gameName}
                     </Link>
                     <p className="text-xs text-[var(--color-muted)]">
-                      {champ.timesPlayed} played · {champ.championWins} win
-                      {champ.championWins === 1 ? "" : "s"}
+                      {champ.timesPlayed} played · {champ.championSkill} skill
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-w-[55%]">

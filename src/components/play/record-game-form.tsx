@@ -101,6 +101,8 @@ type FormProps = {
     outcomeMode?: OutcomeMode;
     teams: Record<string, number>;
   };
+  /** Night to record into (yyyy-mm-dd), from an empty night's page. */
+  presetDate?: string;
   /** Where a half-entered new game is kept in this browser. */
   draftKey?: string;
   /** What this form was opened for: "new", a game, or a "Play again". */
@@ -216,6 +218,7 @@ function GameForm({
   lastOutcomeByGame = {},
   initial,
   preset,
+  presetDate,
   draftKey,
   startKey = "new",
   inBrowser,
@@ -341,11 +344,14 @@ function GameForm({
     return initial.winnerIds.length > 0 ? "won" : "lost";
   });
   const [playedAt, setPlayedAt] = useState(
-    () => draft?.playedAt ?? initial?.playedAt ?? toLocalInputValue(new Date()),
+    () =>
+      draft?.playedAt ??
+      initial?.playedAt ??
+      (presetDate ? `${presetDate}T19:00` : toLocalInputValue(new Date())),
   );
   // "Now" means when the game is saved, until someone sets a time.
-  const [playedNow, setPlayedNow] = useState(!draft && !initial);
-  const [showDate, setShowDate] = useState(false);
+  const [playedNow, setPlayedNow] = useState(!draft && !initial && !presetDate);
+  const [showDate, setShowDate] = useState(Boolean(presetDate) && !draft && !initial);
   const [showModes, setShowModes] = useState(false);
   const [showGames, setShowGames] = useState(!initial);
   const [notes, setNotes] = useState(draft?.notes ?? initial?.notes ?? "");

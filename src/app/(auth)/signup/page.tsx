@@ -40,7 +40,7 @@ export default async function SignupPage({
         <p className="mt-2 text-[var(--color-muted)] mb-8">
           {joinToken
             ? "You’ll join the group right after creating your account."
-            : "Invited by email? You’ll join that group automatically."}
+            : "Invited by email? Confirm your email after signing up and you’ll join that group."}
         </p>
         <div className="neon-panel rounded-3xl p-6">
           <AuthForm mode="signup" joinToken={joinToken} next={next} />

@@ -162,14 +162,12 @@ export function EditMemberForm({
         </div>
       </div>
 
-      <label
-        className={`flex items-start gap-2 text-sm ${
-          canBeGuest ? "" : "opacity-60"
-        }`}
-      >
+      <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
-          className="mt-0.5 rounded border-[var(--color-border)]"
+          className={`mt-0.5 rounded border-[var(--color-border)] ${
+            canBeGuest ? "" : "opacity-60"
+          }`}
           checked={canBeGuest && isGuest}
           disabled={!canBeGuest || pending}
           onChange={(e) => setIsGuest(e.target.checked)}
@@ -225,7 +223,7 @@ export function EditMemberForm({
 
       <FormError>{error}</FormError>
       {message && (
-        <p className="text-sm text-[var(--color-teal)] bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
+        <p role="status" className="text-sm text-[var(--color-teal)] bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
           {message}
         </p>
       )}

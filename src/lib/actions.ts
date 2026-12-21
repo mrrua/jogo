@@ -639,6 +639,7 @@ export async function acceptJoinInviteAction(
     userId: session.user.id,
     userName: session.user.name,
     userEmail: session.user.email,
+    userEmailVerified: session.user.emailVerified,
   });
   if (result.error) return { error: result.error };
 

@@ -1,5 +1,6 @@
 import type { Member } from "@/generated/prisma/client";
 import { AddMemberForm } from "@/components/members/add-member-form";
+import { CardReportsPanel } from "@/components/members/card-reports-panel";
 import { JoinLinkPanel } from "@/components/members/join-link-panel";
 import { MemberCard } from "@/components/members/member-card";
 import { MemberSortSelect } from "@/components/members/member-sort";
@@ -54,12 +55,22 @@ export default async function MembersPage({
   const { group, membership, isOwner } = await requireGroupAccess();
   const sort = parseMemberSort((await searchParams).sort);
 
-  const [rawMembers, activeInvite, stats] = await Promise.all([
+  const [rawMembers, activeInvite, stats, openReports] = await Promise.all([
     prisma.member.findMany({
       where: { groupId: group.id },
     }),
     isOwner ? getActiveInviteLink(group.id) : Promise.resolve(null),
     getMemberCardStats(group.id),
+    isOwner
+      ? prisma.playerCardReport.findMany({
+          where: { reviewedAt: null, member: { groupId: group.id } },
+          include: {
+            member: { select: { displayName: true, publicUsername: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        })
+      : Promise.resolve([]),
   ]);
   const favourites = new Map(
     await Promise.all(
@@ -94,6 +105,20 @@ export default async function MembersPage({
           <MemberSortSelect value={sort} />
         </div>
       </header>
+
+      {isOwner && (
+        <CardReportsPanel
+          reports={openReports.map((r) => ({
+            id: r.id,
+            memberId: r.memberId,
+            memberName: r.member.displayName,
+            username: r.member.publicUsername,
+            reason: r.reason,
+            details: r.details,
+            createdAt: r.createdAt.toISOString(),
+          }))}
+        />
+      )}
 
       <section className="space-y-4">
         <MemberList
@@ -161,7 +186,7 @@ export default async function MembersPage({
         </>
       ) : (
         <p className="text-sm text-[var(--color-muted)]">
-          Only the group owner can add or invite members.
+          Owners and co-owners can add or invite members.
         </p>
       )}
     </div>

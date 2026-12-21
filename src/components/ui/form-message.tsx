@@ -31,6 +31,8 @@ export function FormSuccess({
 }) {
   if (!children) return null;
   return (
-    <p className={cn("text-sm text-[var(--color-teal)]", className)}>{children}</p>
+    <p role="status" className={cn("text-sm text-[var(--color-teal)]", className)}>
+      {children}
+    </p>
   );
 }

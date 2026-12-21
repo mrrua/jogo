@@ -84,7 +84,7 @@ export default async function ReportsPage({
       ? getReportStats(group.id, { includeGuests, from, to })
       : Promise.resolve(null),
     tab === "group"
-      ? getHeadToHead(group.id, membership.id, { includeGuests })
+      ? getHeadToHead(group.id, membership.id, { includeGuests, from, to })
       : Promise.resolve([]),
     tab === "group"
       ? getGroupYearCalendar(group.id, year)
@@ -306,7 +306,13 @@ export default async function ReportsPage({
                             : "text-[var(--color-muted)]"
                         }`}
                       >
-                        {row.isWinner ? "Won" : "Lost"}
+                        {row.outcomeMode === "coop"
+                          ? row.isWinner
+                            ? "Co-op win"
+                            : "Co-op loss"
+                          : row.isWinner
+                            ? "Won"
+                            : "Lost"}
                       </span>
                     </Link>
                   </li>
@@ -388,7 +394,7 @@ export default async function ReportsPage({
                 Game calendar
               </h2>
               <p className="text-sm text-[var(--color-muted)]">
-                GitHub-style year view — darker means more games that night
+                GitHub-style year view — a stronger colour means more games that night
               </p>
             </div>
             <ActivityCalendar
@@ -404,14 +410,51 @@ export default async function ReportsPage({
           </section>
 
           <section className="grid gap-4 lg:grid-cols-2">
-            <PieChart
-              title="Wins by member"
-              slices={report.memberBreakdown.map((m) => ({
-                label: m.displayName,
-                value: m.wins,
-                color: m.avatarColor,
-              }))}
-            />
+            <section className="neon-panel rounded-3xl p-5">
+              <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
+                Wins and win rate
+              </h2>
+              {report.memberBreakdown.length === 0 ? (
+                <p className="text-sm text-[var(--color-muted)]">No data yet.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {report.memberBreakdown
+                    .slice()
+                    .sort((a, b) => b.wins - a.wins || b.winPct - a.winPct)
+                    .map((m) => {
+                      const maxWins = Math.max(
+                        ...report.memberBreakdown.map((x) => x.wins),
+                        1,
+                      );
+                      return (
+                        <li key={m.memberId}>
+                          <div className="mb-1 flex items-center justify-between gap-3">
+                            <span className="font-semibold truncate">
+                              {m.displayName}
+                            </span>
+                            <span className="shrink-0 text-sm tabular-nums text-[var(--color-muted)]">
+                              {m.wins} {m.wins === 1 ? "win" : "wins"} ·{" "}
+                              {formatWinPct(m.wins, m.played)}
+                            </span>
+                          </div>
+                          <div className="h-2 rounded-full bg-[var(--color-tint)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${Math.max(
+                                  m.wins === 0 ? 0 : 6,
+                                  (m.wins / maxWins) * 100,
+                                )}%`,
+                                background: m.avatarColor,
+                              }}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                </ul>
+              )}
+            </section>
             <PieChart
               title="Games played by member"
               slices={report.memberBreakdown.map((m) => ({
@@ -423,7 +466,7 @@ export default async function ReportsPage({
           </section>
 
           <PieChart
-            title="Plays by game"
+            title="Games by title"
             slices={report.gameBreakdown.map((g) => ({
               label: g.name,
               value: g.count,
@@ -497,6 +540,11 @@ export default async function ReportsPage({
           <section>
             <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4 text-[var(--color-cyan)]">
               Head-to-head vs you
+              {from || to ? null : (
+                <span className="ml-2 align-middle text-sm font-normal text-[var(--color-muted)]">
+                  All time
+                </span>
+              )}
             </h2>
             {headToHead.length === 0 ? (
               <p className="text-[var(--color-muted)]">
