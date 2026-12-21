@@ -146,7 +146,7 @@ export default async function SettingsPage() {
                     {active ? (
                       <Link
                         href="/members"
-                        className="inline-flex h-9 items-center rounded-xl border border-[var(--color-border)] px-3 text-sm font-semibold text-[var(--color-teal)]"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border)] px-3 text-sm font-semibold text-[var(--color-teal)]"
                       >
                         Members
                       </Link>
@@ -163,7 +163,7 @@ export default async function SettingsPage() {
                 </div>
                 {owns && (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
                       Rename group
                     </summary>
                     <RenameGroupForm
@@ -174,7 +174,7 @@ export default async function SettingsPage() {
                 )}
                 {active && primary && (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
                       Transfer ownership
                     </summary>
                     <div className="mt-3">

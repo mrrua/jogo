@@ -43,6 +43,8 @@ export function EditMemberForm({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  /** Set after a change that the user can take straight back (Undo). */
+  const [undoable, setUndoable] = useState<"retire" | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [name, setName] = useState(member.displayName);
   const [email, setEmail] = useState(member.email ?? "");
@@ -62,6 +64,7 @@ export function EditMemberForm({
     setPending(true);
     setError(null);
     setMessage(null);
+    setUndoable(null);
     const result = await attempt(change);
     setPending(false);
     if (result.error) {
@@ -86,8 +89,11 @@ export function EditMemberForm({
     await run(() => updateMemberAction(formData), "Saved.");
   }
 
-  const onRetire = () =>
-    run(() => retireMemberAction(member.id), "Retired from play.");
+  async function onRetire() {
+    if (await run(() => retireMemberAction(member.id), "Retired from play.")) {
+      setUndoable("retire");
+    }
+  }
 
   const onUnretire = () =>
     run(() => unretireMemberAction(member.id), "Back in the roster.");
@@ -107,11 +113,42 @@ export function EditMemberForm({
     router.refresh();
   }
 
-  const onPromote = () =>
-    run(() => setMemberRoleAction(member.id, "owner"), "Promoted to co-owner.");
+  async function onPromote() {
+    if (
+      !(await confirm(
+        "Co-owners can manage members and edit or delete any game result. You can remove co-owner status later from this page.",
+        {
+          title: `Make ${member.displayName} a co-owner?`,
+          confirmLabel: "Make co-owner",
+        },
+      ))
+    ) {
+      return;
+    }
+    await run(
+      () => setMemberRoleAction(member.id, "owner"),
+      "Promoted to co-owner.",
+    );
+  }
 
-  const onDemote = () =>
-    run(() => setMemberRoleAction(member.id, "member"), "Moved back to member.");
+  async function onDemote() {
+    if (
+      !(await confirm(
+        "They go back to member: they can record games and edit or delete their own results for 15 minutes.",
+        {
+          title: `Remove co-owner status from ${member.displayName}?`,
+          confirmLabel: "Remove co-owner",
+          danger: true,
+        },
+      ))
+    ) {
+      return;
+    }
+    await run(
+      () => setMemberRoleAction(member.id, "member"),
+      "Moved back to member.",
+    );
+  }
 
   return (
     <form onSubmit={onSave} className="space-y-4">
@@ -225,6 +262,16 @@ export function EditMemberForm({
       {message && (
         <p role="status" className="text-sm text-[var(--color-teal)] bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
           {message}
+          {undoable === "retire" && (
+            <button
+              type="button"
+              onClick={onUnretire}
+              disabled={pending}
+              className="ml-3 min-h-11 font-semibold underline underline-offset-2"
+            >
+              Undo
+            </button>
+          )}
         </p>
       )}
 
@@ -232,26 +279,6 @@ export function EditMemberForm({
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save changes"}
         </Button>
-        {isRegularMember &&
-          (retired ? (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={pending}
-              onClick={onUnretire}
-            >
-              Unretire
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={pending}
-              onClick={onRetire}
-            >
-              Retire
-            </Button>
-          ))}
         {isRegularMember && gamesPlayed === 0 && (
           <Button
             type="button"
@@ -263,6 +290,27 @@ export function EditMemberForm({
           </Button>
         )}
       </div>
+
+      {isRegularMember && (
+        <div className="rounded-xl border border-[var(--color-border)] p-3 space-y-2">
+          <p className="text-sm font-medium">
+            {retired ? "Retired" : "Retire"}
+          </p>
+          <p className="text-sm text-[var(--color-muted)]">
+            {retired
+              ? "They aren’t picked for new games. Unretire to bring them back."
+              : "They stop being picked for new games. Their past results stay."}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending}
+            onClick={retired ? onUnretire : onRetire}
+          >
+            {retired ? "Unretire" : "Retire"}
+          </Button>
+        </div>
+      )}
 
       {isCoOwner && (
         <p className="text-xs text-[var(--color-muted)]">

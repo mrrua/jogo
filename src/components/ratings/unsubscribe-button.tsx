@@ -19,7 +19,7 @@ export function UnsubscribeRatingsButton({
 
   if (done) {
     return (
-      <p className="text-[var(--color-teal)]">
+      <p role="status" className="text-[var(--color-teal)]">
         Done. No more rating emails. You can turn them back on in Settings.
       </p>
     );

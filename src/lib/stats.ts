@@ -11,6 +11,8 @@ import {
 } from "@/lib/ratings";
 
 const MIN_GAMES_FOR_WIN_PCT = 3;
+/** A streak needs at least two wins in a row; one win isn't a streak. */
+export const MIN_STREAK = 2;
 
 export type MemberStats = {
   memberId: string;
@@ -233,7 +235,7 @@ export async function getGroupDashboardStats(
     .map(([key, results]) => {
       const [memberId, gameId] = key.split("::");
       const streak = computeCurrentStreak(results);
-      if (streak <= 0 || !memberId || !gameId) return null;
+      if (streak < MIN_STREAK || !memberId || !gameId) return null;
       return {
         memberId,
         displayName: memberName.get(memberId) ?? "Player",
@@ -254,7 +256,7 @@ export async function getGroupDashboardStats(
 
   const hotStreak =
     [...memberStats]
-      .filter((m) => m.currentStreak > 0)
+      .filter((m) => m.currentStreak >= MIN_STREAK)
       .sort((a, b) => b.currentStreak - a.currentStreak)[0] ?? null;
 
   const recentSessions = sessions.slice(0, 8).map((session) => ({

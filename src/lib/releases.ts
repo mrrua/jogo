@@ -10,6 +10,25 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.23.0",
+    date: "2026-12-21",
+    title: "Home is one page, and rankings live in Reports",
+    highlights: [
+      "Home opens with the latest nights, then standings, then who owns each game. The rest of the rankings are in Reports.",
+      "Reports shows games played and games by title as sorted bars, so close numbers are easy to compare.",
+      "Current game streaks need two or more wins in a row. A single win isn’t a streak.",
+      "The page is called Home everywhere, and game results say “game”, not “session”.",
+      "Fixed a stray “$” before win counts on game pages, and “1 game” and “1 win” read in the singular.",
+      "Owners edit a player from an Edit button, so their stats come first on a phone.",
+      "Making someone a co-owner or removing co-owner status asks first and says what changes.",
+      "Retire sits in its own section, away from Save, and an Undo appears straight after retiring.",
+      "Ownership transfer is labelled, and the confirmation says what changes and who can reverse it.",
+      "Tapping a rating saves it and says “Saved”, with Undo. Clearing a rating is a separate “Clear rating” link.",
+      "Small buttons, fold-out headings and the colour picker have larger tap areas on phones.",
+      "Verification and reset emails are more reliable when mail settings have quotes around them.",
+    ],
+  },
+  {
     version: "0.22.0",
     date: "2026-12-20",
     title: "Safer sign-in, clearer everywhere",

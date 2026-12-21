@@ -22,7 +22,7 @@ export default function ReleasesPage() {
             Releases
           </h1>
           <p className="mt-2 text-[var(--color-muted)]">
-            Follow along with what shipped — from the first MVP through today.
+            Follow along with what shipped — from the start through today.
           </p>
         </header>
 

@@ -1,29 +1,23 @@
 import Link from "next/link";
 import { format } from "date-fns";
-import {
-  GameStreakLeaderboard,
-  Leaderboard,
-} from "@/components/stats/leaderboard";
+import { Leaderboard } from "@/components/stats/leaderboard";
 import { cookies } from "next/headers";
 import { GuestStatsToggle } from "@/components/stats/guest-toggle";
 import { OutcomeBadge } from "@/components/history/outcome-badge";
-import {
-  BestTeams,
-  CoopRecord,
-  RatingLeaderboard,
-} from "@/components/stats/team-stats";
 import { Avatar } from "@/components/ui/avatar";
 import { getRecentGroupAchievements } from "@/lib/achievements";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
-import { competitionRank, rankLabel } from "@/lib/ranking";
 import { requireGroupAccess } from "@/lib/session";
-import { getGroupDashboardStats, MIN_GAMES_FOR_WIN_PCT } from "@/lib/stats";
-import { formatWinPct } from "@/lib/utils";
+import { getGroupDashboardStats } from "@/lib/stats";
 import { ResultFaces } from "@/components/ui/winner-faces";
 import { teamLabel } from "@/lib/outcome";
 
-export const metadata = { title: "Dashboard" };
+export const metadata = { title: "Home" };
 
+/**
+ * Home answers three things: what happened last night, who is ahead, and who
+ * owns each game. Full rankings, streaks and team stats live in Reports.
+ */
 export default async function DashboardPage() {
   const { group } = await requireGroupAccess();
   const includeGuests = parseIncludeGuests(
@@ -33,18 +27,9 @@ export default async function DashboardPage() {
     getGroupDashboardStats(group.id, { includeGuests }),
     getRecentGroupAchievements(group.id, 6),
   ]);
-  const maxPlayed = stats.mostPlayed[0]?.count ?? 1;
   const hot = stats.hotStreak;
-  const mostPlayedScores = stats.mostPlayed.map((g) => g.count);
-  const people = new Map(
-    stats.memberStats.map((m) => [
-      m.memberId,
-      { name: m.displayName, color: m.avatarColor },
-    ]),
-  );
-  const visibleRatings = stats.ratings.filter((r) => people.has(r.memberId));
-  const hasTeamOrCoop =
-    stats.teamCoop.teamGames > 0 || stats.teamCoop.coop.played > 0;
+  const lastNights = stats.recentSessions.slice(0, 3);
+  const topWins = stats.leaderboards.mostWins.slice(0, 5);
 
   return (
     <div className="space-y-10">
@@ -54,7 +39,7 @@ export default async function DashboardPage() {
             {group.name} · Game Night
           </p>
           <h1 className="font-[family-name:var(--font-display)] text-4xl sm:text-5xl tracking-tight neon-text">
-            Scoreboard
+            Home
           </h1>
           <p className="mt-2 text-[var(--color-ink-soft)]">
             {stats.totalGames === 0
@@ -160,98 +145,87 @@ export default async function DashboardPage() {
             </div>
           ) : (
             <p className="mt-3 text-[var(--color-muted)]">
-              Record a few games to light this up.
+              Two wins in a row light this up.
             </p>
           )}
         </div>
       </section>
 
-      {achievements.length > 0 && (
-        <section>
-          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
-            Recent achievements
+      <section>
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
+            Last nights
           </h2>
-          <ul className="flex gap-3 overflow-x-auto pb-2">
-            {achievements.map((a) => (
-              <li key={a.id} className="shrink-0">
+          <Link
+            href="/history"
+            className="text-sm font-semibold text-[var(--color-teal)]"
+          >
+            Full history →
+          </Link>
+        </div>
+        {lastNights.length === 0 ? (
+          <p className="text-[var(--color-muted)]">
+            Your first win is waiting to be recorded.
+          </p>
+        ) : (
+          <ul className="neon-panel rounded-3xl overflow-hidden divide-y divide-[var(--color-divider)]">
+            {lastNights.map((session) => (
+              <li key={session.id}>
                 <Link
-                  href={`/players/${a.memberId}`}
-                  className="flex items-center gap-3 rounded-2xl neon-panel px-4 py-3 hover:border-[var(--color-amber)]/50 transition"
+                  href={`/history/${session.id}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)] transition"
                 >
-                  <Avatar name={a.memberName} color={a.memberColor} size="sm" />
-                  <div>
-                    <p className="font-semibold text-[var(--color-amber)]">
-                      {a.rule?.title ?? a.ruleId}
+                  <div className="min-w-0">
+                    <p className="font-semibold flex items-center gap-2">
+                      <span className="truncate">{session.gameName}</span>
+                      <OutcomeBadge
+                        mode={session.outcomeMode}
+                        coopWon={session.coopWon}
+                      />
                     </p>
-                    <p className="text-xs text-[var(--color-muted)]">
-                      {a.memberName} · {format(a.unlockedAt, "MMM d")}
+                    <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+                      <span className="truncate">
+                        {format(session.playedAt, "MMM d · h:mm a")}
+                      </span>
+                      {session.outcomeMode !== "coop" && (
+                        <ResultFaces
+                          mode={session.outcomeMode}
+                          winners={session.winners}
+                          teamLabel={
+                            session.winningTeam != null
+                              ? teamLabel(session.winningTeam)
+                              : null
+                          }
+                        />
+                      )}
                     </p>
                   </div>
+                  <span className="text-[var(--color-teal)] text-lg font-bold">
+                    →
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="neon-panel rounded-3xl p-5">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <div>
-              <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-cyan)]">
-                Most played games
-              </h2>
-              <p className="text-sm text-[var(--color-muted)]">
-                What hits the table most often
-              </p>
-            </div>
-            <Link
-              href="/games"
-              className="text-sm font-semibold text-[var(--color-teal)]"
-            >
-              Catalog →
-            </Link>
-          </div>
-          {stats.mostPlayed.length === 0 ? (
-            <p className="text-[var(--color-muted)]">No games yet.</p>
-          ) : (
-            <ul className="space-y-3">
-              {stats.mostPlayed.map((game, index) => {
-                const { rank, isTied } = competitionRank(
-                  index,
-                  mostPlayedScores,
-                );
-                return (
-                <li key={game.gameId}>
-                  <Link
-                    href={`/games/${game.gameId}`}
-                    className="block group"
-                  >
-                    <div className="mb-1 flex items-center justify-between gap-3">
-                      <span className="font-semibold group-hover:text-[var(--color-cyan)] transition">
-                        <span className="text-[var(--color-muted)] mr-2">
-                          {rankLabel(rank, isTied)}
-                        </span>
-                        {game.name}
-                      </span>
-                      <span className="text-sm font-bold tabular-nums text-[var(--color-cyan)]">
-                        {game.count}×
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-[var(--color-tint)] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[var(--color-cyan)] to-[var(--color-teal)]"
-                        style={{
-                          width: `${Math.max(8, (game.count / maxPlayed) * 100)}%`,
-                        }}
-                      />
-                    </div>
-                  </Link>
-                </li>
-              );
-              })}
-            </ul>
-          )}
+      <section className="grid gap-4 lg:grid-cols-2 items-start">
+        <div className="space-y-3">
+          <Leaderboard
+            title="Standings"
+            subtitle="All-time wins. Every ranking is in Reports."
+            rows={topWins}
+            metric="wins"
+            accent="lime"
+            useCompetitionRanks
+          />
+          <Link
+            href="/reports"
+            className="block text-right text-sm font-semibold text-[var(--color-teal)]"
+          >
+            All rankings in Reports →
+          </Link>
         </div>
 
         <div className="neon-panel rounded-3xl p-5">
@@ -306,137 +280,31 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <RatingLeaderboard rows={visibleRatings} limit={5} />
-        <Leaderboard
-          title="All-time wins"
-          rows={stats.leaderboards.mostWins}
-          metric="wins"
-          accent="lime"
-          useCompetitionRanks
-        />
-        <Leaderboard
-          title="Win percentage"
-          subtitle={`Min ${MIN_GAMES_FOR_WIN_PCT} games — no flukes`}
-          rows={stats.leaderboards.highestWinPct}
-          metric="winPct"
-          accent="cyan"
-          useCompetitionRanks
-        />
-        <Leaderboard
-          title="Most games played"
-          rows={stats.leaderboards.mostPlayedMembers}
-          metric="played"
-          accent="pink"
-          useCompetitionRanks
-        />
-        <GameStreakLeaderboard
-          title="Current game streaks"
-          subtitle="Consecutive wins in a single game"
-          rows={stats.leaderboards.currentGameStreaks}
-        />
-      </section>
-
-      {hasTeamOrCoop && (
-        <section className="grid gap-4 lg:grid-cols-2">
-          <BestTeams stats={stats.teamCoop} people={people} limit={3} />
-          <CoopRecord stats={stats.teamCoop} />
-        </section>
-      )}
-
-      <section>
-        <div className="mb-4 flex items-end justify-between gap-3">
-          <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
-            Recent nights
+      {achievements.length > 0 && (
+        <section>
+          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
+            Recent achievements
           </h2>
-          <Link
-            href="/history"
-            className="text-sm font-semibold text-[var(--color-teal)]"
-          >
-            Full history →
-          </Link>
-        </div>
-        {stats.recentSessions.length === 0 ? (
-          <p className="text-[var(--color-muted)]">
-            Your first win is waiting to be recorded.
-          </p>
-        ) : (
-          <ul className="neon-panel rounded-3xl overflow-hidden divide-y divide-[var(--color-divider)]">
-            {stats.recentSessions.map((session) => (
-              <li key={session.id}>
+          <ul className="flex gap-3 overflow-x-auto pb-2">
+            {achievements.map((a) => (
+              <li key={a.id} className="shrink-0">
                 <Link
-                  href={`/history/${session.id}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)] transition"
+                  href={`/players/${a.memberId}`}
+                  className="flex items-center gap-3 rounded-2xl neon-panel px-4 py-3 hover:border-[var(--color-amber)]/50 transition"
                 >
-                  <div className="min-w-0">
-                    <p className="font-semibold flex items-center gap-2">
-                      <span className="truncate">{session.gameName}</span>
-                      <OutcomeBadge
-                        mode={session.outcomeMode}
-                        coopWon={session.coopWon}
-                      />
+                  <Avatar name={a.memberName} color={a.memberColor} size="sm" />
+                  <div>
+                    <p className="font-semibold text-[var(--color-amber)]">
+                      {a.rule?.title ?? a.ruleId}
                     </p>
-                    <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-                      <span className="truncate">
-                        {format(session.playedAt, "MMM d · h:mm a")}
-                      </span>
-                      {session.outcomeMode !== "coop" && (
-                        <ResultFaces
-                          mode={session.outcomeMode}
-                          winners={session.winners}
-                          teamLabel={
-                            session.winningTeam != null
-                              ? teamLabel(session.winningTeam)
-                              : null
-                          }
-                        />
-                      )}
+                    <p className="text-xs text-[var(--color-muted)]">
+                      {a.memberName} · {format(a.unlockedAt, "MMM d")}
                     </p>
                   </div>
-                  <span className="text-[var(--color-teal)] text-lg font-bold">
-                    →
-                  </span>
                 </Link>
               </li>
             ))}
           </ul>
-        )}
-      </section>
-
-      {stats.memberStats.some((m) => m.played > 0) && (
-        <section>
-          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4 text-[var(--color-cyan)]">
-            Rivals
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {stats.memberStats
-              .filter((m) => m.played > 0)
-              .sort((a, b) => b.wins - a.wins)
-              .map((member) => (
-                <Link
-                  key={member.memberId}
-                  href={`/players/${member.memberId}`}
-                  className="flex items-center gap-3 rounded-2xl neon-panel p-4 hover:border-[var(--color-teal)]/50 transition"
-                >
-                  <Avatar
-                    name={member.displayName}
-                    color={member.avatarColor}
-                  />
-                  <div className="min-w-0">
-                    <p className="font-semibold truncate">
-                      {member.displayName}
-                    </p>
-                    <p className="text-sm text-[var(--color-muted)]">
-                      <span className="text-[var(--color-teal)] font-bold">
-                        {member.wins}W
-                      </span>{" "}
-                      · {formatWinPct(member.wins, member.played)} ·{" "}
-                      {member.played} played
-                    </p>
-                  </div>
-                </Link>
-              ))}
-          </div>
         </section>
       )}
     </div>

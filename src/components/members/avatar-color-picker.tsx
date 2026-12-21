@@ -20,7 +20,7 @@ export function AvatarColorPicker({
             aria-label={`${AVATAR_COLOR_NAMES[index]} avatar`}
             aria-pressed={selected}
             onClick={() => onChange(c)}
-            className={`h-9 w-9 rounded-full transition-transform ${
+            className={`h-11 w-11 rounded-full transition-transform ${
               selected
                 ? "scale-110 ring-2 ring-[var(--color-ink)] ring-offset-2 ring-offset-[var(--color-panel)] shadow-[var(--glow-lime)]"
                 : "ring-1 ring-[var(--color-field-border)] hover:scale-105"

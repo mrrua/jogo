@@ -347,7 +347,7 @@ export default async function GameDetailPage({
                       <p className="text-sm text-[var(--color-muted)]">
                         {stats.isCoopOnly
                           ? `${row.played} co-op game${row.played === 1 ? "" : "s"}`
-                          : `$${row.wins} ${row.wins === 1 ? "win" : "wins"} · ${formatWinPct(row.wins, row.played)}`}
+                          : `${row.wins} ${row.wins === 1 ? "win" : "wins"} · ${formatWinPct(row.wins, row.played)}`}
                         {row.avgScore != null
                           ? ` · avg ${row.avgScore.toFixed(1)}`
                           : ""}
@@ -369,7 +369,7 @@ export default async function GameDetailPage({
           Recent games
         </h2>
         {stats.recent.length === 0 ? (
-          <p className="text-[var(--color-muted)]">No sessions yet.</p>
+          <p className="text-[var(--color-muted)]">No games yet.</p>
         ) : (
           <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
             {stats.recent.map((session) => {

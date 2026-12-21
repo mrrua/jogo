@@ -127,7 +127,7 @@ export default async function GamesPage({
       )}
 
       <details className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 group">
-        <summary className="cursor-pointer font-medium list-none flex items-center justify-between">
+        <summary className="cursor-pointer font-medium list-none flex min-h-11 items-center justify-between">
           Add a game
           <span className="text-[var(--color-muted)] group-open:rotate-45 transition">
             +

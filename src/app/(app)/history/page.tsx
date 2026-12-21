@@ -228,7 +228,7 @@ export default async function HistoryPage({
 
       {total > 0 && (
         <>
-          <p className="text-sm text-[var(--color-muted)]">
+          <p role="status" className="text-sm text-[var(--color-muted)]">
             {total} game{total === 1 ? "" : "s"}
             {pageCount > 1 ? ` · page ${page} of ${pageCount}` : ""}
           </p>

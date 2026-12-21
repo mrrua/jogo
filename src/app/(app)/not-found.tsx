@@ -14,7 +14,7 @@ export default function AppNotFound() {
       </p>
       <div className="flex justify-center gap-4 text-sm font-semibold">
         <Link href="/dashboard" className="text-[var(--color-teal)]">
-          Scoreboard
+          Home
         </Link>
         <Link href="/history" className="text-[var(--color-teal)]">
           History
