@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 
-/** A sample scoreboard so visitors see what a group gets. Not real data. */
+/** A sample standings table so visitors see what a group gets. */
 function ExampleScoreboard() {
   const rows = [
     { name: "Ana", color: "#39ff14", wins: 14, skill: 1148 },
@@ -13,33 +13,44 @@ function ExampleScoreboard() {
     { name: "Cy", color: "#2de2e6", wins: 7, skill: 1041 },
   ];
   return (
-    <figure className="neon-panel rounded-3xl p-5 max-w-md animate-float-in [animation-delay:200ms]">
-      <figcaption className="mb-4 flex items-baseline justify-between gap-3 text-sm">
-        <span className="font-semibold text-[var(--color-ink)]">Friday Night Crew</span>
-        <span className="text-[var(--color-muted)]">Example, not real data</span>
+    <figure
+      aria-label="Sample standings for the Friday Night Crew group"
+      className="neon-panel rounded-3xl p-5 max-w-md animate-float-in [animation-delay:200ms]"
+    >
+      <figcaption className="mb-4 font-[family-name:var(--font-display)] text-xl text-[var(--color-ink)]">
+        Friday Night Crew
       </figcaption>
-      <ol className="space-y-3">
-        {rows.map((row, index) => (
-          <li key={row.name} className="flex items-center gap-3">
-            <span className="w-6 text-sm tabular-nums text-[var(--color-muted)]">#{index + 1}</span>
-            <span
-              aria-hidden
-              className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-[#050514]"
-              style={{ backgroundColor: row.color }}
-            >
-              {row.name.slice(0, 1)}
-            </span>
-            <span className="flex-1 font-semibold text-[var(--color-ink)]">{row.name}</span>
-            <span className="text-sm tabular-nums text-[var(--color-muted)]">{row.wins} wins</span>
-            <span className="w-16 text-right font-[family-name:var(--font-display)] text-lg tabular-nums text-[var(--color-teal)]">
-              {row.skill}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-4 border-t border-[var(--color-divider)] pt-3 text-sm text-[var(--color-ink-soft)]">
-        Champion of <strong className="text-[var(--color-ink)]">Azul</strong>: Ana, Skill 1148 over 9 games.
-      </p>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
+            <th scope="col" className="pb-2 font-semibold">Player</th>
+            <th scope="col" className="pb-2 text-right font-semibold">Wins</th>
+            <th scope="col" className="pb-2 text-right font-semibold">Skill</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[var(--color-divider)]">
+          {rows.map((row) => (
+            <tr key={row.name}>
+              <th scope="row" className="py-3 pr-2 text-left font-normal">
+                <span className="flex items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-[#050514]"
+                    style={{ backgroundColor: row.color }}
+                  >
+                    {row.name.slice(0, 1)}
+                  </span>
+                  <span className="font-semibold text-[var(--color-ink)]">{row.name}</span>
+                </span>
+              </th>
+              <td className="py-3 text-right tabular-nums text-[var(--color-ink)]">{row.wins}</td>
+              <td className="py-3 text-right font-[family-name:var(--font-display)] text-lg tabular-nums text-[var(--color-teal)]">
+                {row.skill.toLocaleString("en-GB")}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </figure>
   );
 }
