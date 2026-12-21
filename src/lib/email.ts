@@ -5,15 +5,34 @@ type SendEmailInput = {
   text?: string;
 };
 
+/**
+ * Env values can arrive wrapped in quotes (e.g. `KEY="abc"` in an env file that
+ * a container runtime doesn't unquote). Trim whitespace and matching quotes so
+ * the Brevo key and sender are never sent with literal quote characters.
+ */
+function cleanEnv(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  let cleaned = value.trim();
+  if (cleaned.length >= 2 && /^(["'])[\s\S]*\1$/.test(cleaned)) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned || undefined;
+}
+
+function getBrevoKey(): string | undefined {
+  return cleanEnv(process.env.BREVO_API_KEY);
+}
+
 function getSender(): { name?: string; email: string } | null {
-  if (process.env.MAIL_FROM_EMAIL) {
+  const mailFrom = cleanEnv(process.env.MAIL_FROM_EMAIL);
+  if (mailFrom) {
     return {
-      email: process.env.MAIL_FROM_EMAIL.trim(),
-      name: process.env.MAIL_FROM_NAME?.trim() || undefined,
+      email: mailFrom,
+      name: cleanEnv(process.env.MAIL_FROM_NAME),
     };
   }
 
-  const fromRaw = process.env.EMAIL_FROM;
+  const fromRaw = cleanEnv(process.env.EMAIL_FROM);
   if (!fromRaw) return null;
 
   const match = fromRaw.match(/^(.*)<([^>]+)>$/);
@@ -27,16 +46,18 @@ function getSender(): { name?: string; email: string } | null {
 }
 
 export function isEmailConfigured() {
-  return Boolean(process.env.BREVO_API_KEY && getSender());
+  return Boolean(getBrevoKey() && getSender());
 }
 
 export async function sendEmail({ to, subject, html, text }: SendEmailInput) {
-  const apiKey = process.env.BREVO_API_KEY;
+  const apiKey = getBrevoKey();
   const sender = getSender();
 
   if (!apiKey || !sender) {
-    console.warn(
-      "[email] Brevo not fully configured — skipping send:",
+    // An error, not a warning: without Brevo settings no confirmation or reset
+    // email goes out, so this needs to stand out in the server logs.
+    console.error(
+      "[email] Brevo not configured (set BREVO_API_KEY and MAIL_FROM_EMAIL) — skipped:",
       subject,
       "→",
       to,
