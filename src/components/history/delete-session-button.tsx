@@ -36,7 +36,7 @@ export function DeleteSessionButton({
     <div className="space-y-2">
       {confirmDialog}
       <Button type="button" variant="danger" disabled={pending} onClick={onDelete}>
-        {pending ? "Deleting…" : "Delete session"}
+        {pending ? "Deleting…" : "Delete game"}
       </Button>
       <FormError>{error}</FormError>
     </div>

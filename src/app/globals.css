@@ -11,7 +11,8 @@
 [data-theme="neon"] {
   --color-divider: rgba(255, 255, 255, 0.06);
   --color-tint: rgba(255, 255, 255, 0.05);
-  --color-field-border: var(--color-border);
+  /* 5.3:1 on the field, so the edge is visible. */
+  --color-field-border: #2f9e44;
   --color-teal: #39ff14;
   --color-teal-deep: #22c55e;
   --color-amber: #ff2bd6;
@@ -96,7 +97,8 @@
 [data-theme="dark"] {
   --color-divider: rgba(148, 163, 184, 0.14);
   --color-tint: rgba(255, 255, 255, 0.05);
-  --color-field-border: rgba(148, 163, 184, 0.45);
+  /* 3.7:1 on the field. */
+  --color-field-border: #64748b;
   --color-teal: #2dd4bf;
   --color-teal-deep: #14b8a6;
   --color-amber: #fb923c;
@@ -140,6 +142,11 @@
 
 /* In the home-screen app (iOS standalone) the page rubber-bands past its ends
    and drags the fixed bottom nav with it. Stop the bounce on the page itself. */
+/* Some browsers fade placeholder text; keep it at the theme's muted colour. */
+::placeholder {
+  opacity: 1;
+}
+
 html,
 body {
   overscroll-behavior-y: none;

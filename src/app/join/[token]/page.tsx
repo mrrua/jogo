@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JoinGroupButton } from "@/components/members/join-group-button";
+import { SignOutButton } from "@/components/sign-out-button";
+import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { findInviteByToken, setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
 
@@ -76,7 +78,23 @@ export default async function JoinGroupPage({
               see shared history and record results.
             </p>
           </div>
+          {session.user.emailVerified ? null : (
+            <VerifyEmailBanner email={session.user.email} />
+          )}
           <JoinGroupButton token={token} groupName={invite.group.name} />
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
+            <Link
+              href="/dashboard"
+              className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-[var(--color-teal)]"
+            >
+              Not now
+            </Link>
+            <SignOutButton
+              label="Use a different account"
+              href={loginHref}
+              variant="secondary"
+            />
+          </div>
         </div>
       </main>
     );

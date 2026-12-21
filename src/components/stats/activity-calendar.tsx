@@ -2,6 +2,7 @@ import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import type { CalendarDay } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
+import { ScrollToLatest } from "@/components/stats/scroll-to-latest";
 
 const MONTH_LABELS = [
   "Jan",
@@ -84,7 +85,7 @@ export function ActivityCalendar({
         ))}
       </div>
 
-      <div className="overflow-x-auto pb-1">
+      <ScrollToLatest>
         <div className="w-max">
           <div
             className="grid gap-1 mb-1 pl-6"
@@ -95,7 +96,7 @@ export function ActivityCalendar({
             {monthAtWeek.map((label, i) => (
               <div
                 key={i}
-                className="text-[10px] text-[var(--color-muted)] h-4 overflow-visible whitespace-nowrap"
+                className="text-xs text-[var(--color-muted)] h-4 overflow-visible whitespace-nowrap"
               >
                 {label ?? ""}
               </div>
@@ -103,7 +104,7 @@ export function ActivityCalendar({
           </div>
 
           <div className="flex gap-1">
-            <div className="flex flex-col gap-1 text-[10px] text-[var(--color-muted)] pr-1 w-5">
+            <div className="flex flex-col gap-1 text-xs text-[var(--color-muted)] pr-1 w-5">
               <span className="h-3 leading-3" />
               <span className="h-3 leading-3">M</span>
               <span className="h-3 leading-3" />
@@ -144,6 +145,7 @@ export function ActivityCalendar({
                       key={day.dateKey}
                       href={`/nights/${day.dateKey}`}
                       title={title}
+                      data-game-day
                       className={className}
                       style={style}
                     />
@@ -162,7 +164,7 @@ export function ActivityCalendar({
             </div>
           </div>
         </div>
-      </div>
+      </ScrollToLatest>
 
       <div className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
         <span>Less</span>

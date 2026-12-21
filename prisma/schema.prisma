@@ -79,6 +79,16 @@ model Verification {
   @@map("verification")
 }
 
+// Request counts for Better Auth's rate limiter, shared by every server instance.
+model RateLimit {
+  id          String @id @default(cuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rate_limit")
+}
+
 // ─── Jogo domain ───────────────────────────────────────────────
 
 /// A game night group. Table keeps its original name.
@@ -146,11 +156,30 @@ model Member {
   sessionPlayers GameSessionPlayer[]
   achievements   AchievementUnlock[]
   gameRatings    GameRating[]
+  cardReports    PlayerCardReport[]
 
   @@unique([groupId, email])
   @@index([userId])
   @@index([groupId])
   @@map("family_member")
+}
+
+/// A report on a public player card, sent by anyone who can see it. Owners
+/// review them; reporter is kept as a salted hash, never the address.
+model PlayerCardReport {
+  id           String    @id @default(cuid())
+  memberId     String
+  reason       String    @db.VarChar(40)
+  details      String?   @db.VarChar(500)
+  reporterHash String    @db.VarChar(64)
+  createdAt    DateTime  @default(now())
+  reviewedAt   DateTime?
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+  @@index([reviewedAt])
+  @@map("player_card_report")
 }
 
 model Game {

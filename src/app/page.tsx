@@ -5,6 +5,45 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 
+/** A sample scoreboard so visitors see what a group gets. Not real data. */
+function ExampleScoreboard() {
+  const rows = [
+    { name: "Ana", color: "#39ff14", wins: 14, skill: 1148 },
+    { name: "Bo", color: "#ff2bd6", wins: 11, skill: 1093 },
+    { name: "Cy", color: "#2de2e6", wins: 7, skill: 1041 },
+  ];
+  return (
+    <figure className="neon-panel rounded-3xl p-5 max-w-md animate-float-in [animation-delay:200ms]">
+      <figcaption className="mb-4 flex items-baseline justify-between gap-3 text-sm">
+        <span className="font-semibold text-[var(--color-ink)]">Friday Night Crew</span>
+        <span className="text-[var(--color-muted)]">Example, not real data</span>
+      </figcaption>
+      <ol className="space-y-3">
+        {rows.map((row, index) => (
+          <li key={row.name} className="flex items-center gap-3">
+            <span className="w-6 text-sm tabular-nums text-[var(--color-muted)]">#{index + 1}</span>
+            <span
+              aria-hidden
+              className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-[#050514]"
+              style={{ backgroundColor: row.color }}
+            >
+              {row.name.slice(0, 1)}
+            </span>
+            <span className="flex-1 font-semibold text-[var(--color-ink)]">{row.name}</span>
+            <span className="text-sm tabular-nums text-[var(--color-muted)]">{row.wins} wins</span>
+            <span className="w-16 text-right font-[family-name:var(--font-display)] text-lg tabular-nums text-[var(--color-teal)]">
+              {row.skill}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-4 border-t border-[var(--color-divider)] pt-3 text-sm text-[var(--color-ink-soft)]">
+        Champion of <strong className="text-[var(--color-ink)]">Azul</strong>: Ana, Skill 1148 over 9 games.
+      </p>
+    </figure>
+  );
+}
+
 export default async function LandingPage() {
   const session = await getSession();
   if (session?.user) {
@@ -46,12 +85,12 @@ export default async function LandingPage() {
 
         <div className="flex flex-1 flex-col justify-center gap-8 py-16 max-w-xl animate-float-in">
           <div className="space-y-4">
-            <h1 className="font-[family-name:var(--font-display)] text-5xl sm:text-7xl leading-[0.95] tracking-tight neon-text">
-              Jogo
+            <h1 className="font-[family-name:var(--font-display)] text-4xl sm:text-6xl leading-[1] tracking-tight neon-text">
+              Know who really wins game night.
             </h1>
             <p className="text-lg sm:text-xl text-[var(--color-ink-soft)] max-w-md leading-relaxed">
-              The scoreboard for your game nights. Record who played, who won,
-              and watch rivalries stack up over time.
+              Record who played, who won, and what each game is worth to your
+              group. Rivalries and champions build up over time.
             </p>
           </div>
 
@@ -63,6 +102,8 @@ export default async function LandingPage() {
               Start tracking free
             </Link>
           </div>
+
+          <ExampleScoreboard />
         </div>
 
         <p className="text-sm text-[var(--color-muted)] animate-float-in [animation-delay:220ms]">

@@ -15,7 +15,7 @@ export type People = Map<string, { name: string; color: string }>;
 export function RatingLeaderboard({
   rows,
   limit,
-  subtitle = `Goes up when you win, more for beating stronger players. Provisional until ${PROVISIONAL_GAMES} games.`,
+  subtitle = `Goes up when you win, more for beating stronger players. Still settling until ${PROVISIONAL_GAMES} games.`,
   heading: Heading = "h3",
 }: {
   rows: RatedMember[];
@@ -41,7 +41,7 @@ export function RatingLeaderboard({
       ) : (
         <ol className="space-y-2">
           {shown.map((row, index) => {
-            const { rank, isTieContinuation } = competitionRank(index, scores);
+            const { rank, isTieContinuation, isTied } = competitionRank(index, scores);
             const delta = Math.round(row.lastDelta);
             return (
               <li key={row.memberId}>
@@ -57,7 +57,7 @@ export function RatingLeaderboard({
                         : "text-[var(--color-muted)]",
                     )}
                   >
-                    {rankLabel(rank, isTieContinuation)}
+                    {rankLabel(rank, isTied)}
                   </span>
                   <Avatar name={row.displayName} color={row.avatarColor} size="sm" />
                   <span className="flex-1 font-semibold truncate">
@@ -67,7 +67,7 @@ export function RatingLeaderboard({
                         className="ml-1.5 text-xs font-normal text-[var(--color-muted)]"
                         title={`Fewer than ${PROVISIONAL_GAMES} rated games`}
                       >
-                        provisional
+                        settling
                       </span>
                     )}
                   </span>

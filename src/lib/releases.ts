@@ -10,6 +10,32 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.22.0",
+    date: "2026-12-20",
+    title: "Safer sign-in, clearer everywhere",
+    highlights: [
+      "Confirm your email to join the groups you were invited to. You can resend the confirmation from the banner at the top of the app.",
+      "Sign-in and sign-up limit repeated attempts, and password reset links are limited to 3 an hour.",
+      "Sign-in and sign-up errors say what went wrong in plain words, and sign-up says passwords need 8 characters. Show and hide the password while you type.",
+      "On the join page you can say “Not now” or use another account.",
+      "Co-op results read the same everywhere: “Co-op win” and “Co-op loss”, and they stay out of the wins totals.",
+      "The wins pie is now a list of wins and win rate by member.",
+      "Head-to-head follows the report’s date range, or says “All time”.",
+      "A game’s champion is the player with the highest Skill in that game, after 3 games, on the dashboard and the game page alike.",
+      "Tied places show as T2, T3 and so on, so a shared place never looks like missing data.",
+      "Skill is explained where it appears, and “provisional” is now “still settling”.",
+      "Recording from an empty night starts on that night’s date.",
+      "Owners and co-owners are named plainly: “Owner”, “Co-owner” and “Member”, with what each can do in Settings.",
+      "History, Games and Reports use “game” for a recorded night, and the import help explains each column with a downloadable example.",
+      "A new “How Jogo works” page and a Help section in Settings link to it and to What’s new.",
+      "Anyone who views a public player card can report it, and owners see the reports on the Members page.",
+      "The landing page leads with what Jogo does and shows an example scoreboard.",
+      "Screen readers hear which theme and avatar colour is chosen, which rating is set, and when a save succeeds. Ratings work with the arrow keys.",
+      "Text is at least 12px, field borders and placeholders are easier to see, and each page has its own browser title.",
+      "On phones, the bottom menu shows one current page, and Settings is marked when you are on it.",
+    ],
+  },
+  {
     version: "0.21.0",
     latestPatch: "0.21.2",
     date: "2026-12-19",

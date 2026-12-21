@@ -84,6 +84,22 @@ export async function sendPasswordResetEmail(to: string, url: string) {
   });
 }
 
+export async function sendVerificationEmail(to: string, url: string) {
+  return sendEmail({
+    to,
+    subject: "Confirm your email for Jogo",
+    text: `Confirm your email address: ${url}`,
+    html: `
+      <div style="font-family: sans-serif; line-height: 1.5;">
+        <h1 style="margin-bottom: 8px;">Confirm your email</h1>
+        <p>Confirm this address so Jogo can add you to the groups you were invited to.</p>
+        <p><a href="${url}" style="display:inline-block;padding:12px 18px;background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;">Confirm email</a></p>
+        <p style="color:#666;font-size:13px;">The link works for 24 hours. If you didn’t create a Jogo account, you can ignore this email.</p>
+      </div>
+    `,
+  });
+}
+
 export async function sendGroupInviteEmail(input: {
   to: string;
   groupName: string;
@@ -134,7 +150,7 @@ export async function sendRatePlayEmail(input: {
   const player = escapeHtml(input.playerName);
   const result = input.result ? escapeHtml(input.result) : null;
   const sofar = input.currentAverage
-    ? `Your rating so far: ${input.currentAverage} over ${input.ratedCount} play${input.ratedCount === 1 ? "" : "s"}.`
+    ? `Your rating so far: ${input.currentAverage} over ${input.ratedCount} game${input.ratedCount === 1 ? "" : "s"}.`
     : "You haven't rated this game yet.";
 
   const buttons = input.ratingUrls
@@ -160,7 +176,7 @@ export async function sendRatePlayEmail(input: {
         <p>Hi ${player}, <strong>${recorder}</strong> just recorded <strong>${game}</strong>${result ? ` · ${result}` : ""}.</p>
         <p>How much do you like ${game}? Tap a number from 1 (not for me) to 10 (all-time favourite):</p>
         <div>${buttons}</div>
-        <p style="color:#666;font-size:13px;">${sofar} Skip it if you like: unrated plays don't count.</p>
+        <p style="color:#666;font-size:13px;">${sofar} Skip it if you like: unrated games don't count.</p>
         <p style="color:#666;font-size:12px;"><a href="${input.unsubscribeUrl}" style="color:#666;">Stop rating emails</a></p>
       </div>
     `,

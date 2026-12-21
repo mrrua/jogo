@@ -110,7 +110,7 @@ export function ShareCardPanel({
           </p>
         </div>
         {live && (
-          <span className="shrink-0 rounded-full border border-[var(--color-teal)]/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--color-teal)]">
+          <span className="shrink-0 rounded-full border border-[var(--color-teal)]/50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[var(--color-teal)]">
             Public
           </span>
         )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { AVATAR_COLORS } from "@/lib/utils";
+import { AVATAR_COLOR_NAMES, AVATAR_COLORS } from "@/lib/utils";
 
 export function AvatarColorPicker({
   value,
@@ -11,13 +11,13 @@ export function AvatarColorPicker({
 }) {
   return (
     <div className="flex flex-wrap gap-2.5">
-      {AVATAR_COLORS.map((c) => {
+      {AVATAR_COLORS.map((c, index) => {
         const selected = value.toLowerCase() === c.toLowerCase();
         return (
           <button
             key={c}
             type="button"
-            aria-label={`Avatar color ${c}`}
+            aria-label={`${AVATAR_COLOR_NAMES[index]} avatar`}
             aria-pressed={selected}
             onClick={() => onChange(c)}
             className={`h-9 w-9 rounded-full transition-transform ${

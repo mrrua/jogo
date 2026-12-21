@@ -13,6 +13,22 @@ export function formatWinPct(wins: number, played: number) {
   return `${Math.round((wins / played) * 100)}%`;
 }
 
+/** Names screen readers say for each avatar colour, in AVATAR_COLORS order. */
+export const AVATAR_COLOR_NAMES = [
+  "Lime",
+  "Magenta",
+  "Cyan",
+  "Orange",
+  "Yellow",
+  "Violet",
+  "Mint",
+  "Coral",
+  "Blue",
+  "Pink",
+  "Amber",
+  "Sky",
+] as const;
+
 export const AVATAR_COLORS = [
   "#39ff14",
   "#ff2bd6",
@@ -73,7 +89,7 @@ export function memberRoleLabel(
     return member.userId ? "Retired" : "Ex-member";
   }
   if (primaryOwnerUserId && member.userId === primaryOwnerUserId) {
-    return "Primary owner";
+    return "Owner";
   }
   if (member.role === "owner") return "Co-owner";
   return "Member";

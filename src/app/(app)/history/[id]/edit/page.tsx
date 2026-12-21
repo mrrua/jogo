@@ -7,7 +7,7 @@ import { canManageSession } from "@/lib/permissions";
 import { requireGroupAccess } from "@/lib/session";
 import { visibleGamesWhere } from "@/lib/games";
 
-export const metadata = { title: "Edit session" };
+export const metadata = { title: "Edit game" };
 
 function toLocalInputValue(date: Date) {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -62,7 +62,7 @@ export default async function EditSessionPage({
           ← Back to the game
         </Link>
         <h1 className="mt-3 font-[family-name:var(--font-display)] text-4xl tracking-tight">
-          Edit results
+          Edit game
         </h1>
       </div>
 

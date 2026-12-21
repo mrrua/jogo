@@ -1,3 +1,5 @@
+import { prisma } from "@/lib/db";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
@@ -9,14 +11,31 @@ import { ShareCardPanel } from "@/components/players/share-card-panel";
 import { cookies } from "next/headers";
 import { getMemberAchievements } from "@/lib/achievements";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
-import { requireGroupAccess } from "@/lib/session";
+import { requireGroupAccess, titleScope } from "@/lib/session";
 import { getHeadToHead, getPlayerStats } from "@/lib/stats";
 import { formatGameRating, getMemberFavouriteGames } from "@/lib/game-ratings";
 import { Sparkline } from "@/components/stats/sparkline";
-import { PROVISIONAL_GAMES, formatRatingDelta } from "@/lib/ratings";
+import {
+  PROVISIONAL_GAMES,
+  SKILL_EXPLAINER,
+  formatRatingDelta,
+} from "@/lib/ratings";
 import { cn, formatWinPct } from "@/lib/utils";
 
-export const metadata = { title: "Player" };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const scope = await titleScope();
+  if (!scope) return { title: "Player" };
+  const member = await prisma.member.findFirst({
+    where: { id, groupId: { in: scope.groupIds } },
+    select: { displayName: true },
+  });
+  return { title: member ? `${member.displayName} · Player` : "Player" };
+}
 
 export default async function PlayerPage({
   params,
@@ -137,7 +156,7 @@ export default async function PlayerPage({
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-[var(--color-teal)]/40 bg-[var(--color-panel)] p-4">
           <p className="text-xs text-[var(--color-muted)]">
-            Skill{stats.rating?.provisional ? " · provisional" : ""}
+            Skill{stats.rating?.provisional ? " · settling" : ""}
           </p>
           <p className="stat-number text-3xl mt-1 text-[var(--color-teal)]">
             {stats.rating ? Math.round(stats.rating.rating) : "—"}
@@ -168,6 +187,9 @@ export default async function PlayerPage({
         <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 space-y-3">
           {stats.ratingHistory.length >= 2 && (
             <div>
+              <p className="text-sm text-[var(--color-muted)] mb-1">
+                {SKILL_EXPLAINER}
+              </p>
               <p className="text-sm text-[var(--color-muted)] mb-2">
                 Skill over {stats.ratingHistory.length} competitive games
                 {stats.rating?.provisional
@@ -184,12 +206,15 @@ export default async function PlayerPage({
             <p className="text-sm">
               <span className="text-[var(--color-muted)]">Co-op: </span>
               <span className="font-bold text-[var(--color-teal)]">
-                {stats.coop.wins} won
+                {stats.coop.wins} {stats.coop.wins === 1 ? "co-op win" : "co-op wins"}
               </span>
               <span className="text-[var(--color-muted)]">
                 {" "}
-                · {stats.coop.played - stats.coop.wins} lost (not counted in
-                wins above)
+                · {stats.coop.played - stats.coop.wins}{" "}
+                {stats.coop.played - stats.coop.wins === 1
+                  ? "co-op loss"
+                  : "co-op losses"}{" "}
+                (not counted in wins above)
               </span>
             </p>
           )}
@@ -330,7 +355,7 @@ export default async function PlayerPage({
         </h2>
         {stats.bestGames.length === 0 ? (
           <p className="text-[var(--color-muted)]">
-            Needs at least 2 plays in a game to rank.
+            Needs at least 2 games of one title to rank.
           </p>
         ) : (
           <ul className="space-y-2">

@@ -29,7 +29,9 @@ export default function ForgotPasswordPage() {
         setError(result.error.message ?? "Could not send reset email.");
         return;
       }
-      setMessage("If that email exists, a reset link is on the way.");
+      setMessage(
+        "If that email has a Jogo account, a reset link is on the way. Check your spam folder too.",
+      );
     } catch {
       setError("Couldn’t reach Jogo. Check your connection and try again.");
     } finally {
@@ -72,13 +74,16 @@ export default function ForgotPasswordPage() {
           </div>
           <FormError>{error}</FormError>
           {message && (
-            <p className="text-sm text-[var(--color-teal)] bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
+            <p role="status" className="text-sm text-[var(--color-teal)] bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
               {message}
             </p>
           )}
           <Button type="submit" className="w-full" disabled={pending}>
-            {pending ? "Sending…" : "Send reset link"}
+            {pending ? "Sending…" : message ? "Send another link" : "Send reset link"}
           </Button>
+          <p className="text-sm text-[var(--color-muted)]">
+            No email after a few minutes? Check spam, make sure the address is the one you signed up with, then ask again. You can request up to 3 links an hour.
+          </p>
           <p className="text-center text-sm text-[var(--color-muted)]">
             <Link href="/login" className="text-[var(--color-teal)] font-medium">
               Back to sign in

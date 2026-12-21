@@ -5,16 +5,31 @@ import { isOutcomeMode, type OutcomeMode } from "@/lib/outcome";
 import { requireGroupAccess } from "@/lib/session";
 import { getQuickPickGames } from "@/lib/stats";
 import { visibleGamesWhere } from "@/lib/games";
+import { isValid, parseISO } from "date-fns";
+
+function isValidDate(value: string) {
+  return isValid(parseISO(value));
+}
 
 export const metadata = { title: "Record a game" };
 
 export default async function PlayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ again?: string; keep?: string; game?: string }>;
+  searchParams: Promise<{
+    again?: string;
+    keep?: string;
+    game?: string;
+    date?: string;
+  }>;
 }) {
   const { group, session } = await requireGroupAccess();
-  const { again, keep, game: startGame } = await searchParams;
+  const { again, keep, game: startGame, date: rawDate } = await searchParams;
+  // A night from the History list: record into that date, not today.
+  const presetDate =
+    rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && isValidDate(rawDate)
+      ? rawDate
+      : undefined;
 
   // "Play again": start from a previous game's players, mode and teams.
   const previous = again
@@ -118,6 +133,7 @@ export default async function PlayPage({
           quickPickGames={quickPickGames}
           bggEnabled={isBggConfigured()}
           preset={preset}
+          presetDate={presetDate}
           key={startKey}
           startKey={startKey}
           draftKey={`${session.user.id}:${group.id}`}

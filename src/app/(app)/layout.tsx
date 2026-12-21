@@ -1,5 +1,6 @@
 import { AppNav } from "@/components/app-nav";
 import { countOpenMessages, isAdminEmail } from "@/lib/admin";
+import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 
@@ -44,7 +45,20 @@ export default async function AppLayout({
           isAdmin={isAdmin}
           openMessages={openMessages}
         />
-        <main className="mx-auto max-w-6xl px-4 py-6 pb-10">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-teal)] focus:px-4 focus:py-2 focus:font-semibold focus:text-[var(--color-on-primary)]"
+        >
+          Skip to content
+        </a>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto max-w-6xl px-4 py-6 pb-10 outline-none"
+        >
+          {session.user.emailVerified ? null : (
+            <VerifyEmailBanner email={session.user.email} />
+          )}
           {children}
         </main>
       </div>

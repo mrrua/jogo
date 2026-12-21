@@ -224,7 +224,7 @@ export function MergeGameForm({
       ) : (
         <div className="space-y-3 rounded-2xl border border-[var(--color-amber)]/40 p-4">
           <p className="text-sm">
-            Move this group&apos;s <strong>{groupPlays}</strong> play
+            Move this group&apos;s <strong>{groupPlays}</strong> game
             {groupPlays === 1 ? "" : "s"} of <strong>{game.name}</strong>, with
             their ratings, to <strong>{target?.name}</strong>. Stats and records
             will count them as {target?.name}. This can&apos;t be undone.

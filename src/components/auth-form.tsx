@@ -9,6 +9,31 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormError } from "@/components/ui/form-message";
 
+/** Turns a sign-in library error into a sentence a member can act on. */
+function friendlyAuthError(
+  mode: "login" | "signup",
+  error: { code?: string; status?: number; message?: string } | null | undefined,
+) {
+  if (error?.status === 429 || error?.code === "TOO_MANY_REQUESTS") {
+    return "Too many attempts. Wait a few minutes, then try again.";
+  }
+  if (error?.code === "INVALID_EMAIL_OR_PASSWORD") {
+    return "That email or password isn’t right. Check both and try again.";
+  }
+  if (error?.code === "USER_ALREADY_EXISTS" || error?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
+    return "An account with this email already exists. Sign in instead.";
+  }
+  if (error?.code === "PASSWORD_TOO_SHORT") {
+    return "Passwords need at least 8 characters.";
+  }
+  if (error?.code === "INVALID_EMAIL") {
+    return "Enter an email address like name@example.com.";
+  }
+  return mode === "signup"
+    ? "Couldn’t create your account. Check the details and try again."
+    : "Couldn’t sign you in. Try again.";
+}
+
 export function AuthForm({
   mode,
   joinToken,
@@ -22,6 +47,7 @@ export function AuthForm({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const query = joinToken
     ? `?join=${encodeURIComponent(joinToken)}`
     : next
@@ -43,14 +69,14 @@ export function AuthForm({
       if (mode === "signup") {
         const result = await signUp.email({ name, email, password });
         if (result.error) {
-          setError(result.error.message ?? "Could not create account.");
+          setError(friendlyAuthError(mode, result.error));
           setPending(false);
           return;
         }
       } else {
         const result = await signIn.email({ email, password });
         if (result.error) {
-          setError(result.error.message ?? "Invalid email or password.");
+          setError(friendlyAuthError(mode, result.error));
           setPending(false);
           return;
         }
@@ -59,7 +85,7 @@ export function AuthForm({
       router.push(afterAuth);
       router.refresh();
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError("Couldn’t reach Jogo. Check your connection and try again.");
       setPending(false);
     }
   }
@@ -101,15 +127,31 @@ export function AuthForm({
         />
       </div>
       <div>
-        <Label htmlFor="password">Password</Label>
+        <div className="flex items-baseline justify-between gap-3">
+          <Label htmlFor="password">Password</Label>
+          <button
+            type="button"
+            onClick={() => setShowPassword((shown) => !shown)}
+            aria-controls="password"
+            className="text-sm font-medium text-[var(--color-teal)] min-h-11 px-1"
+          >
+            {showPassword ? "Hide" : "Show"} password
+          </button>
+        </div>
         <Input
           id="password"
           name="password"
-          type="password"
+          type={showPassword ? "text" : "password"}
           required
           minLength={8}
           autoComplete={mode === "signup" ? "new-password" : "current-password"}
+          aria-describedby={mode === "signup" ? "password-hint" : undefined}
         />
+        {mode === "signup" && (
+          <p id="password-hint" className="mt-2 text-sm text-[var(--color-muted)]">
+            At least 8 characters.
+          </p>
+        )}
       </div>
 
       <FormError>{error}</FormError>

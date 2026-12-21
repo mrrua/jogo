@@ -107,6 +107,12 @@ export default async function SettingsPage() {
             Separate scoreboards for group, work, friends, or any game night
             crew. Switch anytime — stats stay with each group.
           </p>
+          <p className="mt-2 text-sm text-[var(--color-muted)]">
+            <strong className="text-[var(--color-ink)]">Owner</strong> runs the
+            group, can transfer ownership. <strong className="text-[var(--color-ink)]">Co-owner</strong> manages
+            members and edits results. <strong className="text-[var(--color-ink)]">Member</strong> records games and
+            edits their own for 15 minutes.
+          </p>
         </div>
 
         <ul className="divide-y divide-[var(--color-divider)] rounded-2xl border border-[var(--color-border)] overflow-hidden">
@@ -129,7 +135,7 @@ export default async function SettingsPage() {
                     </p>
                     <p className="text-sm text-[var(--color-muted)]">
                       {primary
-                        ? "Primary owner"
+                        ? "Owner"
                         : owns
                           ? "Co-owner"
                           : "Member"}
@@ -169,7 +175,7 @@ export default async function SettingsPage() {
                 {active && primary && (
                   <details className="mt-2">
                     <summary className="cursor-pointer text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
-                      Transfer primary ownership
+                      Transfer ownership
                     </summary>
                     <div className="mt-3">
                       <TransferOwnershipForm coOwners={coOwners} />
@@ -199,6 +205,25 @@ export default async function SettingsPage() {
             />
           </div>
         </details>
+      </section>
+
+      <section className="neon-panel rounded-3xl p-5 sm:p-6 space-y-3">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl">Help</h2>
+        <p className="text-sm">
+          <Link
+            href="/how-it-works"
+            className="inline-flex min-h-11 items-center font-semibold text-[var(--color-teal)]"
+          >
+            How Jogo works
+          </Link>
+          <span className="mx-2 text-[var(--color-muted)]">·</span>
+          <Link
+            href="/releases"
+            className="inline-flex min-h-11 items-center font-semibold text-[var(--color-teal)]"
+          >
+            What’s new
+          </Link>
+        </p>
       </section>
 
       <section className="neon-panel rounded-3xl p-5 sm:p-6">

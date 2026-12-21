@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { describeResult, winningTeamLabel } from "@/lib/outcome";
 import { ResultFaces } from "@/components/ui/winner-faces";
@@ -5,7 +6,7 @@ import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { Avatar } from "@/components/ui/avatar";
 import { prisma } from "@/lib/db";
-import { requireGroupAccess } from "@/lib/session";
+import { requireGroupAccess, titleScope } from "@/lib/session";
 import { GAME_CHAMPION_MIN_GAMES, getGameStats } from "@/lib/stats";
 import { RatingLeaderboard } from "@/components/stats/team-stats";
 import { formatWinPct } from "@/lib/utils";
@@ -23,7 +24,20 @@ import { BggCredit, LinkGameToBgg } from "@/components/games/bgg-search";
 import { UnlinkBggButton } from "@/components/games/manage-game";
 import { formatGameRating, getGameRatingsByMember } from "@/lib/game-ratings";
 
-export const metadata = { title: "Game" };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const scope = await titleScope();
+  if (!scope) return { title: "Game" };
+  const game = await prisma.gameSession.findFirst({
+    where: { gameId: id, groupId: { in: scope.groupIds } },
+    select: { gameNameSnapshot: true },
+  });
+  return { title: game ? `${game.gameNameSnapshot} · Game` : "Game" };
+}
 
 export default async function GameDetailPage({
   params,
@@ -170,7 +184,7 @@ export default async function GameDetailPage({
 
       {merged > 0 && (
         <p className="rounded-2xl border border-[var(--color-teal)]/40 bg-[var(--color-panel)] px-4 py-3 text-sm">
-          Merged {merged} play{merged === 1 ? "" : "s"} into {game.name}.
+          Merged {merged} game{merged === 1 ? "" : "s"} into {game.name}.
         </p>
       )}
 
@@ -185,9 +199,10 @@ export default async function GameDetailPage({
         <div className="col-span-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
           <p className="text-xs text-[var(--color-muted)]">Co-op record</p>
           <p className="mt-1 font-[family-name:var(--font-display)] text-2xl">
-            <span className="text-[var(--color-teal)]">{stats.coop.wins} won</span>
+            <span className="text-[var(--color-teal)]">{stats.coop.wins} co-op {stats.coop.wins === 1 ? "win" : "wins"}</span>
             <span className="text-[var(--color-muted)]"> · </span>
-            {stats.coop.played - stats.coop.wins} lost
+            {stats.coop.played - stats.coop.wins} co-op{" "}
+            {stats.coop.played - stats.coop.wins === 1 ? "loss" : "losses"}
           </p>
         </div>
         ) : (
@@ -206,7 +221,7 @@ export default async function GameDetailPage({
               </span>
             </p>
           ) : (
-            <p className="mt-1 text-[var(--color-muted)]">No plays yet</p>
+            <p className="mt-1 text-[var(--color-muted)]">No games yet</p>
           )}
         </div>
         )}
@@ -255,7 +270,7 @@ export default async function GameDetailPage({
         <RatingLeaderboard
           heading="h2"
           rows={ratingRows}
-          subtitle={`Skill from ${game.name} games only. Provisional until 5 games.`}
+          subtitle={`Skill from ${game.name} games only. Still settling until 5 games.`}
         />
       )}
 
@@ -264,8 +279,8 @@ export default async function GameDetailPage({
           How we rate it
         </h2>
         <p className="mt-1 mb-3 text-sm text-[var(--color-muted)]">
-          Each player&apos;s own rating out of 10: the average of the plays
-          they rated. Rate a play from its page in History.
+          Each player&apos;s own rating out of 10: the average of the games
+          they rated. Rate a game from its page in History.
         </p>
         {ratedRows.length === 0 ? (
           <p className="text-[var(--color-muted)]">
@@ -291,7 +306,7 @@ export default async function GameDetailPage({
                         )}
                       </p>
                       <p className="text-sm text-[var(--color-muted)]">
-                        {row.count} play{row.count === 1 ? "" : "s"} rated
+                        {row.count} game{row.count === 1 ? "" : "s"} rated
                       </p>
                     </div>
                   </div>
@@ -312,7 +327,7 @@ export default async function GameDetailPage({
         </h2>
         {stats.breakdown.length === 0 ? (
           <p className="text-[var(--color-muted)]">
-            Record a session of {game.name} to see standings.
+            Record a game of {game.name} to see standings.
           </p>
         ) : (
           <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
@@ -332,7 +347,7 @@ export default async function GameDetailPage({
                       <p className="text-sm text-[var(--color-muted)]">
                         {stats.isCoopOnly
                           ? `${row.played} co-op game${row.played === 1 ? "" : "s"}`
-                          : `${row.wins} wins · ${formatWinPct(row.wins, row.played)}`}
+                          : `$${row.wins} ${row.wins === 1 ? "win" : "wins"} · ${formatWinPct(row.wins, row.played)}`}
                         {row.avgScore != null
                           ? ` · avg ${row.avgScore.toFixed(1)}`
                           : ""}
@@ -351,7 +366,7 @@ export default async function GameDetailPage({
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
-          Recent plays
+          Recent games
         </h2>
         {stats.recent.length === 0 ? (
           <p className="text-[var(--color-muted)]">No sessions yet.</p>
@@ -434,7 +449,7 @@ export default async function GameDetailPage({
             ) : (
               <p className="text-sm text-[var(--color-muted)]">
                 Another group added {game.name}, so only its owners can rename
-                or edit it. You can still merge your group&apos;s plays into
+                or edit it. You can still merge your group&apos;s games into
                 another game.
               </p>
             )}
@@ -476,7 +491,7 @@ export default async function GameDetailPage({
                 <div>
                   <h3 className="font-semibold">Merge into another game</h3>
                   <p className="text-sm text-[var(--color-muted)]">
-                    Entered the same game twice? Move this group&apos;s plays
+                    Entered the same game twice? Move this group&apos;s games
                     onto the right one. Other groups aren&apos;t affected.
                   </p>
                 </div>

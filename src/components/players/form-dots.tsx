@@ -6,7 +6,7 @@ export function ResultChip({ won, title }: { won: boolean; title?: string }) {
     <span
       title={title}
       className={cn(
-        "inline-flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-bold",
+        "inline-flex h-5 w-5 items-center justify-center rounded-md text-xs font-bold",
         won
           ? "bg-[var(--color-teal)] text-[var(--color-on-primary)]"
           : "border border-[var(--color-border)] text-[var(--color-muted)]",

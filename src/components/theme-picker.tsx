@@ -51,6 +51,7 @@ export function ThemePicker({ initialTheme }: { initialTheme: Theme }) {
             <button
               key={option.id}
               type="button"
+              aria-pressed={active}
               onClick={() => select(option.id)}
               className={cn(
                 "text-left rounded-2xl border p-4 transition",

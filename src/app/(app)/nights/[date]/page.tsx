@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { OutcomeBadge } from "@/components/history/outcome-badge";
 import { describeResult, winningTeamLabel } from "@/lib/outcome";
@@ -5,10 +6,19 @@ import { ResultFaces } from "@/components/ui/winner-faces";
 import { notFound } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { PlayerStack } from "@/components/history/player-stack";
+import { BackLink } from "@/components/back-link";
 import { requireGroupAccess } from "@/lib/session";
 import { getNightDetail } from "@/lib/stats";
 
-export const metadata = { title: "Game night" };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ date: string }>;
+}): Promise<Metadata> {
+  const { date } = await params;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { title: "Game night" };
+  return { title: `Game night, ${format(parseISO(date), "MMM d, yyyy")}` };
+}
 
 export default async function NightPage({
   params,
@@ -28,12 +38,12 @@ export default async function NightPage({
   return (
     <div className="space-y-8">
       <header>
-        <Link
+        <BackLink
           href="/reports?tab=group"
           className="text-sm font-medium text-[var(--color-teal)]"
         >
-          ← Reports
-        </Link>
+          ← Back
+        </BackLink>
         <p className="mt-3 text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-cyan)]">
           {group.name} · Game night
         </p>
@@ -53,7 +63,7 @@ export default async function NightPage({
             Nothing recorded for this date yet.
           </p>
           <Link
-            href="/play"
+            href={`/play?date=${date}`}
             className="mt-3 inline-block text-sm font-semibold text-[var(--color-teal)]"
           >
             Record a game →

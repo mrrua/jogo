@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
@@ -27,9 +28,26 @@ import {
   isJustRecorded,
   sessionGraceRemainingMs,
 } from "@/lib/permissions";
-import { requireGroupAccess } from "@/lib/session";
+import { requireGroupAccess, titleScope } from "@/lib/session";
 
-export const metadata = { title: "Session" };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const scope = await titleScope();
+  if (!scope) return { title: "Game" };
+  const game = await prisma.gameSession.findFirst({
+    where: { id, groupId: { in: scope.groupIds } },
+    select: { gameNameSnapshot: true, playedAt: true },
+  });
+  return {
+    title: game
+      ? `${game.gameNameSnapshot}, ${format(game.playedAt, "MMM d, yyyy")}`
+      : "Game",
+  };
+}
 
 export default async function SessionDetailPage({
   params,
@@ -260,7 +278,9 @@ export default async function SessionDetailPage({
                             : "text-[var(--color-muted)]",
                         )}
                       >
-                        Skill {formatRatingDelta(delta)}
+                        <span title="How much this game moved the player’s Skill">
+                          Skill {formatRatingDelta(delta)}
+                        </span>
                       </span>
                     )}
                     {player.score != null && (
@@ -338,7 +358,7 @@ export default async function SessionDetailPage({
               href={`/history/${gameSession.id}/edit`}
               className="inline-flex h-11 items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 text-sm font-medium"
             >
-              Edit results
+              Edit game
             </Link>
             <DeleteSessionButton
               sessionId={gameSession.id}
@@ -347,8 +367,8 @@ export default async function SessionDetailPage({
           </div>
           {inGrace && (
             <p className="text-xs text-[var(--color-muted)]">
-              Grace period: about {Math.ceil(graceMs / 60000)} min left to fix
-              this result (then only owners can edit).
+              You can still change this for about {Math.ceil(graceMs / 60000)}{" "}
+              min. After that, only owners can.
             </p>
           )}
         </div>

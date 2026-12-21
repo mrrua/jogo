@@ -54,9 +54,9 @@ export function Leaderboard({
       ) : (
         <ol className="space-y-2">
           {rows.map((row, index) => {
-            const { rank, isTieContinuation } = useCompetitionRanks
+            const { rank, isTieContinuation, isTied } = useCompetitionRanks
               ? competitionRank(index, scores)
-              : { rank: index + 1, isTieContinuation: false };
+              : { rank: index + 1, isTieContinuation: false, isTied: false };
             return (
               <li key={row.memberId}>
                 <Link
@@ -70,7 +70,7 @@ export function Leaderboard({
                         : "text-[var(--color-muted)]"
                     }`}
                   >
-                    {rankLabel(rank, isTieContinuation)}
+                    {rankLabel(rank, isTied)}
                   </span>
                   <Avatar
                     name={row.displayName}
