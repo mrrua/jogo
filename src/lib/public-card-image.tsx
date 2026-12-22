@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { BRAND, BrandMark } from "@/lib/brand";
+import { BRAND } from "@/lib/brand";
+import { Wordmark } from "@/lib/logo";
 import { formatGameRating } from "@/lib/game-rating-math";
 import type { PublicCardData } from "@/lib/public-card";
 import { initials } from "@/lib/utils";
@@ -139,12 +140,7 @@ export function renderPublicCardImage(card: PublicCardData, headers?: HeadersIni
               <div key={f}>{f.length > 48 ? `${f.slice(0, 47)}…` : f}</div>
             ))}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ width: 56, height: 56, display: "flex", borderRadius: 14, overflow: "hidden" }}>
-              <BrandMark size={56} radius={14} />
-            </div>
-            <div style={{ fontSize: 40, fontWeight: 800, color: BRAND.neon }}>Jogo</div>
-          </div>
+          <Wordmark height={72} card={BRAND.neon} j={BRAND.background} letters={BRAND.neon} />
         </div>
       </div>
     ),

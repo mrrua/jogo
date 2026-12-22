@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ContactForm } from "@/components/contact/contact-form";
 import { getSession } from "@/lib/session";
+import { Logo } from "@/components/logo";
 
 export const metadata = {
   title: "Contact",
@@ -18,8 +19,8 @@ export default async function ContactPage({ searchParams }: Props) {
       <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
       <div className="relative mx-auto max-w-xl space-y-6">
         <header>
-          <Link href="/" className="font-[family-name:var(--font-display)] text-3xl neon-text">
-            Jogo
+          <Link href="/" className="inline-block text-4xl">
+            <Logo />
           </Link>
           <h1 className="mt-6 font-[family-name:var(--font-display)] text-4xl tracking-tight">
             Contact

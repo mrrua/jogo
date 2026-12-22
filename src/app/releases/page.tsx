@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RELEASES } from "@/lib/releases";
+import { Logo } from "@/components/logo";
 
 export const metadata = {
   title: "Releases",
@@ -14,9 +15,9 @@ export default function ReleasesPage() {
         <header>
           <Link
             href="/"
-            className="font-[family-name:var(--font-display)] text-3xl neon-text"
+            className="inline-block text-4xl"
           >
-            Jogo
+            <Logo />
           </Link>
           <h1 className="mt-6 font-[family-name:var(--font-display)] text-4xl tracking-tight">
             Releases

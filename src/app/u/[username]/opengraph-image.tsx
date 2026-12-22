@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { BRAND } from "@/lib/brand";
+import { Wordmark } from "@/lib/logo";
 import { getPublicCard } from "@/lib/public-card";
 import { CARD_IMAGE_SIZE, renderPublicCardImage } from "@/lib/public-card-image";
 
@@ -20,12 +21,9 @@ export default async function Image({ params }: { params: Promise<{ username: st
           alignItems: "center",
           justifyContent: "center",
           background: BRAND.background,
-          color: BRAND.neon,
-          fontSize: 96,
-          fontWeight: 800,
         }}
       >
-        Jogo
+        <Wordmark height={160} card={BRAND.neon} j={BRAND.background} letters={BRAND.neon} />
       </div>
     ),
     CARD_IMAGE_SIZE,

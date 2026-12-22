@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { BRAND, BrandMark } from "@/lib/brand";
+import { BRAND } from "@/lib/brand";
+import { Wordmark } from "@/lib/logo";
 
 export const alt = "Jogo — track game nights, winners, and rivalries";
 export const size = { width: 1200, height: 630 };
@@ -22,31 +23,8 @@ export default function OpengraphImage() {
           color: "#f4f4ff",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
-          <div
-            style={{
-              width: 120,
-              height: 120,
-              display: "flex",
-              borderRadius: 28,
-              overflow: "hidden",
-              border: `3px solid ${BRAND.neon}`,
-              boxShadow: "0 0 40px rgba(57,255,20,0.35)",
-            }}
-          >
-            <BrandMark size={114} radius={25} />
-          </div>
-          <div
-            style={{
-              fontSize: 96,
-              fontWeight: 800,
-              letterSpacing: -3,
-              color: BRAND.neon,
-              textShadow: "0 0 30px rgba(57,255,20,0.7)",
-            }}
-          >
-            Jogo
-          </div>
+        <div style={{ display: "flex" }}>
+          <Wordmark height={150} card={BRAND.neon} j={BRAND.background} letters={BRAND.neon} />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: 64, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1.5 }}>

@@ -4,6 +4,7 @@ import { AuthForm } from "@/components/auth-form";
 import { setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
 import { safeNextPath } from "@/lib/safe-path";
+import { Logo } from "@/components/logo";
 
 export const metadata = { title: "Sign up" };
 
@@ -30,9 +31,9 @@ export default async function SignupPage({
       <div className="relative w-full max-w-md">
         <Link
           href="/"
-          className="font-[family-name:var(--font-display)] text-3xl neon-text"
+          className="inline-block text-4xl"
         >
-          Jogo
+          <Logo />
         </Link>
         <h1 className="mt-6 font-[family-name:var(--font-display)] text-3xl text-[var(--color-ink)]">
           Create your account
