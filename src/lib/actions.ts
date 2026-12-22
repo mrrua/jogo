@@ -928,7 +928,7 @@ export async function updateSessionAction(
   const existing = await prisma.gameSession.findFirst({
     where: { id: sessionId, groupId: group.id },
   });
-  if (!existing) return { error: "Session not found." };
+  if (!existing) return { error: "Game not found." };
 
   if (
     !canManageSession({
@@ -1048,7 +1048,7 @@ export async function updateSessionHighlightAction(
   const existing = await prisma.gameSession.findFirst({
     where: { id: sessionId, groupId: group.id },
   });
-  if (!existing) return { error: "Session not found." };
+  if (!existing) return { error: "Game not found." };
   if (
     !canManageSession({
       isOwner,
@@ -1166,7 +1166,7 @@ export async function undoRecordedSessionAction(sessionId: string) {
     select: { id: true },
   });
   if (!recent) {
-    return { error: "It’s too late to undo this one. Delete it below instead." };
+    return { error: "It’s too late to undo this game. A group owner can still delete it." };
   }
   return deleteSessionInternal(sessionId);
 }

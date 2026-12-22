@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import type { ComponentProps } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "quiet-danger";
 type Size = "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
@@ -13,6 +13,9 @@ const variants: Record<Variant, string> = {
     "bg-transparent text-[var(--color-ink-soft)] hover:text-[var(--color-teal)] hover:bg-[var(--color-tint)]",
   danger:
     "bg-[#e11d48] text-white hover:brightness-110",
+  /** Opens a destructive step that still asks first. */
+  "quiet-danger":
+    "bg-transparent text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10",
 };
 
 const sizes: Record<Size, string> = {

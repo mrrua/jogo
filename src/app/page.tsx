@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import { Logo } from "@/components/logo";
+import { ArrowRight } from "@/components/ui/icons";
 
 /** A sample standings table so visitors see what a group gets. */
 function ExampleScoreboard() {
@@ -121,7 +122,7 @@ export default async function LandingPage() {
         <p className="text-sm text-[var(--color-muted)] animate-float-in [animation-delay:220ms]">
           Group, friends, or work crew — one group scoreboard each.{" "}
           <Link href="/releases" className="text-[var(--color-teal)] font-medium">
-            See what’s new →
+            See what’s new<ArrowRight />
           </Link>
         </p>
       </div>

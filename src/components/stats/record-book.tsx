@@ -8,7 +8,7 @@ function Holders({ ids, people }: { ids: string[]; people: People }) {
   if (ids.length === 0) return null;
   return (
     <span className="flex items-center gap-2 min-w-0">
-      <span className="flex -space-x-2 shrink-0">
+      <span className="flex shrink-0 gap-0.5">
         {ids.slice(0, 4).map((id) => {
           const p = people.get(id);
           return (
@@ -17,7 +17,6 @@ function Holders({ ids, people }: { ids: string[]; people: People }) {
               name={p?.name ?? "?"}
               color={p?.color ?? "#39ff14"}
               size="sm"
-              className="ring-2 ring-[var(--color-panel)]"
             />
           );
         })}
@@ -48,7 +47,7 @@ export function RecordBookView({
   return (
     <div className="space-y-8">
       {book.records.length > 0 && (
-        <section className="grid gap-3 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {book.records.map((r) => {
             const body = (
               <>

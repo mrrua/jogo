@@ -23,6 +23,8 @@ import { refreshBggIfStale } from "@/lib/game-bgg";
 import { BggCredit, LinkGameToBgg } from "@/components/games/bgg-search";
 import { UnlinkBggButton } from "@/components/games/manage-game";
 import { formatGameRating, getGameRatingsByMember } from "@/lib/game-ratings";
+import { ArrowLeft, ArrowOut, Plus } from "@/components/ui/icons";
+import { PROVISIONAL_GAMES } from "@/lib/ratings";
 
 export async function generateMetadata({
   params,
@@ -121,7 +123,7 @@ export default async function GameDetailPage({
           href="/games"
           className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
-          ← Games
+          <ArrowLeft />Games
         </Link>
         <div className="mt-4 flex items-start gap-4">
           {game.imageUrl && (
@@ -145,13 +147,13 @@ export default async function GameDetailPage({
                   href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-[var(--color-teal)]"
+                  className="inline-flex min-h-11 items-center hover:text-[var(--color-teal)]"
                 >
                   {game.bggRating ? `BGG ${game.bggRating.toFixed(1)}/10` : "BGG"}
                   {game.bggWeight
                     ? ` · complexity ${game.bggWeight.toFixed(1)}/5`
-                    : ""}{" "}
-                  ↗
+                    : ""}
+                  <ArrowOut />
                 </a>
               </p>
             )}
@@ -270,7 +272,7 @@ export default async function GameDetailPage({
         <RatingLeaderboard
           heading="h2"
           rows={ratingRows}
-          subtitle={`Skill from ${game.name} games only. Still settling until 5 games.`}
+          subtitle={`Skill from ${game.name} games only. Still settling until ${PROVISIONAL_GAMES} games.`}
         />
       )}
 
@@ -418,10 +420,10 @@ export default async function GameDetailPage({
           open={Boolean(query.merge)}
           className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 group"
         >
-          <summary className="cursor-pointer font-medium list-none flex items-center justify-between">
+          <summary className="cursor-pointer font-medium list-none flex min-h-11 items-center justify-between">
             Manage game
             <span className="text-[var(--color-muted)] group-open:rotate-45 transition">
-              +
+              <Plus className="h-4 w-4" />
             </span>
           </summary>
           <div className="mt-4 space-y-6">
@@ -467,7 +469,7 @@ export default async function GameDetailPage({
                         rel="noreferrer"
                         className="font-semibold text-[var(--color-teal)]"
                       >
-                        BoardGameGeek #{game.bggId} ↗
+                        BoardGameGeek #{game.bggId}<ArrowOut />
                       </a>
                       . Player counts, play time, and box art come from there;
                       your name and edits are kept.

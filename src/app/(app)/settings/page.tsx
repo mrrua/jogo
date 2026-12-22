@@ -18,6 +18,7 @@ import { ThemePicker } from "@/components/theme-picker";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
+import { ArrowRight, Plus } from "@/components/ui/icons";
 
 export const metadata = { title: "Settings" };
 
@@ -65,7 +66,6 @@ export default async function SettingsPage() {
             Signed in as {session.user.email}
           </p>
         </div>
-        <SignOutButton />
       </header>
 
       <Link
@@ -80,7 +80,7 @@ export default async function SettingsPage() {
               : "See your stats, and share your player card with a username"}
           </span>
         </span>
-        <span className="font-bold text-[var(--color-teal)]">→</span>
+        <span className="font-bold text-[var(--color-teal)]"><ArrowRight className="h-4 w-4" /></span>
       </Link>
 
       {isAdminEmail(session.user.email) && (
@@ -94,7 +94,7 @@ export default async function SettingsPage() {
               Accounts, games and groups across all of Jogo
             </span>
           </span>
-          <span className="font-bold text-[var(--color-cyan)]">→</span>
+          <span className="font-bold text-[var(--color-cyan)]"><ArrowRight className="h-4 w-4" /></span>
         </Link>
       )}
 
@@ -104,8 +104,8 @@ export default async function SettingsPage() {
             Groups
           </h2>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Separate scoreboards for group, work, friends, or any game night
-            crew. Switch anytime — stats stay with each group.
+            Each group has its own scoreboard: family, friends, work, or any
+            game night crew. Switch anytime.
           </p>
           <p className="mt-2 text-sm text-[var(--color-muted)]">
             <strong className="text-[var(--color-ink)]">Owner</strong> runs the
@@ -192,14 +192,14 @@ export default async function SettingsPage() {
           })}
         </ul>
 
-        <details className="rounded-2xl border border-[var(--color-border)] p-4 group">
-          <summary className="cursor-pointer font-medium list-none flex items-center justify-between">
+        <details className="rounded-2xl border border-[var(--color-border)] px-4 py-1 group">
+          <summary className="cursor-pointer font-medium list-none flex min-h-11 items-center justify-between">
             Create another group
             <span className="text-[var(--color-muted)] group-open:rotate-45 transition">
-              +
+              <Plus className="h-4 w-4" />
             </span>
           </summary>
-          <div className="mt-4">
+          <div className="mb-3 mt-3">
             <CreateGroupForm
               defaultDisplayName={membership.displayName || session.user.name}
             />
@@ -248,6 +248,9 @@ export default async function SettingsPage() {
         <div className="border-t border-[var(--color-divider)] pt-6">
           <h3 className="font-semibold mb-3">Change password</h3>
           <ChangePasswordForm email={session.user.email} />
+        </div>
+        <div className="border-t border-[var(--color-divider)] pt-6">
+          <SignOutButton variant="secondary" />
         </div>
       </section>
 

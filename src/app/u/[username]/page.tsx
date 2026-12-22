@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
-import { Trophy } from "@/components/ui/icons";
-import { Sparkline } from "@/components/stats/sparkline";
+import { ArrowRight, Trophy } from "@/components/ui/icons";
+import { SkillChart } from "@/components/stats/skill-chart";
 import { PublicCard } from "@/components/ratings/public-card";
 import { ReportCardForm } from "@/components/ratings/report-card-form";
 import { Avatar } from "@/components/ui/avatar";
@@ -64,7 +64,7 @@ export default async function PublicPlayerCardPage({ params }: Props) {
       <div className="grid grid-cols-2 gap-2">
         {card.skill && (
           <Stat
-            label={card.skill.provisional ? "Skill · settling" : "Skill"}
+            label={card.skill.provisional ? "Skill · still settling" : "Skill"}
             value={String(card.skill.value)}
             accent
           />
@@ -78,24 +78,12 @@ export default async function PublicPlayerCardPage({ params }: Props) {
 
       {card.skill && card.skillHistory.length >= 2 && (
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3">
-          <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-[var(--color-muted)]">
-              Skill over {card.skillHistory.length} games
-              {card.skill.provisional ? " · still settling" : ""}
-            </span>
-            <span className="text-xs tabular-nums text-[var(--color-muted)]">
-              Peak <span className="font-bold text-[var(--color-ink)]">{card.skill.peak}</span>
-            </span>
-          </div>
-          <Sparkline
+          <SkillChart
+            name={card.name}
             values={card.skillHistory}
-            height={64}
-            label={`${card.name}'s skill over time, now ${card.skill.value}, peak ${card.skill.peak}`}
+            peak={card.skill.peak}
+            provisional={card.skill.provisional}
           />
-          <div className="mt-1 flex justify-between text-xs text-[var(--color-muted)]">
-            <span>First game</span>
-            <span>Now {card.skill.value}</span>
-          </div>
         </div>
       )}
 
@@ -155,7 +143,7 @@ export default async function PublicPlayerCardPage({ params }: Props) {
 
       {card.favourites.length > 0 && (
         <div>
-          <p className="mb-2 text-sm text-[var(--color-muted)]">Favourite games</p>
+          <p className="mb-2 text-sm text-[var(--color-muted)]">Favorite games</p>
           <ul className="space-y-1.5">
             {card.favourites.map((f) => (
               <li
@@ -204,8 +192,8 @@ export default async function PublicPlayerCardPage({ params }: Props) {
 
       <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-4 text-sm">
         <span className="text-[var(--color-muted)]">Tracked with Jogo</span>
-        <Link href="/" className="font-semibold text-[var(--color-teal)]">
-          Start your own →
+        <Link href="/" className="inline-flex min-h-11 items-center font-semibold text-[var(--color-teal)]">
+          Start your own<ArrowRight />
         </Link>
       </div>
       <ReportCardForm username={card.username} />

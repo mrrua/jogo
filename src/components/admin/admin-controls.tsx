@@ -63,9 +63,7 @@ export function AdminActionButton({
       <Button type="button" size="sm" variant={variant} onClick={run} disabled={pending}>
         {pending ? pendingLabel : label}
       </Button>
-      <div role="status" className="empty:hidden">
-        {success && <FormSuccess>{success}</FormSuccess>}
-      </div>
+      <FormSuccess>{success}</FormSuccess>
       <FormError>{error}</FormError>
     </div>
   );
@@ -130,9 +128,7 @@ export function AdminForm({
         <Button type="submit" size="sm" variant={variant} disabled={pending}>
           {pending ? pendingLabel : submitLabel}
         </Button>
-        <div role="status" className="empty:hidden">
-          {success && <FormSuccess>{success}</FormSuccess>}
-        </div>
+        <FormSuccess>{success}</FormSuccess>
       </div>
       <FormError>{error}</FormError>
     </form>

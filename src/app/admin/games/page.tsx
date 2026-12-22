@@ -12,6 +12,7 @@ import {
 import { FormSuccess } from "@/components/ui/form-message";
 import { requireAdmin } from "@/lib/admin";
 import { getCatalogDuplicates, searchGames } from "@/lib/admin-data";
+import { ArrowRight } from "@/components/ui/icons";
 
 export const metadata = { title: "Games" };
 
@@ -143,7 +144,7 @@ async function Duplicates() {
               <span className="text-[var(--color-muted)]">
                 ({merge.plays} play{merge.plays === 1 ? "" : "s"})
               </span>
-              <span aria-hidden>→</span>
+              <span aria-hidden><ArrowRight className="h-4 w-4" /></span>
               <span className="sr-only">probably the same as</span>
               <Link href={`/admin/games/${keep.id}`} className="font-semibold hover:underline">
                 {keep.name}

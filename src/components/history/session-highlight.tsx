@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormError } from "@/components/ui/form-message";
 import { PhotoInput } from "@/components/play/photo-input";
+import { Plus } from "@/components/ui/icons";
 
 export function SessionHighlight({
   sessionId,
@@ -30,6 +31,20 @@ export function SessionHighlight({
 
   if (!hasContent && !canEdit) return null;
 
+  if (!hasContent && !editing) {
+    return (
+      <button
+        id="highlight"
+        type="button"
+        className="inline-flex min-h-11 scroll-mt-20 items-center text-sm font-semibold text-[var(--color-teal)]"
+        onClick={() => setEditing(true)}
+      >
+        <Plus />
+        Add a highlight
+      </button>
+    );
+  }
+
   return (
     <section id="highlight" className="scroll-mt-20 rounded-3xl border border-[var(--color-amber)]/30 bg-[var(--color-panel)] overflow-hidden">
       <div className="px-4 py-3 border-b border-[var(--color-divider)] flex items-center justify-between gap-3">
@@ -42,20 +57,16 @@ export function SessionHighlight({
             className="-my-2 min-h-11 px-2 text-sm font-semibold text-[var(--color-teal)]"
             onClick={() => setEditing(true)}
           >
-            {hasContent ? "Edit" : "Add"}
+            Edit
           </button>
         )}
       </div>
 
       {!editing ? (
         <div className="p-4 space-y-4">
-          {note ? (
+          {note && (
             <p className="whitespace-pre-wrap text-[var(--color-ink-soft)]">
               {note}
-            </p>
-          ) : (
-            <p className="text-sm text-[var(--color-muted)]">
-              No highlight note yet.
             </p>
           )}
           {imageKey && (
@@ -102,6 +113,7 @@ export function SessionHighlight({
               id="highlightNote"
               name="highlightNote"
               defaultValue={note ?? ""}
+              autoFocus={!hasContent}
             />
           </div>
           <PhotoInput
@@ -111,8 +123,13 @@ export function SessionHighlight({
             onBusyChange={setPhotoBusy}
           />
           {imageKey && (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="removeImage" value="1" />
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="removeImage"
+                value="1"
+                className="h-5 w-5 shrink-0 accent-[var(--color-teal)]"
+              />
               Remove current photo
             </label>
           )}

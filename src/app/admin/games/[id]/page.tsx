@@ -17,6 +17,7 @@ import {
 import { getAdminGame } from "@/lib/admin-data";
 import { isLikelyDuplicate } from "@/lib/game-similarity";
 import { GAME_CATEGORIES } from "@/lib/validations";
+import { ArrowLeft } from "@/components/ui/icons";
 
 export const metadata = { title: "Game" };
 
@@ -42,7 +43,7 @@ export default async function AdminGamePage({ params, searchParams }: Props) {
     <>
       <p className="text-sm">
         <Link href="/admin/games" className="text-[var(--color-teal)] hover:underline">
-          ← Games
+          <ArrowLeft />Games
         </Link>
       </p>
       <AdminHeader eyebrow="Game" title={game.name}>

@@ -7,6 +7,7 @@ import { RatingChips, overallLine } from "@/components/ratings/rating-picker";
 import { attempt } from "@/lib/attempt";
 import { ratePlayWithTokenAction } from "@/lib/rating-actions";
 import { FormError } from "@/components/ui/form-message";
+import { ArrowRight } from "@/components/ui/icons";
 
 /**
  * Email-link rating. The number tapped in the email arrives pre-selected, and
@@ -60,7 +61,7 @@ export function RateByLinkForm({
             href={`/history/${sessionId}`}
             className="inline-flex h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
           >
-            Open in Jogo →
+            Open in Jogo<ArrowRight />
           </Link>
         </div>
       </div>

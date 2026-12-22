@@ -8,6 +8,10 @@ export type StackPlayer = {
   isWinner: boolean;
 };
 
+/** Most circles in one stack, so a big table still fits a phone. */
+const MAX_SHOWN = 5;
+
+/** Everyone who played, winners last and ringed. Initials stay readable. */
 export function PlayerStack({
   players,
   className,
@@ -15,30 +19,33 @@ export function PlayerStack({
   players: StackPlayer[];
   className?: string;
 }) {
-  const winners = players.filter((p) => p.isWinner);
-  const others = players.filter((p) => !p.isWinner);
-  const ordered = [...others, ...winners];
+  if (players.length === 0) return null;
 
-  if (ordered.length === 0) return null;
+  const winners = players.filter((p) => p.isWinner).slice(0, MAX_SHOWN);
+  const others = players
+    .filter((p) => !p.isWinner)
+    .slice(0, MAX_SHOWN - winners.length);
+  const shown = [...others, ...winners];
+  const extra = players.length - shown.length;
 
   return (
     <div
-      className={cn("flex items-center shrink-0", className)}
+      role="img"
+      className={cn("flex shrink-0 items-center gap-0.5", className)}
       aria-label={players.map((p) => p.name).join(", ")}
     >
-      {ordered.map((player, index) => (
+      {extra > 0 && (
+        <span className="mr-0.5 text-xs text-[var(--color-muted)]">+{extra}</span>
+      )}
+      {shown.map((player) => (
         <span
           key={player.id}
           className={cn(
-            "relative inline-flex rounded-full ring-2 ring-[var(--color-panel)]",
-            index > 0 && "-ml-2.5",
+            "inline-flex rounded-full",
             player.isWinner &&
-              "ring-[var(--color-amber)] shadow-[var(--glow-pink)] z-10 ml-1",
+              "mx-0.5 ring-2 ring-[var(--color-amber)] shadow-[var(--glow-pink)]",
           )}
-          style={{ zIndex: player.isWinner ? 20 : index + 1 }}
-          title={
-            player.isWinner ? `${player.name} (winner)` : player.name
-          }
+          title={player.isWinner ? `${player.name} (winner)` : player.name}
         >
           <Avatar name={player.name} color={player.color} size="sm" />
         </span>

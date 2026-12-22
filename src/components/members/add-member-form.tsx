@@ -7,7 +7,7 @@ import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FormError, FormSuccess } from "@/components/ui/form-message";
+import { FormError } from "@/components/ui/form-message";
 
 export function AddMemberForm({ isGuest = false }: { isGuest?: boolean }) {
   const idPrefix = isGuest ? "guest" : "member";
@@ -97,8 +97,8 @@ export function AddMemberForm({ isGuest = false }: { isGuest?: boolean }) {
         </div>
       </div>
       <FormError>{error}</FormError>
-      <div role="status" className="space-y-2 empty:hidden">
-        {added && <FormSuccess>{added}</FormSuccess>}
+      <div role="status" className="space-y-2 empty:sr-only">
+        {added && <p className="text-sm text-[var(--color-teal)]">{added}</p>}
         {inviteFailed && (
           <FormError className="border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 text-[var(--color-ink)]">
             The invite email didn’t send. Share a join link with them instead.

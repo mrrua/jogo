@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { countOpenMessages, requireAdmin } from "@/lib/admin";
+import { ArrowRight } from "@/components/ui/icons";
 
 export const metadata: Metadata = {
   title: { template: "%s · Admin · Jogo", default: "Admin · Jogo" },
@@ -25,7 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <span className="ml-2 hidden text-[var(--color-muted)] sm:inline">{admin.email}</span>
             </p>
             <Link href="/dashboard" className="font-semibold text-[var(--color-teal)]">
-              Back to Jogo →
+              Back to Jogo<ArrowRight />
             </Link>
           </div>
           <AdminNav openMessages={openMessages} />

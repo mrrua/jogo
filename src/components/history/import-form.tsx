@@ -6,6 +6,7 @@ import { LOAD_FAILED, attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
 import { importSessionsAction, type ImportSummary } from "@/lib/import-actions";
 import { FormError } from "@/components/ui/form-message";
+import { ArrowRight } from "@/components/ui/icons";
 
 export function ImportForm() {
   const [csv, setCsv] = useState<string | null>(null);
@@ -61,8 +62,8 @@ export function ImportForm() {
             `Added ${done.newGames.length} game${done.newGames.length === 1 ? "" : "s"} to the catalog. `}
           Achievements aren’t awarded for imported games.
         </p>
-        <Link href="/history" className="inline-block font-semibold text-[var(--color-teal)]">
-          See history →
+        <Link href="/history" className="inline-flex min-h-11 items-center font-semibold text-[var(--color-teal)]">
+          See history<ArrowRight />
         </Link>
       </div>
     );
@@ -85,9 +86,10 @@ export function ImportForm() {
         />
       </label>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
         <input
           type="checkbox"
+          className="h-5 w-5 shrink-0 accent-[var(--color-teal)]"
           checked={addGuests}
           onChange={(e) => {
             setAddGuests(e.target.checked);

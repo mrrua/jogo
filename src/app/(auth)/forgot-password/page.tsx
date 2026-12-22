@@ -86,7 +86,7 @@ export default function ForgotPasswordPage() {
             No email after a few minutes? Check spam, make sure the address is the one you signed up with, then ask again. You can request up to 3 links an hour.
           </p>
           <p className="text-center text-sm text-[var(--color-muted)]">
-            <Link href="/login" className="text-[var(--color-teal)] font-medium">
+            <Link href="/login" className="inline-flex min-h-11 items-center text-[var(--color-teal)] font-medium">
               Back to sign in
             </Link>
           </p>

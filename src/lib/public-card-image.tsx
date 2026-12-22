@@ -56,7 +56,7 @@ export function renderPublicCardImage(card: PublicCardData, headers?: HeadersIni
   const facts: string[] = [];
   if (card.bestGame) facts.push(`Best at ${card.bestGame.name} (${card.bestGame.wins}/${card.bestGame.played})`);
   if (card.favourites[0]) {
-    facts.push(`Favourite: ${card.favourites[0].name} ${formatGameRating(card.favourites[0].average)}/10`);
+    facts.push(`Favorite: ${card.favourites[0].name} ${formatGameRating(card.favourites[0].average)}/10`);
   }
   if (card.rival) facts.push(`Top rival: ${card.rival.wins}–${card.rival.losses}`);
   if (card.achievements.length > 0) {

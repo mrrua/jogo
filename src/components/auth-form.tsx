@@ -172,7 +172,7 @@ export function AuthForm({
         <p className="text-center text-sm">
           <Link
             href="/forgot-password"
-            className="text-[var(--color-teal)] font-medium"
+            className="inline-flex min-h-11 items-center text-[var(--color-teal)] font-medium"
           >
             Forgot password?
           </Link>
@@ -185,7 +185,7 @@ export function AuthForm({
             Already have an account?{" "}
             <Link
               href={`/login${query}`}
-              className="text-[var(--color-teal)] font-medium"
+              className="inline-flex min-h-11 items-center text-[var(--color-teal)] font-medium"
             >
               Sign in
             </Link>
@@ -195,7 +195,7 @@ export function AuthForm({
             New to Jogo?{" "}
             <Link
               href={`/signup${query}`}
-              className="text-[var(--color-teal)] font-medium"
+              className="inline-flex min-h-11 items-center text-[var(--color-teal)] font-medium"
             >
               Create an account
             </Link>

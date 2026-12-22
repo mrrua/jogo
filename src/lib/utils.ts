@@ -13,7 +13,7 @@ export function formatWinPct(wins: number, played: number) {
   return `${Math.round((wins / played) * 100)}%`;
 }
 
-/** Names screen readers say for each avatar colour, in AVATAR_COLORS order. */
+/** Names screen readers say for each avatar color, in AVATAR_COLORS order. */
 export const AVATAR_COLOR_NAMES = [
   "Lime",
   "Magenta",

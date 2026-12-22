@@ -14,6 +14,7 @@ import { LOAD_FAILED, attempt } from "@/lib/attempt";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { FormError } from "@/components/ui/form-message";
+import { ArrowRight } from "@/components/ui/icons";
 
 /** Credit BGG wherever its data shows (their terms ask for it). */
 export function BggCredit({ className }: { className?: string }) {
@@ -235,9 +236,9 @@ export function LinkGameToBgg({
       {existingId && (
         <Link
           href={`/games/${gameId}?merge=${existingId}#merge`}
-          className="text-sm font-semibold text-[var(--color-teal)]"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
         >
-          Merge into it instead →
+          Merge into it instead<ArrowRight />
         </Link>
       )}
     </div>

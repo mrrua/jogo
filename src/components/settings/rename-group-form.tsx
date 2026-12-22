@@ -60,8 +60,8 @@ export function RenameGroupForm({
       <Button type="submit" size="sm" variant="secondary" disabled={pending}>
         {pending ? "Saving…" : "Rename"}
       </Button>
-      <div role="status" className="basis-full empty:hidden">
-        {saved && <FormSuccess>Group renamed.</FormSuccess>}
+      <div className={saved ? "basis-full" : undefined}>
+        <FormSuccess>{saved ? "Group renamed." : null}</FormSuccess>
       </div>
       <FormError className="basis-full">{error}</FormError>
     </form>

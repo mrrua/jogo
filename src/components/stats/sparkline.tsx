@@ -1,4 +1,4 @@
-/** Tiny line chart for a rating history (oldest → newest). */
+/** Tiny line chart for a rating history, oldest first. */
 export function Sparkline({
   values,
   width = 240,
@@ -25,23 +25,30 @@ export function Sparkline({
     .join(" ");
   const [lx, ly] = points[points.length - 1]!;
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="w-full h-12"
-      role="img"
-      aria-label={label}
-      preserveAspectRatio="none"
-    >
-      <path
-        d={d}
-        fill="none"
-        stroke="var(--color-teal)"
-        strokeWidth={2}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
+    <div className="relative">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="block h-12 w-full"
+        role="img"
+        aria-label={label}
+        preserveAspectRatio="none"
+      >
+        <path
+          d={d}
+          fill="none"
+          stroke="var(--color-teal)"
+          strokeWidth={2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      {/* Outside the stretched drawing, so it stays round. */}
+      <span
+        aria-hidden
+        className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-teal)]"
+        style={{ left: `${(lx / width) * 100}%`, top: `${(ly / height) * 100}%` }}
       />
-      <circle cx={lx} cy={ly} r={3} fill="var(--color-teal)" />
-    </svg>
+    </div>
   );
 }

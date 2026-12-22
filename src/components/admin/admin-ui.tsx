@@ -2,6 +2,7 @@ import Link from "next/link";
 import { format, formatDistanceToNowStrict } from "date-fns";
 import { ADMIN_ACTION_LABELS } from "@/lib/admin";
 import { cn } from "@/lib/utils";
+import { ArrowLeft, ArrowRight } from "@/components/ui/icons";
 
 export function AdminHeader({
   eyebrow,
@@ -154,12 +155,12 @@ export function Pager({
         <span className="flex gap-3">
           {page > 1 && (
             <Link href={href(page - 1)} className="font-semibold text-[var(--color-teal)]">
-              ← Newer
+              <ArrowLeft />Newer
             </Link>
           )}
           {page < pages && (
             <Link href={href(page + 1)} className="font-semibold text-[var(--color-teal)]">
-              Older →
+              Older<ArrowRight />
             </Link>
           )}
         </span>

@@ -13,10 +13,10 @@ export default function AppNotFound() {
         from the menu at the top if you think it should be here.
       </p>
       <div className="flex justify-center gap-4 text-sm font-semibold">
-        <Link href="/dashboard" className="text-[var(--color-teal)]">
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center text-[var(--color-teal)]">
           Home
         </Link>
-        <Link href="/history" className="text-[var(--color-teal)]">
+        <Link href="/history" className="inline-flex min-h-11 items-center text-[var(--color-teal)]">
           History
         </Link>
       </div>

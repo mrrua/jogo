@@ -1,7 +1,7 @@
 type Row = {
   label: string;
   value: number;
-  /** Optional bar colour, e.g. a player's avatar colour. */
+  /** Optional bar color, e.g. a player's avatar color. */
   color?: string;
 };
 
@@ -44,7 +44,7 @@ export function RankedBars({
           {sorted.map((row) => (
             <li key={row.label}>
               <div className="mb-1 flex items-center justify-between gap-3">
-                <span className="font-semibold truncate">{row.label}</span>
+                <span className="min-w-0 break-words font-semibold">{row.label}</span>
                 <span className="shrink-0 text-sm tabular-nums text-[var(--color-muted)]">
                   {row.value} {row.value === 1 ? unit : `${unit}s`}
                 </span>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ImportForm } from "@/components/history/import-form";
 import { requireGroupAccess } from "@/lib/session";
+import { ArrowLeft } from "@/components/ui/icons";
 
 export const metadata = { title: "Import games" };
 
@@ -11,7 +12,7 @@ export default async function ImportPage() {
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
         <Link href="/history" className="text-sm font-medium text-[var(--color-teal)]">
-          ← History
+          <ArrowLeft />History
         </Link>
         <h1 className="mt-3 font-[family-name:var(--font-display)] text-4xl tracking-tight">
           Import games

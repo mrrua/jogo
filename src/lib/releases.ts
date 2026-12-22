@@ -10,6 +10,29 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.24.0",
+    date: "2026-12-22",
+    title: "Polished",
+    highlights: [
+      "Home shows your last three nights, each with its games and who won. “Include guests in stats” sits beside the standings.",
+      "Night pages say who won the most that night, and have a button to record another game.",
+      "Achievements look the same everywhere and say what they were for.",
+      "Undo stays on a game’s page for the full 15 minutes after you record it.",
+      "On a computer, Play is a comfortable width and the save button sits beside the form, clear of the choices.",
+      "On a game’s page, Delete is a quiet button at the bottom, and an empty highlight is one “Add a highlight” link.",
+      "Player pages have one list of games to sort by most played, best win rate or toughest, and the Skill chart shows the first, current and peak values.",
+      "Wins and win rate are one list in the group report, and long game names are shown in full.",
+      "“Browse all games” on the Games page and “Add or invite” on Members are one tap from the top.",
+      "Making your player card private, merging games and deleting a game ask first and say what happens.",
+      "Player circles no longer cover each other’s initials.",
+      "Home says how each game’s champion is decided: the highest Skill, after 3 games.",
+      "Date filters match the other fields on phones, and more links, checkboxes and headings are easy to tap.",
+      "Symbols such as arrows, ticks and play buttons are drawn, so they look the same on every phone.",
+      "Screen readers announce saved messages and how many games a filter finds.",
+      "Retired members’ cards are easy to read, older release notes fold away, and Sign out is at the end of “Your account”.",
+    ],
+  },
+  {
     version: "0.23.0",
     date: "2026-12-21",
     title: "Home is one page, and rankings live in Reports",
@@ -24,7 +47,7 @@ export const RELEASES: ReleaseNote[] = [
       "Retire sits in its own section, away from Save, and an Undo appears straight after retiring.",
       "Ownership transfer is labelled, and the confirmation says what changes and who can reverse it.",
       "Tapping a rating saves it and says “Saved”, with Undo. Clearing a rating is a separate “Clear rating” link.",
-      "Small buttons, fold-out headings and the colour picker have larger tap areas on phones.",
+      "Small buttons, fold-out headings and the color picker have larger tap areas on phones.",
       "Verification and reset emails are more reliable when mail settings have quotes around them.",
     ],
   },
@@ -49,7 +72,7 @@ export const RELEASES: ReleaseNote[] = [
       "A new “How Jogo works” page and a Help section in Settings link to it and to What’s new.",
       "Anyone who views a public player card can report it, and owners see the reports on the Members page.",
       "The landing page leads with what Jogo does and shows an example scoreboard.",
-      "Screen readers hear which theme and avatar colour is chosen, which rating is set, and when a save succeeds. Ratings work with the arrow keys.",
+      "Screen readers hear which theme and avatar color is chosen, which rating is set, and when a save succeeds. Ratings work with the arrow keys.",
       "Text is at least 12px, field borders and placeholders are easier to see, and each page has its own browser title.",
       "On phones, the bottom menu shows one current page, and Settings is marked when you are on it.",
     ],
@@ -137,7 +160,7 @@ export const RELEASES: ReleaseNote[] = [
     highlights: [
       "Share your player card: pick a username to get a public page at /u/yourname, with a preview image for chats and a Download image button.",
       "Cards and their share image include a Skill-over-time chart and your achievements.",
-      "Choose what your card shows (Skill, win rate, favourite games, top rival, achievements), make it private anytime, and your username stays yours.",
+      "Choose what your card shows (Skill, win rate, favorite games, top rival, achievements), make it private anytime, and your username stays yours.",
       "Picking a username is easy: type just your name, see the full link as you go, and Jogo checks whether it's available.",
       "Show a QR code of your card link so friends can open it at the table.",
       "Player pages show head to head against everyone, with your own record first.",
@@ -151,7 +174,7 @@ export const RELEASES: ReleaseNote[] = [
     date: "2026-12-12",
     title: "Members and History, upgraded",
     highlights: [
-      "Members are full-width cards with each person's Skill, wins, win rate, games played, favourite game, and when they last played.",
+      "Members are full-width cards with each person's Skill, wins, win rate, games played, favorite game, and when they last played.",
       "Sort members by most wins, highest Skill, best win rate, most games, recently active, or name.",
       "History groups games by night, with a heading that links to that night's page.",
       "Filter History by people: tap faces to see games they all played, or games one of them won.",
@@ -217,7 +240,7 @@ export const RELEASES: ReleaseNote[] = [
     highlights: [
       "Rate any game you played from 1 to 10, right on its page in History. Your rating of a game is the average of the plays you rated in any of your groups; skipped plays don't count.",
       "When someone else records a game you were in, Jogo emails you a one-tap rating. No sign-in needed. Turn these off in Settings or from the email.",
-      "Each game's page shows how everyone rates it, and player pages show their favourite games.",
+      "Each game's page shows how everyone rates it, and player pages show their favorite games.",
     ],
   },
   {

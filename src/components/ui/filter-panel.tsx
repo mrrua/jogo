@@ -115,13 +115,19 @@ export function FilterPanel({
         </button>
       </div>
 
-      {(footer || canClear || pending) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          {(footer || pending) && (
-            <span role="status" className="text-[var(--color-muted)]">
-              {pending ? "Updating…" : resultLabel}
-            </span>
-          )}
+      {/* The count is always read out; it shows where the page doesn't have it. */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-4 gap-y-1 text-sm",
+          !(footer || canClear || pending) && "sr-only",
+        )}
+      >
+          <span
+            role="status"
+            className={footer || pending ? "text-[var(--color-muted)]" : "sr-only"}
+          >
+            {pending ? "Updating…" : resultLabel}
+          </span>
           {canClear && (
             <button
               type="button"
@@ -132,8 +138,7 @@ export function FilterPanel({
             </button>
           )}
           {footer}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

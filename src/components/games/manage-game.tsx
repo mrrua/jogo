@@ -13,7 +13,9 @@ import { attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FormError } from "@/components/ui/form-message";
+import { FormError, FormSuccess } from "@/components/ui/form-message";
+import { ArrowRight } from "@/components/ui/icons";
+import { useConfirm } from "@/components/ui/confirm";
 
 type GameFields = {
   id: string;
@@ -28,9 +30,12 @@ const selectClass =
   "w-full h-11 rounded-xl border border-[var(--color-border)] px-3 bg-[var(--color-panel)]";
 
 function Status({ error, success }: { error: string | null; success: string | null }) {
-  if (error) return <FormError>{error}</FormError>;
-  if (success) return <p className="text-sm text-[var(--color-teal)]">{success}</p>;
-  return null;
+  return (
+    <>
+      <FormError>{error}</FormError>
+      <FormSuccess>{success}</FormSuccess>
+    </>
+  );
 }
 
 export function EditGameForm({
@@ -135,9 +140,9 @@ export function EditGameForm({
         <p className="text-sm">
           <Link
             href={`/games/${game.id}?merge=${existingId}#merge`}
-            className="font-semibold text-[var(--color-teal)]"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
           >
-            Merge into it instead →
+            Merge into it instead<ArrowRight />
           </Link>
         </p>
       )}
@@ -164,10 +169,28 @@ export function MergeGameForm({
       ? initialTargetId
       : (suggested[0]?.id ?? ""),
   );
-  const [confirming, setConfirming] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const target = all.find((g) => g.id === targetId);
+
+  async function merge() {
+    if (!target) return;
+    const ok = await confirm(
+      `This moves your group’s ${groupPlays} game${groupPlays === 1 ? "" : "s"} of ${game.name}, with their ratings, to ${target.name}. Stats and records will count them as ${target.name}. It can’t be undone.`,
+      {
+        title: `Merge into ${target.name}?`,
+        confirmLabel: "Merge games",
+        danger: true,
+      },
+    );
+    if (!ok) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await attempt(() => mergeGameAction(game.id, target.id));
+      if (result && "error" in result) setError(result.error);
+    });
+  }
 
   if (all.length === 0) {
     return (
@@ -185,10 +208,7 @@ export function MergeGameForm({
           id="merge-target"
           className={selectClass}
           value={targetId}
-          onChange={(e) => {
-            setTargetId(e.target.value);
-            setConfirming(false);
-          }}
+          onChange={(e) => setTargetId(e.target.value)}
         >
           <option value="">Choose a game…</option>
           {suggested.length > 0 && (
@@ -211,90 +231,45 @@ export function MergeGameForm({
           )}
         </select>
       </div>
-      {!confirming ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          disabled={!target}
-          onClick={() => setConfirming(true)}
-        >
-          Merge…
-        </Button>
-      ) : (
-        <div className="space-y-3 rounded-2xl border border-[var(--color-amber)]/40 p-4">
-          <p className="text-sm">
-            Move this group&apos;s <strong>{groupPlays}</strong> game
-            {groupPlays === 1 ? "" : "s"} of <strong>{game.name}</strong>, with
-            their ratings, to <strong>{target?.name}</strong>. Stats and records
-            will count them as {target?.name}. This can&apos;t be undone.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={pending}
-              onClick={() =>
-                startTransition(async () => {
-                  setError(null);
-                  const result = await attempt(() => mergeGameAction(game.id, targetId));
-                  if (result && "error" in result) setError(result.error);
-                })
-              }
-            >
-              {pending ? "Merging…" : `Merge into ${target?.name}`}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setConfirming(false)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        disabled={!target || pending}
+        onClick={merge}
+      >
+        {pending ? "Merging…" : "Merge…"}
+      </Button>
+      {confirmDialog}
       <Status error={error} success={null} />
     </div>
   );
 }
 
 export function DeleteGameButton({ gameId, name }: { gameId: string; name: string }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  if (!confirming) {
-    return (
-      <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(true)}>
-        Delete {name}…
-      </Button>
+  async function remove() {
+    const ok = await confirm(
+      `Nobody has played ${name}. This takes it out of the catalog, and it can’t be undone.`,
+      { title: `Delete ${name}?`, confirmLabel: "Delete game", danger: true },
     );
+    if (!ok) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await attempt(() => deleteGameAction(gameId));
+      if (result && "error" in result) setError(result.error);
+    });
   }
+
   return (
     <div className="space-y-2">
-      <p className="text-sm">Nobody has played {name}. Delete it from the catalog?</p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="danger"
-          disabled={pending}
-          onClick={() =>
-            startTransition(async () => {
-              setError(null);
-              const result = await attempt(() => deleteGameAction(gameId));
-              if (result && "error" in result) setError(result.error);
-            })
-          }
-        >
-          {pending ? "Deleting…" : "Delete game"}
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-          Cancel
-        </Button>
-      </div>
+      {confirmDialog}
+      <Button type="button" size="sm" variant="quiet-danger" disabled={pending} onClick={remove}>
+        {pending ? "Deleting…" : `Delete ${name}…`}
+      </Button>
       <Status error={error} success={null} />
     </div>
   );

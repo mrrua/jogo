@@ -29,6 +29,9 @@ import {
   sessionGraceRemainingMs,
 } from "@/lib/permissions";
 import { requireGroupAccess, titleScope } from "@/lib/session";
+import { ArrowLeft, Replay } from "@/components/ui/icons";
+import { AchievementList } from "@/components/stats/achievement-list";
+import { UndoGameButton } from "@/components/history/undo-game-button";
 
 export async function generateMetadata({
   params,
@@ -81,10 +84,8 @@ export default async function SessionDetailPage({
     createdAt: gameSession.createdAt,
   });
   const graceMs = sessionGraceRemainingMs(gameSession.createdAt);
-  const inGrace =
-    !isOwner &&
-    gameSession.createdByUserId === authSession.user.id &&
-    graceMs > 0;
+  const recordedByViewer = gameSession.createdByUserId === authSession.user.id;
+  const inGrace = !isOwner && recordedByViewer && graceMs > 0;
 
   const mode = isOutcomeMode(gameSession.outcomeMode)
     ? gameSession.outcomeMode
@@ -94,7 +95,7 @@ export default async function SessionDetailPage({
     prisma.achievementUnlock.findMany({
       where: { sessionId: gameSession.id },
       include: {
-        member: { select: { displayName: true } },
+        member: { select: { displayName: true, avatarColor: true } },
       },
     }),
     mode === "coop" ? Promise.resolve(null) : getGroupRatings(group.id),
@@ -164,7 +165,7 @@ export default async function SessionDetailPage({
           href="/history"
           className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
-          ← History
+          <ArrowLeft />History
         </Link>
         <ResultBanner
           mode={mode}
@@ -198,7 +199,7 @@ export default async function SessionDetailPage({
           href={`/play?again=${gameSession.id}`}
           className="inline-flex h-11 items-center rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
         >
-          ↻ Play again
+          <Replay />Play again
         </Link>
         <Link
           href={`/play?again=${gameSession.id}&keep=players`}
@@ -206,6 +207,13 @@ export default async function SessionDetailPage({
         >
           Same players, new game
         </Link>
+        {recordedByViewer && graceMs > 0 && (
+          <UndoGameButton
+            sessionId={gameSession.id}
+            gameName={gameSession.gameNameSnapshot}
+            remainingMs={graceMs}
+          />
+        )}
       </div>
 
       {groups.map((g) => (
@@ -234,7 +242,7 @@ export default async function SessionDetailPage({
               return (
                 <li
                   key={player.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5"
+                  className="relative flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar
@@ -244,7 +252,7 @@ export default async function SessionDetailPage({
                     <div className="min-w-0">
                       <Link
                         href={`/players/${player.memberId}`}
-                        className="font-medium hover:text-[var(--color-teal)]"
+                        className="font-medium after:absolute after:inset-0 hover:text-[var(--color-teal)]"
                       >
                         {player.memberNameSnapshot}
                         {player.member.isGuest ? (
@@ -272,7 +280,7 @@ export default async function SessionDetailPage({
                     {delta != null && (
                       <span
                         className={cn(
-                          "text-xs tabular-nums",
+                          "relative z-10 text-xs tabular-nums",
                           Math.round(delta) > 0
                             ? "text-[var(--color-teal)]"
                             : "text-[var(--color-muted)]",
@@ -304,7 +312,7 @@ export default async function SessionDetailPage({
             </h2>
             <p className="text-sm text-[var(--color-muted)]">
               How much do you like this game? 1 is not for me, 10 is an
-              all-time favourite. Optional, and only your own rating.
+              all-time favorite. Optional, and only your own rating.
             </p>
           </div>
           <PlayRatingPicker
@@ -328,19 +336,25 @@ export default async function SessionDetailPage({
       )}
 
       {unlocks.length > 0 && (
-        <section className="rounded-3xl border border-[var(--color-teal)]/30 bg-[var(--color-panel)] p-4">
-          <h2 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)] mb-2">
+        <section>
+          <h2 className="mb-3 font-[family-name:var(--font-display)] text-xl">
             Unlocked
           </h2>
-          <ul className="space-y-1 text-sm">
-            {unlocks.map((u) => (
-              <li key={u.id}>
-                <span className="font-semibold">{u.member.displayName}</span>
-                {" — "}
-                {achievementById(u.ruleId)?.title ?? u.ruleId}
-              </li>
-            ))}
-          </ul>
+          <AchievementList
+            items={unlocks.map((u) => {
+              const rule = achievementById(u.ruleId);
+              return {
+                id: u.id,
+                title: rule?.title ?? u.ruleId,
+                description: rule?.description,
+                person: {
+                  id: u.memberId,
+                  name: u.member.displayName,
+                  color: u.member.avatarColor,
+                },
+              };
+            })}
+          />
         </section>
       )}
 
@@ -352,8 +366,8 @@ export default async function SessionDetailPage({
       />
 
       {canManage ? (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-3">
+        <div className="space-y-2 border-t border-[var(--color-divider)] pt-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <Link
               href={`/history/${gameSession.id}/edit`}
               className="inline-flex h-11 items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 text-sm font-medium"
@@ -376,7 +390,7 @@ export default async function SessionDetailPage({
         <p className="text-sm text-[var(--color-muted)]">
           Members can record games and fix their own entry for{" "}
           {SESSION_EDIT_GRACE_MS / 60000} minutes. After that, only owners can
-          edit or delete sessions.
+          edit or delete games.
         </p>
       )}
     </div>

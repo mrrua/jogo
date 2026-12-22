@@ -14,13 +14,12 @@ import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { requireGroupAccess, titleScope } from "@/lib/session";
 import { getHeadToHead, getPlayerStats } from "@/lib/stats";
 import { formatGameRating, getMemberFavouriteGames } from "@/lib/game-ratings";
-import { Sparkline } from "@/components/stats/sparkline";
-import {
-  PROVISIONAL_GAMES,
-  SKILL_EXPLAINER,
-  formatRatingDelta,
-} from "@/lib/ratings";
+import { SkillChart } from "@/components/stats/skill-chart";
+import { SKILL_EXPLAINER, formatRatingDelta } from "@/lib/ratings";
 import { cn, formatWinPct } from "@/lib/utils";
+import { ArrowLeft } from "@/components/ui/icons";
+import { AchievementList } from "@/components/stats/achievement-list";
+import { PlayerGames } from "@/components/players/player-games";
 
 export async function generateMetadata({
   params,
@@ -80,7 +79,7 @@ export default async function PlayerPage({
           href="/members"
           className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
-          ← Members
+          <ArrowLeft />Members
         </Link>
         <div className="mt-4 flex items-center gap-4">
           <Avatar
@@ -115,7 +114,7 @@ export default async function PlayerPage({
                     Top rival:{" "}
                     <Link
                       href={`/players/${rival.memberId}`}
-                      className="font-semibold text-[var(--color-ink)] hover:text-[var(--color-teal)]"
+                      className="inline-flex min-h-11 items-center font-semibold text-[var(--color-ink)] hover:text-[var(--color-teal)]"
                     >
                       {rival.displayName}
                     </Link>{" "}
@@ -161,7 +160,7 @@ export default async function PlayerPage({
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-[var(--color-teal)]/40 bg-[var(--color-panel)] p-4">
           <p className="text-xs text-[var(--color-muted)]">
-            Skill{stats.rating?.provisional ? " · settling" : ""}
+            Skill{stats.rating?.provisional ? " · still settling" : ""}
           </p>
           <p className="stat-number text-3xl mt-1 text-[var(--color-teal)]">
             {stats.rating ? Math.round(stats.rating.rating) : "—"}
@@ -192,18 +191,14 @@ export default async function PlayerPage({
         <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 space-y-3">
           {stats.ratingHistory.length >= 2 && (
             <div>
-              <p className="text-sm text-[var(--color-muted)] mb-1">
+              <p className="text-sm text-[var(--color-muted)] mb-3">
                 {SKILL_EXPLAINER}
               </p>
-              <p className="text-sm text-[var(--color-muted)] mb-2">
-                Skill over {stats.ratingHistory.length} competitive games
-                {stats.rating?.provisional
-                  ? ` (settles after ${PROVISIONAL_GAMES})`
-                  : ""}
-              </p>
-              <Sparkline
+              <SkillChart
+                name={stats.member.displayName}
                 values={stats.ratingHistory}
-                label={`${stats.member.displayName}'s skill history`}
+                peak={stats.rating?.peak ?? Math.max(...stats.ratingHistory)}
+                provisional={stats.rating?.provisional ?? false}
               />
             </div>
           )}
@@ -282,31 +277,21 @@ export default async function PlayerPage({
             No achievements unlocked yet.
           </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {achievements.map((a) => (
-              <li
-                key={a.id}
-                className="rounded-2xl neon-panel px-4 py-3"
-              >
-                <p className="font-semibold text-[var(--color-amber)]">
-                  {a.rule?.title ?? a.ruleId}
-                </p>
-                <p className="text-sm text-[var(--color-muted)]">
-                  {a.rule?.description}
-                </p>
-                <p className="mt-1 text-xs text-[var(--color-muted)]">
-                  {format(a.unlockedAt, "MMM d, yyyy")}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <AchievementList
+            items={achievements.map((a) => ({
+              id: a.id,
+              title: a.rule?.title ?? a.ruleId,
+              description: a.rule?.description,
+              date: a.unlockedAt,
+            }))}
+          />
         )}
       </section>
 
       {favourites.length > 0 && (
         <section>
           <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
-            Favourite games
+            Favorite games
           </h2>
           <ul className="space-y-2">
             {favourites.slice(0, 5).map((game) => (
@@ -331,78 +316,10 @@ export default async function PlayerPage({
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
-          Most played
+          Games
         </h2>
-        {stats.mostFrequent.length === 0 ? (
-          <p className="text-[var(--color-muted)]">No games yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {stats.mostFrequent.map((game) => (
-              <li key={game.gameId}>
-                <Link
-                  href={`/games/${game.gameId}`}
-                  className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3 hover:border-[var(--color-teal)]/50"
-                >
-                  <span className="font-medium">{game.name}</span>
-                  <span className="text-sm text-[var(--color-muted)]">
-                    {game.wins}/{game.played} wins
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        <PlayerGames games={stats.games} />
       </section>
-
-      <section>
-        <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
-          Best games
-        </h2>
-        {stats.bestGames.length === 0 ? (
-          <p className="text-[var(--color-muted)]">
-            Needs at least 2 games of one title to rank.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {stats.bestGames.map((game) => (
-              <li key={game.gameId}>
-                <Link
-                  href={`/games/${game.gameId}`}
-                  className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3 hover:border-[var(--color-teal)]/50"
-                >
-                  <span className="font-medium">{game.name}</span>
-                  <span className="text-sm text-[var(--color-muted)]">
-                    {formatWinPct(game.wins, game.played)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {stats.worstGames.length > 0 && (
-        <section>
-          <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
-            Toughest games
-          </h2>
-          <ul className="space-y-2">
-            {stats.worstGames.map((game) => (
-              <li key={game.gameId}>
-                <Link
-                  href={`/games/${game.gameId}`}
-                  className="flex justify-between rounded-xl bg-[var(--color-panel)] border border-[var(--color-border)] px-4 py-3 hover:border-[var(--color-teal)]/50"
-                >
-                  <span className="font-medium">{game.name}</span>
-                  <span className="text-sm text-[var(--color-muted)]">
-                    {formatWinPct(game.wins, game.played)} · {game.wins}/{game.played} wins
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
