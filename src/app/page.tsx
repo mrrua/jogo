@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
+import { Logo } from "@/components/logo";
 
 /** A sample standings table so visitors see what a group gets. */
 function ExampleScoreboard() {
@@ -83,8 +84,8 @@ export default async function LandingPage() {
 
       <div className="relative mx-auto flex min-h-dvh max-w-6xl flex-col px-6 py-8">
         <header className="flex items-center justify-between">
-          <p className="font-[family-name:var(--font-display)] text-3xl neon-text animate-neon-pulse">
-            Jogo
+          <p className="inline-block text-4xl">
+            <Logo className="animate-neon-pulse" />
           </p>
           <Link
             href="/login"

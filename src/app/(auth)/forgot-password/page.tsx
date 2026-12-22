@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormError } from "@/components/ui/form-message";
+import { Logo } from "@/components/logo";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -45,9 +46,9 @@ export default function ForgotPasswordPage() {
       <div className="relative w-full max-w-md">
         <Link
           href="/"
-          className="font-[family-name:var(--font-display)] text-3xl neon-text"
+          className="inline-block text-4xl"
         >
-          Jogo
+          <Logo />
         </Link>
         <h1 className="mt-6 font-[family-name:var(--font-display)] text-3xl">
           Reset password

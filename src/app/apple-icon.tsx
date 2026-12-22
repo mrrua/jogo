@@ -6,5 +6,5 @@ export const contentType = "image/png";
 
 // Full-bleed square: iOS rounds the corners itself.
 export default function AppleIcon() {
-  return new ImageResponse(<BrandMark size={180} inset={12} />, { ...size });
+  return new ImageResponse(<BrandMark size={180} />, { ...size });
 }

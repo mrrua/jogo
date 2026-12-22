@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LEGAL } from "@/lib/legal";
+import { Logo } from "@/components/logo";
 
 /** Shell for the Privacy Policy and Terms: readable width, plain headings. */
 export function LegalPage({
@@ -16,8 +17,8 @@ export function LegalPage({
       <div className="absolute inset-0 arcade-grid opacity-40 pointer-events-none" />
       <article className="relative mx-auto max-w-2xl space-y-8">
         <header>
-          <Link href="/" className="font-[family-name:var(--font-display)] text-3xl neon-text">
-            Jogo
+          <Link href="/" className="inline-block text-4xl">
+            <Logo />
           </Link>
           <h1 className="mt-6 font-[family-name:var(--font-display)] text-4xl tracking-tight">
             {title}

@@ -1,4 +1,6 @@
-/** Shared brand values and the neon "J" mark used by generated icons and previews. */
+/** Shared brand values and the card "J" mark used by generated icons and previews. */
+
+import { CardIcon } from "@/lib/logo";
 
 export const BRAND = {
   name: "Jogo",
@@ -13,7 +15,7 @@ export const BRAND = {
   onAvatar: "#041206",
 };
 
-/** Square neon J. `inset` shrinks the glyph for maskable icons (safe zone). */
+/** The card J on the app background. `inset` shrinks it for maskable icons (safe zone). */
 export function BrandMark({
   size,
   radius = 0,
@@ -23,7 +25,6 @@ export function BrandMark({
   radius?: number;
   inset?: number;
 }) {
-  const glyph = (size - inset * 2) * 0.66;
   return (
     <div
       style={{
@@ -36,18 +37,8 @@ export function BrandMark({
         borderRadius: radius,
       }}
     >
-      <div
-        style={{
-          fontSize: glyph,
-          fontWeight: 800,
-          color: BRAND.neon,
-          letterSpacing: -glyph / 30,
-          lineHeight: 1,
-          textShadow: `0 0 ${glyph / 5}px rgba(57,255,20,0.95), 0 0 ${glyph / 2.5}px rgba(57,255,20,0.55)`,
-        }}
-      >
-        J
-      </div>
+      {/* The glow muddies the edge at favicon sizes. */}
+      <CardIcon size={size - inset * 2} card={BRAND.neon} j={BRAND.background} glow={size >= 64} />
     </div>
   );
 }

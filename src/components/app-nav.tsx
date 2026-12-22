@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GroupSwitcher } from "@/components/nav/group-switcher";
 import { cn } from "@/lib/utils";
+import { Logo } from "@/components/logo";
 
 // One 24px line-icon set: 1.75 stroke, round joins.
 const links = [
@@ -38,9 +39,9 @@ export function AppNav({
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Link
             href="/dashboard"
-            className="font-[family-name:var(--font-display)] text-2xl tracking-tight neon-text animate-neon-pulse"
+            className="inline-block text-3xl"
           >
-            Jogo
+            <Logo className="animate-neon-pulse" />
           </Link>
           <nav className="hidden md:flex items-center gap-1">
             {[...links, ...desktopExtra].map((link) => {
