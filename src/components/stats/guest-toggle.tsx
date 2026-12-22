@@ -12,7 +12,7 @@ export function GuestStatsToggle({ includeGuests }: { includeGuests: boolean }) 
     <label className="inline-flex min-h-11 items-center gap-2 text-sm text-[var(--color-ink-soft)]">
       <input
         type="checkbox"
-        className="rounded border-[var(--color-border)]"
+        className="h-5 w-5 shrink-0 accent-[var(--color-teal)]"
         checked={includeGuests}
         disabled={pending}
         onChange={(e) => {

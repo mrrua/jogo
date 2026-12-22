@@ -336,7 +336,7 @@ export default async function ReportsPage({
               <GuestStatsToggle includeGuests={includeGuests} />
               <a
                 href={exportHref}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-[var(--color-cyan)]/40 px-4 text-sm font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)] hover:shadow-[var(--glow-cyan)] transition"
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-[var(--color-cyan)]/40 px-4 text-sm font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)] hover:shadow-[var(--glow-cyan)] transition"
               >
                 Export CSV
               </a>

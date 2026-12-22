@@ -308,8 +308,53 @@ option {
 @media (max-width: 639px) {
   input,
   select,
-  textarea {
+  textarea,
+  .date-input-hint {
     font-size: 16px;
+  }
+}
+
+/* Date fields (DateInput). A mouse gets the browser's own field, which has a
+   placeholder and a calendar button. Phone browsers draw a button instead:
+   centered text, its own width, and blank while there's no date. */
+.date-input-hint,
+.date-input-icon {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .date-input input {
+    appearance: none;
+    padding-right: 2.75rem;
+    text-align: left;
+  }
+
+  .date-input input::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
+  }
+
+  /* The browser's button covers the field, so a tap anywhere opens it. */
+  .date-input input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    opacity: 0;
+  }
+
+  .date-input-icon {
+    display: block;
+  }
+
+  /* Some touch browsers do write a placeholder; the hint stands in for it. */
+  .date-input[data-empty] input:not(:focus) {
+    color: transparent;
+  }
+
+  .date-input[data-empty] input:not(:focus) + .date-input-hint {
+    display: flex;
   }
 }
 

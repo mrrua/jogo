@@ -38,3 +38,40 @@ export function Trophy({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Marks a date field. */
+export function Calendar({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className={cn("shrink-0", className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="2.5" y="4" width="15" height="13.5" rx="3" />
+      <path d="M2.5 8.5h15M6.5 2v3.5M13.5 2v3.5" />
+    </svg>
+  );
+}
+
+/** Marks a dropdown. */
+export function ChevronDown({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className={cn("shrink-0", className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4.5 7.5 10 13l5.5-5.5" />
+    </svg>
+  );
+}
