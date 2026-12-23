@@ -1,5 +1,7 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
+import { ChevronDown } from "@/components/ui/icons";
 import { useFilters } from "@/components/ui/use-filters";
 
 const fieldClass =
@@ -29,19 +31,22 @@ export function StatsGroupFilter({
         <label htmlFor="stats-group" className={labelClass}>
           Group filter
         </label>
-        <select
-          id="stats-group"
-          value={current.group}
-          onChange={(e) => apply({ group: e.target.value })}
-          className={fieldClass}
-        >
-          <option value="">Overall (all groups)</option>
-          {groups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            id="stats-group"
+            value={current.group}
+            onChange={(e) => apply({ group: e.target.value })}
+            className={`${fieldClass} appearance-none pr-10`}
+          >
+            <option value="">Overall (all groups)</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
+        </div>
       </div>
       <Updating pending={pending} />
     </div>
@@ -66,24 +71,22 @@ export function ReportDateFilter({
           <label htmlFor="report-from" className={labelClass}>
             From
           </label>
-          <input
+          <DateInput
             id="report-from"
-            type="date"
             value={current.from}
             onChange={(e) => apply({ from: e.target.value })}
-            className={fieldClass}
+            emptyLabel="Any date"
           />
         </div>
         <div>
           <label htmlFor="report-to" className={labelClass}>
             To
           </label>
-          <input
+          <DateInput
             id="report-to"
-            type="date"
             value={current.to}
             onChange={(e) => apply({ to: e.target.value })}
-            className={fieldClass}
+            emptyLabel="Any date"
           />
         </div>
       </div>

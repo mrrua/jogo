@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { format } from "date-fns";
 import { formatGameRating } from "@/lib/game-rating-math";
 import type { GameSummary } from "@/lib/stats";
-import { Crown } from "@/components/ui/icons";
+import { Crown, Play } from "@/components/ui/icons";
 import { Faces, namesShort } from "@/components/ui/winner-faces";
 
 type CardGame = {
@@ -153,9 +153,7 @@ export function GameCard({
         aria-label={`Play ${game.name}`}
         className="relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--color-teal)] text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)] hover:brightness-110 sm:w-auto sm:px-3"
       >
-        <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
-          <path d="M4 2.6v10.8a.8.8 0 0 0 1.2.7l8.6-5.4a.8.8 0 0 0 0-1.4L5.2 1.9A.8.8 0 0 0 4 2.6Z" />
-        </svg>
+        <Play className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Play</span>
       </Link>
     </div>
@@ -206,9 +204,9 @@ export function GameRow({
       <Link
         href={`/play?game=${game.id}`}
         aria-label={`Play ${game.name}`}
-        className="relative z-10 shrink-0 rounded-lg px-2 py-1 font-bold text-[var(--color-teal)] hover:bg-[var(--color-teal)]/10"
+        className="relative z-10 -mr-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-teal)] hover:bg-[var(--color-teal)]/10"
       >
-        ▶
+        <Play className="h-3.5 w-3.5" />
       </Link>
     </div>
   );
@@ -222,7 +220,7 @@ export function GameRowHeader() {
       <span className="hidden sm:block w-16 text-right">Time</span>
       <span className="hidden sm:block w-14 text-right">You</span>
       <span className="w-10 text-right">Plays</span>
-      <span className="w-[1.85rem]" aria-hidden />
+      <span className="-mr-3 w-11" aria-hidden />
     </div>
   );
 }

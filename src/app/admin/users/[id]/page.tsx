@@ -18,6 +18,7 @@ import {
   unhideCardAction,
 } from "@/lib/admin-actions";
 import { getAdminUser } from "@/lib/admin-data";
+import { ArrowLeft } from "@/components/ui/icons";
 
 export const metadata = { title: "Account" };
 
@@ -36,7 +37,7 @@ export default async function AdminUserPage({ params }: Props) {
     <>
       <p className="text-sm">
         <Link href="/admin/users" className="text-[var(--color-teal)] hover:underline">
-          ← Accounts
+          <ArrowLeft />Accounts
         </Link>
       </p>
       <AdminHeader eyebrow="Account" title={user.name}>

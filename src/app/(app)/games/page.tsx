@@ -11,6 +11,7 @@ import { GamesFilters } from "@/components/games/games-filters";
 import { GameCard, GameRow, GameRowHeader } from "@/components/games/game-card";
 import { getMemberFavouriteGames } from "@/lib/game-ratings";
 import { filterAndSortGames, parseGameFilters } from "@/lib/game-list";
+import { ArrowRight, Plus } from "@/components/ui/icons";
 
 export const metadata = { title: "Games" };
 
@@ -79,8 +80,14 @@ export default async function GamesPage({
         <p className="mt-2 text-[var(--color-muted)]">
           {showAll
             ? "Browsing BoardGameGeek games in Jogo plus everything your group has added or played."
-            : "Games this group has played. Switch Show to Full catalog to browse everything."}
+            : "Games this group has played."}
         </p>
+        <Link
+          href={showAll ? "/games" : "/games?show=all"}
+          className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-[var(--color-teal)] px-4 text-sm font-semibold text-[var(--color-teal)]"
+        >
+          {showAll ? "Show only our games" : "Browse all games"}
+        </Link>
       </header>
 
       {params.deleted === "1" && (
@@ -109,16 +116,17 @@ export default async function GamesPage({
                 <span className="min-w-0 text-sm">
                   <strong>{merge.name}</strong>{" "}
                   <span className="text-[var(--color-muted)]">
-                    ({merge.plays}) → 
+                    ({merge.plays})<ArrowRight />
+                    <span className="sr-only">into</span>
                   </span>{" "}
                   <strong>{keep.name}</strong>{" "}
                   <span className="text-[var(--color-muted)]">({keep.plays})</span>
                 </span>
                 <Link
                   href={`/games/${merge.id}?merge=${keep.id}#merge`}
-                  className="shrink-0 text-sm font-semibold text-[var(--color-teal)]"
+                  className="shrink-0 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
                 >
-                  Review →
+                  Review<ArrowRight />
                 </Link>
               </li>
             ))}
@@ -130,7 +138,7 @@ export default async function GamesPage({
         <summary className="cursor-pointer font-medium list-none flex min-h-11 items-center justify-between">
           Add a game
           <span className="text-[var(--color-muted)] group-open:rotate-45 transition">
-            +
+            <Plus className="h-4 w-4" />
           </span>
         </summary>
         {isBggConfigured() ? (
@@ -140,11 +148,11 @@ export default async function GamesPage({
               art automatically.
             </p>
             <AddGameFromBgg />
-            <details className="rounded-2xl border border-[var(--color-border)] p-4">
-              <summary className="cursor-pointer text-sm font-medium">
+            <details className="rounded-2xl border border-[var(--color-border)] px-4 py-1">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
                 Not on BoardGameGeek? Add it by hand
               </summary>
-              <AddGameForm className="mt-3 space-y-3" />
+              <AddGameForm className="mb-3 mt-2 space-y-3" />
             </details>
           </div>
         ) : (
@@ -163,7 +171,7 @@ export default async function GamesPage({
         // With filters on, the filters themselves say so and offer to clear them.
         games.length === 0 && !q && (
           <p className="text-[var(--color-muted)]">
-            No games played yet. Record one, or switch Show to Full catalog.
+            No games played yet. Record one, or browse all games.
           </p>
         )
       ) : filters.view === "compact" ? (

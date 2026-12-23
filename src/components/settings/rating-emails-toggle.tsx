@@ -11,10 +11,10 @@ export function RatingEmailsToggle({ initialEnabled }: { initialEnabled: boolean
 
   return (
     <div className="space-y-2">
-      <label className="flex items-start gap-3 cursor-pointer">
+      <label className="flex min-h-11 items-start gap-3 py-1.5 cursor-pointer">
         <input
           type="checkbox"
-          className="mt-1 h-5 w-5 accent-[var(--color-teal)]"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-teal)]"
           checked={enabled}
           disabled={pending}
           onChange={(e) => {
@@ -42,7 +42,7 @@ export function RatingEmailsToggle({ initialEnabled }: { initialEnabled: boolean
           </span>
         </span>
       </label>
-      <p role="status" className="pl-8 text-sm empty:hidden">
+      <p role="status" className="pl-8 text-sm empty:sr-only">
         {pending ? (
           <span className="text-[var(--color-muted)]">Saving…</span>
         ) : status === "saved" ? (

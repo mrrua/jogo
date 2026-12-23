@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { format, parseISO } from "date-fns";
 import { RELEASES } from "@/lib/releases";
 import { Logo } from "@/components/logo";
+import { ArrowLeft, ChevronDown } from "@/components/ui/icons";
 
 export const metadata = {
   title: "Releases",
-  description: "What’s new in Jogo — release notes and updates.",
+  description: "What’s new in Jogo: release notes and updates.",
 };
 
 export default function ReleasesPage() {
@@ -23,43 +25,42 @@ export default function ReleasesPage() {
             Releases
           </h1>
           <p className="mt-2 text-[var(--color-muted)]">
-            Follow along with what shipped — from the start through today.
+            What’s new in Jogo, newest first.
           </p>
         </header>
 
-        <ol className="space-y-6">
-          {RELEASES.map((release) => (
-            <li
-              key={release.version}
-              className="neon-panel rounded-3xl p-5 sm:p-6"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-teal)]">
-                  {release.version}
-                </h2>
-                <p className="text-sm text-[var(--color-muted)]">
-                  {release.date}
-                  {release.latestPatch && ` · includes ${release.latestPatch}`}
-                </p>
-              </div>
-              <p className="mt-1 font-semibold text-[var(--color-ink)]">
-                {release.title}
-              </p>
-              <ul className="mt-4 space-y-2 text-sm text-[var(--color-ink-soft)]">
-                {release.highlights.map((item) => (
-                  <li key={item} className="flex gap-2">
-                    <span className="text-[var(--color-teal)]">•</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
+        <ol className="space-y-4">
+          {RELEASES.map((release, i) => (
+            <li key={release.version}>
+              <details open={i === 0} className="group neon-panel rounded-3xl">
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-3xl p-5 [&::-webkit-details-marker]:hidden">
+                  <div className="min-w-0">
+                    <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-teal)]">
+                      {release.version}
+                    </h2>
+                    <span className="mt-1 block font-semibold text-[var(--color-ink)]">
+                      {release.title}
+                    </span>
+                    <span className="mt-1 block text-sm text-[var(--color-muted)]">
+                      {format(parseISO(release.date), "d MMM yyyy")}
+                      {release.latestPatch && ` · includes ${release.latestPatch}`}
+                    </span>
+                  </div>
+                  <ChevronDown className="mt-2 h-5 w-5 text-[var(--color-muted)] transition-transform group-open:rotate-180" />
+                </summary>
+                <ul className="list-disc space-y-2 px-5 pb-5 pl-10 text-sm text-[var(--color-ink-soft)] marker:text-[var(--color-teal)]">
+                  {release.highlights.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </details>
             </li>
           ))}
         </ol>
 
         <p className="text-sm text-[var(--color-muted)]">
-          <Link href="/" className="text-[var(--color-teal-deep)] font-medium">
-            ← Back to home
+          <Link href="/" className="inline-flex min-h-11 items-center text-[var(--color-teal-deep)] font-medium">
+            <ArrowLeft />Back to home
           </Link>
         </p>
       </div>

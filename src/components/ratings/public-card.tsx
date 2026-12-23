@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArrowRight } from "@/components/ui/icons";
 
 /** Centered card for the no-login pages reached from emails. */
 export function PublicCard({ children }: { children: ReactNode }) {
@@ -20,9 +21,9 @@ export function PublicLinkProblem({ title, body }: { title: string; body: string
       <p className="text-[var(--color-muted)]">{body}</p>
       <Link
         href="/login"
-        className="inline-flex text-sm font-semibold text-[var(--color-teal)]"
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
       >
-        Go to Jogo →
+        Go to Jogo<ArrowRight />
       </Link>
     </PublicCard>
   );

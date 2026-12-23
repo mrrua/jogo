@@ -5,6 +5,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { findInviteByToken, setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
+import { ArrowRight } from "@/components/ui/icons";
 
 export async function generateMetadata({
   params,
@@ -47,9 +48,9 @@ export default async function JoinGroupPage({
           </p>
           <Link
             href="/login"
-            className="inline-flex text-sm font-semibold text-[var(--color-teal)]"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
           >
-            Go to sign in →
+            Go to sign in<ArrowRight />
           </Link>
         </div>
       </main>

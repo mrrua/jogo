@@ -28,6 +28,7 @@ import {
 } from "@/lib/stats";
 import { cn, formatWinPct, parseDateParam } from "@/lib/utils";
 import { prisma } from "@/lib/db";
+import { AchievementList } from "@/components/stats/achievement-list";
 
 export const metadata = { title: "Reports" };
 
@@ -258,28 +259,18 @@ export default async function ReportsPage({
             </h2>
             {personal.achievements.length === 0 ? (
               <p className="text-[var(--color-muted)]">
-                Keep playing — unlocks show up here.
+                Keep playing. Unlocks show up here.
               </p>
             ) : (
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {personal.achievements.map((a) => (
-                  <li
-                    key={a.id}
-                    className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4"
-                  >
-                    <p className="font-bold text-[var(--color-teal)]">
-                      {a.title}
-                    </p>
-                    <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
-                      {a.description}
-                    </p>
-                    <p className="mt-2 text-xs text-[var(--color-muted)]">
-                      {a.groupName} ·{" "}
-                      {format(a.unlockedAt, "MMM d, yyyy")}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <AchievementList
+                items={personal.achievements.map((a) => ({
+                  id: a.id,
+                  title: a.title,
+                  description: a.description,
+                  groupName: a.groupName,
+                  date: a.unlockedAt,
+                }))}
+              />
             )}
           </section>
 
@@ -336,7 +327,7 @@ export default async function ReportsPage({
               <GuestStatsToggle includeGuests={includeGuests} />
               <a
                 href={exportHref}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-[var(--color-cyan)]/40 px-4 text-sm font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)] hover:shadow-[var(--glow-cyan)] transition"
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-[var(--color-cyan)]/40 px-4 text-sm font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)] hover:shadow-[var(--glow-cyan)] transition"
               >
                 Export CSV
               </a>
@@ -399,7 +390,7 @@ export default async function ReportsPage({
                 Game calendar
               </h2>
               <p className="text-sm text-[var(--color-muted)]">
-                GitHub-style year view — a stronger colour means more games that night
+                A square for every day. The stronger its color, the more games that night.
               </p>
             </div>
             <ActivityCalendar
@@ -414,7 +405,7 @@ export default async function ReportsPage({
             />
           </section>
 
-          <section className="grid gap-4 lg:grid-cols-2">
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <section className="neon-panel rounded-3xl p-5">
               <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
                 Wins and win rate
@@ -433,13 +424,16 @@ export default async function ReportsPage({
                       );
                       return (
                         <li key={m.memberId}>
+                          <Link href={`/players/${m.memberId}`} className="group block py-1">
                           <div className="mb-1 flex items-center justify-between gap-3">
-                            <span className="font-semibold truncate">
+                            <span className="min-w-0 break-words font-semibold group-hover:text-[var(--color-cyan)]">
                               {m.displayName}
                             </span>
                             <span className="shrink-0 text-sm tabular-nums text-[var(--color-muted)]">
-                              {m.wins} {m.wins === 1 ? "win" : "wins"} ·{" "}
-                              {formatWinPct(m.wins, m.played)}
+                              {m.wins} of {m.played} won ·{" "}
+                              <span className="font-bold text-[var(--color-ink)]">
+                                {formatWinPct(m.wins, m.played)}
+                              </span>
                             </span>
                           </div>
                           <div className="h-2 rounded-full bg-[var(--color-tint)] overflow-hidden">
@@ -454,6 +448,7 @@ export default async function ReportsPage({
                               }}
                             />
                           </div>
+                          </Link>
                         </li>
                       );
                     })}
@@ -488,59 +483,7 @@ export default async function ReportsPage({
             />
           )}
 
-          <section className="neon-panel rounded-3xl p-5">
-            <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
-              Win percentage
-            </h2>
-            {report.memberBreakdown.length === 0 ? (
-              <p className="text-sm text-[var(--color-muted)]">No data yet.</p>
-            ) : (
-              <ul className="space-y-3">
-                {report.memberBreakdown
-                  .slice()
-                  .sort((a, b) => b.winPct - a.winPct || b.wins - a.wins)
-                  .map((m) => {
-                    const maxWinPct = Math.max(
-                      ...report.memberBreakdown.map((x) => x.winPct),
-                      0,
-                    );
-                    return (
-                      <li key={m.memberId}>
-                        <Link
-                          href={`/players/${m.memberId}`}
-                          className="block group"
-                        >
-                          <div className="mb-1 flex items-center justify-between gap-3">
-                            <span className="font-semibold group-hover:text-[var(--color-cyan)]">
-                              {m.displayName}
-                            </span>
-                            <span className="text-sm tabular-nums text-[var(--color-muted)]">
-                              {formatWinPct(m.wins, m.played)} · {m.wins}/
-                              {m.played}
-                            </span>
-                          </div>
-                          <div className="h-2 rounded-full bg-[var(--color-tint)] overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-[var(--color-teal)] to-[var(--color-cyan)]"
-                              style={{
-                                width: `${Math.max(
-                                  6,
-                                  maxWinPct === 0
-                                    ? 0
-                                    : (m.winPct / maxWinPct) * 100,
-                                )}%`,
-                              }}
-                            />
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-              </ul>
-            )}
-          </section>
-
-          <section className="grid gap-4 lg:grid-cols-2 items-start">
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
             <RatingLeaderboard
               rows={ratingRows}
               subtitle="All-time, regardless of the date range. Beating stronger players earns more."
@@ -619,10 +562,10 @@ export default async function ReportsPage({
                     key={night.dateKey}
                     className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden"
                   >
-                    <div className="px-4 py-3 border-b border-[var(--color-divider)] flex items-center justify-between gap-3">
+                    <div className="px-4 py-0.5 border-b border-[var(--color-divider)] flex items-center justify-between gap-3">
                       <Link
                         href={`/nights/${night.dateKey}`}
-                        className="font-semibold hover:text-[var(--color-cyan)]"
+                        className="inline-flex min-h-11 items-center font-semibold hover:text-[var(--color-cyan)]"
                       >
                         {format(parseISO(night.dateKey), "EEEE, MMM d, yyyy")}
                       </Link>

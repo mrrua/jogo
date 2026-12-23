@@ -67,7 +67,7 @@ export function RatingLeaderboard({
                         className="ml-1.5 text-xs font-normal text-[var(--color-muted)]"
                         title={`Fewer than ${PROVISIONAL_GAMES} rated games`}
                       >
-                        settling
+                        still settling
                       </span>
                     )}
                   </span>
@@ -98,7 +98,7 @@ export function RatingLeaderboard({
 function Lineup({ ids, people }: { ids: string[]; people: People }) {
   return (
     <span className="flex items-center gap-2 min-w-0">
-      <span className="flex -space-x-2 shrink-0">
+      <span className="flex shrink-0 gap-0.5">
         {ids.map((id) => {
           const p = people.get(id);
           return (
@@ -107,7 +107,6 @@ function Lineup({ ids, people }: { ids: string[]; people: People }) {
               name={p?.name ?? "?"}
               color={p?.color ?? "#39ff14"}
               size="sm"
-              className="ring-2 ring-[var(--color-panel)]"
             />
           );
         })}

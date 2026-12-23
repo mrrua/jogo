@@ -39,7 +39,7 @@ export function AppNav({
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Link
             href="/dashboard"
-            className="inline-block text-3xl"
+            className="inline-flex min-h-11 items-center text-3xl"
           >
             <Logo className="animate-neon-pulse" />
           </Link>

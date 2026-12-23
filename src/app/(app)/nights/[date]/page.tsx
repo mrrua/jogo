@@ -9,6 +9,9 @@ import { PlayerStack } from "@/components/history/player-stack";
 import { BackLink } from "@/components/back-link";
 import { requireGroupAccess } from "@/lib/session";
 import { getNightDetail } from "@/lib/stats";
+import { ArrowLeft } from "@/components/ui/icons";
+import { Avatar } from "@/components/ui/avatar";
+import { summarizeNight } from "@/lib/nights";
 
 export async function generateMetadata({
   params,
@@ -33,6 +36,14 @@ export default async function NightPage({
   const night = await getNightDetail(group.id, date);
   if (!night) notFound();
 
+  const summary = summarizeNight(night.sessions);
+  const seats = new Map(
+    night.sessions.flatMap((s) => s.players.map((p) => [p.memberId, p] as const)),
+  );
+  const leaders = summary.leaderIds.map((id) => {
+    const seat = seats.get(id)!;
+    return { id, name: seat.member.displayName, color: seat.member.avatarColor };
+  });
   const label = format(parseISO(date), "EEEE, MMMM d, yyyy");
 
   return (
@@ -40,9 +51,9 @@ export default async function NightPage({
       <header>
         <BackLink
           href="/reports?tab=group"
-          className="text-sm font-medium text-[var(--color-teal)]"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
-          ← Back
+          <ArrowLeft />Back
         </BackLink>
         <p className="mt-3 text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-cyan)]">
           {group.name} · Game night
@@ -53,9 +64,50 @@ export default async function NightPage({
         <p className="mt-2 text-[var(--color-muted)]">
           {night.sessions.length === 0
             ? "No games logged this night."
-            : `${night.sessions.length} game${night.sessions.length === 1 ? "" : "s"} on the table.`}
+            : `${night.sessions.length} game${night.sessions.length === 1 ? "" : "s"}, ${summary.playerCount} player${summary.playerCount === 1 ? "" : "s"}.`}
         </p>
+        {night.sessions.length > 0 && (
+          <Link
+            href={`/play?date=${date}`}
+            className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-[var(--color-teal)] px-4 text-sm font-semibold text-[var(--color-teal)]"
+          >
+            Record another game
+          </Link>
+        )}
       </header>
+
+      {/* One game already says who won it. */}
+      {night.sessions.length > 1 && (
+        <section className="neon-panel neon-panel-hot rounded-3xl p-5">
+          <h2 className="text-sm font-bold text-[var(--color-amber)]">
+            {leaders.length > 0 ? "Most wins that night" : "Played together"}
+          </h2>
+          {leaders.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3">
+              {leaders.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/players/${p.id}`} className="flex items-center gap-3">
+                    <Avatar name={p.name} color={p.color} size="lg" />
+                    <span>
+                      <span className="block font-[family-name:var(--font-display)] text-2xl">
+                        {p.name}
+                      </span>
+                      <span className="block text-sm font-bold text-[var(--color-amber)]">
+                        {summary.mostWins} {summary.mostWins === 1 ? "win" : "wins"}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {summary.coopPlayed > 0 && (
+            <p className="mt-3 text-sm text-[var(--color-ink-soft)]">
+              Co-op: won {summary.coopWon} of {summary.coopPlayed}.
+            </p>
+          )}
+        </section>
+      )}
 
       {night.sessions.length === 0 ? (
         <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-6">
@@ -64,9 +116,9 @@ export default async function NightPage({
           </p>
           <Link
             href={`/play?date=${date}`}
-            className="mt-3 inline-block text-sm font-semibold text-[var(--color-teal)]"
+            className="mt-4 inline-flex h-12 items-center rounded-xl bg-[var(--color-teal)] px-5 font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
           >
-            Record a game →
+            Record a game
           </Link>
         </div>
       ) : (

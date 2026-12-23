@@ -11,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { getActiveInviteLink } from "@/lib/join";
 import { requireGroupAccess } from "@/lib/session";
 import { memberRoleLabel, sortMembers } from "@/lib/utils";
+import { Plus } from "@/components/ui/icons";
 
 export const metadata = { title: "Members" };
 
@@ -98,11 +99,20 @@ export default async function MembersPage({
           Members
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
-          Who’s on the roster for this game night group — and who can sign in to
+          Who’s on the roster for this game night group, and who can sign in to
           shared history.
         </p>
-        <div className="mt-4">
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <MemberSortSelect value={sort} />
+          {isOwner && (
+            <a
+              href="#add"
+              className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-teal)] px-4 text-sm font-bold text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
+            >
+              <Plus />
+              Add or invite
+            </a>
+          )}
         </div>
       </header>
 
@@ -160,7 +170,11 @@ export default async function MembersPage({
 
       {isOwner ? (
         <>
-          <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
+          <section
+            id="add"
+            tabIndex={-1}
+            className="scroll-mt-20 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 outline-none"
+          >
             <JoinLinkPanel
               initialToken={activeInvite?.token ?? null}
               initialExpiresAt={activeInvite?.expiresAt?.toISOString() ?? null}

@@ -22,6 +22,7 @@ export function FormError({
   );
 }
 
+/** Leave it on the page and pass null while there is nothing to say. */
 export function FormSuccess({
   children,
   className,
@@ -29,10 +30,13 @@ export function FormSuccess({
   children: React.ReactNode;
   className?: string;
 }) {
-  if (!children) return null;
+  // Always on the page, even when empty: screen readers only announce text that
+  // arrives in a status they already know about.
   return (
-    <p role="status" className={cn("text-sm text-[var(--color-teal)]", className)}>
-      {children}
-    </p>
+    <div role="status" className="empty:sr-only">
+      {children ? (
+        <p className={cn("text-sm text-[var(--color-teal)]", className)}>{children}</p>
+      ) : null}
+    </div>
   );
 }

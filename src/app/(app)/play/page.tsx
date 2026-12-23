@@ -6,6 +6,7 @@ import { requireGroupAccess } from "@/lib/session";
 import { getQuickPickGames } from "@/lib/stats";
 import { visibleGamesWhere } from "@/lib/games";
 import { isValid, parseISO } from "date-fns";
+import { ArrowRight } from "@/components/ui/icons";
 
 function isValidDate(value: string) {
   return isValid(parseISO(value));
@@ -115,9 +116,9 @@ export default async function PlayPage({
           </p>
           <a
             href="/members"
-            className="mt-3 inline-block text-sm font-medium text-[var(--color-teal)]"
+            className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
           >
-            Go to Members →
+            Go to Members<ArrowRight />
           </a>
         </div>
       ) : (

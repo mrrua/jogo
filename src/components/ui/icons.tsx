@@ -38,3 +38,163 @@ export function Trophy({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Marks a date field. */
+export function Calendar({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className={cn("shrink-0", className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="2.5" y="4" width="15" height="13.5" rx="3" />
+      <path d="M2.5 8.5h15M6.5 2v3.5M13.5 2v3.5" />
+    </svg>
+  );
+}
+
+/** Marks a dropdown. */
+export function ChevronDown({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className={cn("shrink-0", className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4.5 7.5 10 13l5.5-5.5" />
+    </svg>
+  );
+}
+
+/** Line icons sized to the text they sit beside. */
+function Line({
+  className,
+  children,
+}: {
+  className: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className={cn("inline-block shrink-0", className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const AFTER_TEXT = "ml-[0.35em] h-[0.95em] w-[0.95em] align-[-0.1em]";
+const BEFORE_TEXT = "mr-[0.35em] h-[0.95em] w-[0.95em] align-[-0.1em]";
+
+/** Goes somewhere. Put it straight after the text; it brings its own gap. */
+export function ArrowRight({ className = AFTER_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M3.5 10h13M11 4.5l5.5 5.5-5.5 5.5" />
+    </Line>
+  );
+}
+
+/** Goes back. Put it straight before the text; it brings its own gap. */
+export function ArrowLeft({ className = BEFORE_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M16.5 10h-13M9 4.5 3.5 10 9 15.5" />
+    </Line>
+  );
+}
+
+/** Opens another site. */
+export function ArrowOut({ className = AFTER_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M5.5 14.5l9-9M7 5.5h7.5V13" />
+    </Line>
+  );
+}
+
+export function Check({ className = BEFORE_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M3.5 10.5l4.5 4.5 8.5-10" />
+    </Line>
+  );
+}
+
+export function Cross({ className = BEFORE_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M4.5 4.5l11 11M15.5 4.5l-11 11" />
+    </Line>
+  );
+}
+
+export function Plus({ className = BEFORE_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M10 3.5v13M3.5 10h13" />
+    </Line>
+  );
+}
+
+export function Minus({ className = BEFORE_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M3.5 10h13" />
+    </Line>
+  );
+}
+
+/** Plays the same thing again. */
+export function Replay({ className = BEFORE_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M16.5 10a6.5 6.5 0 1 1-2-4.7M16.5 2.5v3.8h-3.8" />
+    </Line>
+  );
+}
+
+/** Starts recording a game. */
+export function Play({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      className={cn("shrink-0", className)}
+      fill="currentColor"
+    >
+      <path d="M4 2.6v10.8a.8.8 0 0 0 1.2.7l8.6-5.4a.8.8 0 0 0 0-1.4L5.2 1.9A.8.8 0 0 0 4 2.6Z" />
+    </svg>
+  );
+}
+
+/** Marks a favorite. */
+export function Heart({ className = BEFORE_TEXT }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className={cn("inline-block shrink-0", className)}
+      fill="currentColor"
+    >
+      <path d="M10 17.2 3.4 10.7a4.4 4.4 0 0 1 6.2-6.2l.4.4.4-.4a4.4 4.4 0 0 1 6.2 6.2L10 17.2Z" />
+    </svg>
+  );
+}

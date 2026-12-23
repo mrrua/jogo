@@ -199,12 +199,10 @@ export function EditMemberForm({
         </div>
       </div>
 
-      <label className="flex items-start gap-2 text-sm">
+      <label className="flex min-h-11 items-start gap-3 py-2 text-sm">
         <input
           type="checkbox"
-          className={`mt-0.5 rounded border-[var(--color-border)] ${
-            canBeGuest ? "" : "opacity-60"
-          }`}
+          className="h-5 w-5 shrink-0 accent-[var(--color-teal)]"
           checked={canBeGuest && isGuest}
           disabled={!canBeGuest || pending}
           onChange={(e) => setIsGuest(e.target.checked)}

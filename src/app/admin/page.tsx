@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AdminHeader, Badge, LogList, Panel, When } from "@/components/admin/admin-ui";
 import { requireAdmin } from "@/lib/admin";
 import { getAdminOverview } from "@/lib/admin-data";
+import { ArrowRight } from "@/components/ui/icons";
 
 export const metadata = { title: "Overview" };
 
@@ -42,7 +43,7 @@ export default async function AdminOverviewPage() {
           <span className="font-semibold">
             {o.openMessages} open message{o.openMessages === 1 ? "" : "s"} from the Contact page
           </span>
-          <span className="font-bold text-[var(--color-teal)]">Read →</span>
+          <span className="font-bold text-[var(--color-teal)]">Read<ArrowRight /></span>
         </Link>
       )}
 
@@ -86,7 +87,7 @@ export default async function AdminOverviewPage() {
             ))}
           </ul>
           <Link href="/admin/users" className="text-sm font-semibold text-[var(--color-teal)]">
-            All accounts →
+            All accounts<ArrowRight />
           </Link>
         </Panel>
 
@@ -94,7 +95,7 @@ export default async function AdminOverviewPage() {
           <LogList entries={o.recentActions} empty="No admin changes yet." />
           {o.recentActions.length > 0 && (
             <Link href="/admin/log" className="text-sm font-semibold text-[var(--color-teal)]">
-              Full log →
+              Full log<ArrowRight />
             </Link>
           )}
         </Panel>

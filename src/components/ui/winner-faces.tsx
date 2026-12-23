@@ -31,14 +31,13 @@ export function Faces({
       className={cn("inline-flex shrink-0 items-center", className)}
       title={label ? `${label}: ${names}` : names}
     >
-      <span className="flex -space-x-1.5">
+      <span className="flex gap-0.5">
         {shown.map((p) => (
           <Avatar
             key={p.id}
             name={p.name}
             color={p.color}
             size={size}
-            className="ring-2 ring-[var(--color-panel)]"
           />
         ))}
       </span>

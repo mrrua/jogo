@@ -8,6 +8,7 @@ import { describeResult, winningTeamLabel } from "@/lib/outcome";
 import { ResultFaces } from "@/components/ui/winner-faces";
 import { requireGroupAccess } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
+import { ArrowLeft, ArrowRight } from "@/components/ui/icons";
 
 export const metadata = { title: "History" };
 
@@ -145,7 +146,7 @@ export default async function HistoryPage({
                 href="/history/import"
                 className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
               >
-                Import from CSV →
+                Import from CSV<ArrowRight />
               </Link>
             )}
           </div>
@@ -197,9 +198,9 @@ export default async function HistoryPage({
         {isOwner && (
           <Link
             href="/history/import"
-            className="text-sm font-semibold text-[var(--color-teal)] whitespace-nowrap"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)] whitespace-nowrap"
           >
-            Import from CSV →
+            Import from CSV<ArrowRight />
           </Link>
         )}
       </header>
@@ -228,7 +229,7 @@ export default async function HistoryPage({
 
       {total > 0 && (
         <>
-          <p role="status" className="text-sm text-[var(--color-muted)]">
+          <p className="text-sm text-[var(--color-muted)]">
             {total} game{total === 1 ? "" : "s"}
             {pageCount > 1 ? ` · page ${page} of ${pageCount}` : ""}
           </p>
@@ -237,7 +238,7 @@ export default async function HistoryPage({
               <h2 className="flex items-baseline justify-between gap-3 px-1">
                 <Link
                   href={`/nights/${night.dateKey}`}
-                  className="font-semibold hover:text-[var(--color-teal)]"
+                  className="inline-flex min-h-11 items-center font-semibold hover:text-[var(--color-teal)]"
                 >
                   {format(night.date, "EEEE, MMM d, yyyy")}
                 </Link>
@@ -312,9 +313,9 @@ export default async function HistoryPage({
               {page > 1 ? (
                 <Link
                   href={pageHref(Math.min(page - 1, pageCount))}
-                  className="text-[var(--color-teal)]"
+                  className="inline-flex min-h-11 items-center text-[var(--color-teal)]"
                 >
-                  ← Newer
+                  <ArrowLeft />Newer
                 </Link>
               ) : (
                 <span />
@@ -325,9 +326,9 @@ export default async function HistoryPage({
               {page < pageCount ? (
                 <Link
                   href={pageHref(page + 1)}
-                  className="text-[var(--color-teal)]"
+                  className="inline-flex min-h-11 items-center text-[var(--color-teal)]"
                 >
-                  Older →
+                  Older<ArrowRight />
                 </Link>
               ) : (
                 <span />

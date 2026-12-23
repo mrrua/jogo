@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { requireAdmin } from "@/lib/admin";
 import { renameGroupAdminAction, transferGroupAdminAction } from "@/lib/admin-actions";
 import { getAdminGroup } from "@/lib/admin-data";
+import { ArrowLeft } from "@/components/ui/icons";
 
 export const metadata = { title: "Group" };
 
@@ -26,7 +27,7 @@ export default async function AdminGroupPage({ params }: Props) {
     <>
       <p className="text-sm">
         <Link href="/admin/groups" className="text-[var(--color-teal)] hover:underline">
-          ← Groups
+          <ArrowLeft />Groups
         </Link>
       </p>
       <AdminHeader eyebrow="Group" title={group.name}>

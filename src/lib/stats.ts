@@ -13,6 +13,8 @@ import {
 const MIN_GAMES_FOR_WIN_PCT = 3;
 /** A streak needs at least two wins in a row; one win isn't a streak. */
 export const MIN_STREAK = 2;
+/** Nights shown on Home. */
+const RECENT_NIGHTS = 3;
 
 export type MemberStats = {
   memberId: string;
@@ -58,15 +60,17 @@ export type GroupDashboardStats = {
     mostPlayedMembers: MemberStats[];
     currentGameStreaks: GameStreak[];
   };
-  recentSessions: {
-    id: string;
-    playedAt: Date;
-    gameName: string;
-    outcomeMode: string;
-    coopWon: boolean;
-    winnerName: string | null;
-    winners: { id: string; name: string; color: string }[];
-    winningTeam: number | null;
+  /** The latest nights, newest first, each with its games. */
+  recentNights: {
+    dateKey: string;
+    games: {
+      id: string;
+      gameName: string;
+      outcomeMode: string;
+      coopWon: boolean;
+      winners: { id: string; name: string; color: string }[];
+      winningTeam: number | null;
+    }[];
   }[];
   ratings: (MemberRating & { displayName: string; avatarColor: string })[];
   teamCoop: TeamAndCoopStats;
@@ -259,25 +263,35 @@ export async function getGroupDashboardStats(
       .filter((m) => m.currentStreak >= MIN_STREAK)
       .sort((a, b) => b.currentStreak - a.currentStreak)[0] ?? null;
 
-  const recentSessions = sessions.slice(0, 8).map((session) => ({
-    id: session.id,
-    playedAt: session.playedAt,
-    gameName: session.gameNameSnapshot,
-    outcomeMode: session.outcomeMode,
-    coopWon: session.players.some((p) => p.isWinner),
-    winnerName: describeResult(session.outcomeMode, session.players),
-    winners: session.players
-      .filter((p) => p.isWinner)
-      .map((p) => ({
-        id: p.memberId,
-        name: p.memberNameSnapshot,
-        color: memberColor.get(p.memberId) ?? "#39ff14",
-      })),
-    winningTeam:
-      session.outcomeMode === "team"
-        ? (session.players.find((p) => p.isWinner)?.team ?? null)
-        : null,
-  }));
+  // Nights show everyone who won, guests too, whatever the stats leave out.
+  const anyColor = new Map(allMembers.map((m) => [m.id, m.avatarColor] as const));
+  const recentNights: GroupDashboardStats["recentNights"] = [];
+  for (const session of sessions) {
+    const dateKey = localDateKey(session.playedAt);
+    let night = recentNights.at(-1);
+    if (night?.dateKey !== dateKey) {
+      if (recentNights.length === RECENT_NIGHTS) break;
+      night = { dateKey, games: [] };
+      recentNights.push(night);
+    }
+    night!.games.push({
+      id: session.id,
+      gameName: session.gameNameSnapshot,
+      outcomeMode: session.outcomeMode,
+      coopWon: session.players.some((p) => p.isWinner),
+      winners: session.players
+        .filter((p) => p.isWinner)
+        .map((p) => ({
+          id: p.memberId,
+          name: p.memberNameSnapshot,
+          color: anyColor.get(p.memberId) ?? "#39ff14",
+        })),
+      winningTeam:
+        session.outcomeMode === "team"
+          ? (session.players.find((p) => p.isWinner)?.team ?? null)
+          : null,
+    });
+  }
 
   const oldestFirst = [...sessions].reverse();
   const { byMember: ratingMap } = computeRatings(oldestFirst);
@@ -309,7 +323,7 @@ export async function getGroupDashboardStats(
       mostPlayedMembers,
       currentGameStreaks,
     },
-    recentSessions,
+    recentNights,
     ratings,
     teamCoop,
   };
@@ -392,17 +406,8 @@ export async function getPlayerStats(memberId: string) {
     .filter((g) => g.played >= 2)
     .sort((a, b) => b.wins / b.played - a.wins / a.played || b.wins - a.wins)
     .slice(0, 5);
-  // Toughest games: lowest win rate with enough plays to mean something,
-  // never repeating one already listed as a best game.
-  const bestIds = new Set(bestGames.map((g) => g.gameId));
-  const worstGames = [...games]
-    .filter((g) => g.played >= 3 && !bestIds.has(g.gameId))
-    .sort((a, b) => a.wins / a.played - b.wins / b.played || b.played - a.played)
-    .slice(0, 3);
-
   return {
     member,
-    worstGames,
     /** Last 10 competitive results, newest first (for form dots). */
     form: participations.slice(0, 10).map((p) => ({
       sessionId: p.session.id,
@@ -413,7 +418,8 @@ export async function getPlayerStats(memberId: string) {
     wins,
     winPct: played === 0 ? 0 : wins / played,
     currentStreak,
-    mostFrequent: games.slice(0, 5),
+    /** Every competitive title they have played, most played first. */
+    games,
     bestGames,
     rating: ratings.byMember.get(memberId) ?? null,
     ratingHistory: ratings.historyByMember.get(memberId) ?? [],

@@ -4,6 +4,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { formatGameRating } from "@/lib/game-rating-math";
 import type { MemberCardStats } from "@/lib/stats";
 import { cn } from "@/lib/utils";
+import { ArrowRight, Heart } from "@/components/ui/icons";
 
 type CardMember = {
   id: string;
@@ -62,7 +63,7 @@ export function MemberCard({
   const numbers = stats
     ? [
         stats.skill != null
-          ? `Skill ${Math.round(stats.skill)}${stats.provisional ? " · settling" : ""}`
+          ? `Skill ${Math.round(stats.skill)}${stats.provisional ? " · still settling" : ""}`
           : null,
         `${stats.wins} win${stats.wins === 1 ? "" : "s"}`,
         stats.winPct != null ? `${Math.round(stats.winPct * 100)}%` : null,
@@ -81,8 +82,9 @@ export function MemberCard({
   return (
     <div
       className={cn(
-        "relative flex min-h-24 items-center gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 py-3 transition hover:border-[var(--color-teal)]/50",
-        retired && "opacity-60",
+        "relative flex min-h-24 items-center gap-4 rounded-3xl border border-[var(--color-border)] px-4 py-3 transition hover:border-[var(--color-teal)]/50",
+        // Quieter than the rest, without fading the words.
+        retired ? "border-dashed" : "bg-[var(--color-panel)]",
       )}
     >
       <Avatar name={member.displayName} color={member.avatarColor} size="lg" />
@@ -96,6 +98,7 @@ export function MemberCard({
           </Link>
           {isYou && <Badge tone="teal">you</Badge>}
           {member.isGuest && <Badge tone="amber">guest</Badge>}
+          {retired && <Badge>retired</Badge>}
           {roleLabel !== "Member" && <Badge>{roleLabel}</Badge>}
         </div>
         <p className="text-sm text-[var(--color-teal)] sm:truncate">
@@ -108,9 +111,13 @@ export function MemberCard({
             </Badge>
           )}
           <p className="min-w-0 text-xs text-[var(--color-muted)]">
+            {favourite && (
+              <Heart className="mr-1 h-3 w-3 align-[-0.1em] text-[var(--color-amber)]" />
+            )}
+            {favourite && <span className="sr-only">Favorite: </span>}
             {[
               favourite
-                ? `♥ ${favourite.name} ${formatGameRating(favourite.average)}/10`
+                ? `${favourite.name} ${formatGameRating(favourite.average)}/10`
                 : stats?.mostPlayed
                   ? `Most played: ${stats.mostPlayed.name}`
                   : null,
@@ -124,7 +131,8 @@ export function MemberCard({
         </div>
       </div>
       <span className="hidden sm:block shrink-0 text-sm font-medium text-[var(--color-teal)]">
-        {showAccountInfo ? "Edit →" : "View →"}
+        {showAccountInfo ? "Edit" : "View"}
+        <ArrowRight />
       </span>
     </div>
   );

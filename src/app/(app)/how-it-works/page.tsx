@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SKILL_EXPLAINER } from "@/lib/ratings";
+import { ArrowRight } from "@/components/ui/icons";
 
 export const metadata = { title: "How Jogo works" };
 
@@ -63,7 +64,7 @@ export default function HowItWorksPage() {
             href="/releases"
             className="inline-flex min-h-11 items-center font-semibold text-[var(--color-teal)]"
           >
-            See what’s new →
+            See what’s new<ArrowRight />
           </Link>
         </p>
       </header>

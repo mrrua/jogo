@@ -6,6 +6,7 @@ import { isOutcomeMode } from "@/lib/outcome";
 import { canManageSession } from "@/lib/permissions";
 import { requireGroupAccess } from "@/lib/session";
 import { visibleGamesWhere } from "@/lib/games";
+import { ArrowLeft } from "@/components/ui/icons";
 
 export const metadata = { title: "Edit game" };
 
@@ -59,7 +60,7 @@ export default async function EditSessionPage({
           href={`/history/${id}`}
           className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
         >
-          ← Back to the game
+          <ArrowLeft />Back to the game
         </Link>
         <h1 className="mt-3 font-[family-name:var(--font-display)] text-4xl tracking-tight">
           Edit game

@@ -10,7 +10,7 @@ const linkClass =
  */
 export function SiteFooter({ isAdmin }: { isAdmin: boolean }) {
   return (
-    <footer className="site-footer relative z-10 mt-auto border-t border-[var(--color-border)] bg-[var(--color-sand)] px-4 py-4 text-sm text-[var(--color-muted)]">
+    <footer className="site-footer relative mt-auto border-t border-[var(--color-border)] bg-[var(--color-sand)] px-4 py-4 text-sm text-[var(--color-muted)]">
       <div className="mx-auto flex max-w-6xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <nav aria-label="Site" className="flex flex-wrap items-center gap-x-5">
           <Link href="/releases" className={linkClass}>

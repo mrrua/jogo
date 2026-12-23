@@ -53,6 +53,7 @@ import {
 } from "@/components/play/finish-order";
 import { PhotoInput } from "@/components/play/photo-input";
 import { FormError } from "@/components/ui/form-message";
+import { Minus, Plus } from "@/components/ui/icons";
 
 type GameOption = {
   id: string;
@@ -149,6 +150,9 @@ function joinNames(names: string[]) {
 function readScores(ids: string[], scores: Record<string, string>) {
   return Object.fromEntries(ids.map((id) => [id, parseTypedNumber(scores[id])]));
 }
+
+/** Ties the save button to the form it sits outside of. */
+const FORM_ID = "record-game";
 
 /** A setting that's usually right as it is, in one line with a way to change it. */
 function SettledRow({
@@ -868,7 +872,8 @@ function GameForm({
   const noMatch = query.trim() !== "" && filteredGames.length === 0;
 
   return (
-    <div className="space-y-8">
+    <div className="max-w-[45rem] lg:grid lg:max-w-none lg:grid-cols-[minmax(0,45rem)_18rem] lg:gap-8">
+      <div className="min-w-0 space-y-8">
       {draft && (
         <div
           role="status"
@@ -1023,7 +1028,7 @@ function GameForm({
         </ChoiceGroup>
       )}
 
-      <form onSubmit={onSubmit} noValidate className="space-y-8">
+      <form id={FORM_ID} onSubmit={onSubmit} noValidate className="space-y-8">
         <ChoiceGroup id="field-players" legend="Who played?">
           {fieldError("players")}
           <p className="text-sm text-[var(--color-muted)]">
@@ -1282,9 +1287,9 @@ function GameForm({
                       });
                       if (winningTeam === removed) setWinningTeam(null);
                     }}
-                    className="min-h-11 rounded-full border border-[var(--color-border)] px-4 disabled:opacity-40"
+                    className="inline-flex min-h-11 items-center rounded-full border border-[var(--color-border)] px-4 disabled:opacity-40"
                   >
-                    − Team
+                    <Minus />Team
                   </button>
                   <button
                     type="button"
@@ -1294,9 +1299,9 @@ function GameForm({
                       edited();
                       setTeamCount(teamCount + 1);
                     }}
-                    className="min-h-11 rounded-full border border-[var(--color-border)] px-4 disabled:opacity-40"
+                    className="inline-flex min-h-11 items-center rounded-full border border-[var(--color-border)] px-4 disabled:opacity-40"
                   >
-                    + Team
+                    <Plus />Team
                   </button>
                 </div>
               </div>
@@ -1484,8 +1489,12 @@ function GameForm({
           </div>
         </details>
 
-        {/* Stays in reach above the phone's menu while the form scrolls. */}
-        <div className="sticky bottom-[calc(var(--bottom-nav)+0.5rem)] z-20 space-y-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel-elevated)] p-2 pl-4 shadow-[0_8px_28px_rgba(0,0,0,0.3)] md:bottom-4">
+      </form>
+      </div>
+
+        {/* Stays in reach above the phone's menu while the form scrolls. With
+            room to spare it moves beside the form, clear of the choices. */}
+        <div className="sticky bottom-[calc(var(--bottom-nav)+0.5rem)] z-20 mt-8 space-y-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel-elevated)] p-2 pl-4 shadow-[0_8px_28px_rgba(0,0,0,0.3)] md:bottom-4 lg:bottom-auto lg:top-24 lg:mt-0 lg:self-start lg:p-4">
           {problem?.field === "save" && (
             <FormError className="mr-2 mt-2">{problem.message}</FormError>
           )}
@@ -1518,13 +1527,13 @@ function GameForm({
           ) : (
             <div
               className={cn(
-                "flex items-center justify-between gap-x-3 gap-y-1",
+                "flex items-center justify-between gap-x-3 gap-y-1 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-y-3",
                 initial && "flex-wrap",
               )}
             >
               <p
                 className={cn(
-                  "min-w-0 flex-1 text-sm leading-snug",
+                  "min-w-0 flex-1 text-sm leading-snug lg:flex-none lg:basis-auto",
                   initial && "basis-full sm:basis-0",
                 )}
               >
@@ -1542,12 +1551,12 @@ function GameForm({
               {initial && (
                 <Link
                   href={`/history/${initial.id}`}
-                  className="ml-auto inline-flex min-h-11 items-center px-3 text-sm font-semibold text-[var(--color-ink-soft)]"
+                  className="ml-auto inline-flex min-h-11 items-center px-3 lg:order-last lg:mx-auto text-sm font-semibold text-[var(--color-ink-soft)]"
                 >
                   Cancel
                 </Link>
               )}
-              <Button type="submit" size="lg" disabled={pending || photoBusy} className="shrink-0">
+              <Button type="submit" form={FORM_ID} size="lg" disabled={pending || photoBusy} className="shrink-0">
                 {pending
                   ? "Saving…"
                   : initial
@@ -1557,7 +1566,6 @@ function GameForm({
             </div>
           )}
         </div>
-      </form>
       {confirmDialog}
     </div>
   );

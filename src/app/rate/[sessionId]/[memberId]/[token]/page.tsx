@@ -86,7 +86,7 @@ export default async function RatePlayPage({
       </div>
       <p>
         {me.memberNameSnapshot}, how much do you like {play.gameNameSnapshot}?
-        1 is not for me, 10 is an all-time favourite.
+        1 is not for me, 10 is an all-time favorite.
       </p>
       <RateByLinkForm
         sessionId={play.id}

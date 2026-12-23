@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { Leaderboard } from "@/components/stats/leaderboard";
 import { cookies } from "next/headers";
 import { GuestStatsToggle } from "@/components/stats/guest-toggle";
@@ -8,9 +8,15 @@ import { Avatar } from "@/components/ui/avatar";
 import { getRecentGroupAchievements } from "@/lib/achievements";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { requireGroupAccess } from "@/lib/session";
-import { getGroupDashboardStats } from "@/lib/stats";
+import {
+  GAME_CHAMPION_MIN_GAMES,
+  getGroupDashboardStats,
+  type GroupDashboardStats,
+} from "@/lib/stats";
 import { ResultFaces } from "@/components/ui/winner-faces";
 import { teamLabel } from "@/lib/outcome";
+import { ArrowRight } from "@/components/ui/icons";
+import { AchievementList } from "@/components/stats/achievement-list";
 
 export const metadata = { title: "Home" };
 
@@ -28,7 +34,6 @@ export default async function DashboardPage() {
     getRecentGroupAchievements(group.id, 6),
   ]);
   const hot = stats.hotStreak;
-  const lastNights = stats.recentSessions.slice(0, 3);
   const topWins = stats.leaderboards.mostWins.slice(0, 5);
 
   return (
@@ -48,7 +53,6 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <GuestStatsToggle includeGuests={includeGuests} />
           <Link
             href="/reports"
             className="inline-flex h-12 items-center justify-center rounded-xl border border-[var(--color-border)] px-5 font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)]/50 transition"
@@ -76,21 +80,21 @@ export default async function DashboardPage() {
                 title: "Invite",
                 body: "Share a join link or add the people who play with you.",
                 href: "/members",
-                cta: "Add players →",
+                cta: "Add players",
               },
               {
                 n: 2,
                 title: "Record 3 games",
                 body: "Pick a game, choose players, and mark who won.",
                 href: "/play",
-                cta: "Record a game →",
+                cta: "Record a game",
               },
               {
                 n: 3,
                 title: "See the rivalry",
                 body: "Streaks, champions, and head-to-heads light up here.",
                 href: "/reports",
-                cta: "Peek at reports →",
+                cta: "Peek at reports",
               },
             ].map((step) => (
               <li
@@ -106,9 +110,10 @@ export default async function DashboardPage() {
                 </p>
                 <Link
                   href={step.href}
-                  className="mt-3 inline-block text-sm font-semibold text-[var(--color-teal)]"
+                  className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
                 >
                   {step.cta}
+                  <ArrowRight />
                 </Link>
               </li>
             ))}
@@ -116,14 +121,7 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-3 animate-float-in [animation-delay:80ms]">
-        <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
-          <p className="text-sm font-bold uppercase tracking-wide">
-            Games played
-          </p>
-          <p className="stat-number mt-2 text-6xl">{stats.totalGames}</p>
-        </div>
-        <div className="rounded-3xl neon-panel neon-panel-hot p-5 sm:col-span-2">
+      <section className="rounded-3xl neon-panel neon-panel-hot p-5 animate-float-in [animation-delay:80ms]">
           <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-amber)]">
             Hot streak
           </p>
@@ -148,62 +146,29 @@ export default async function DashboardPage() {
               Two wins in a row light this up.
             </p>
           )}
-        </div>
       </section>
 
       <section>
-        <div className="mb-4 flex items-end justify-between gap-3">
+        <div className="mb-2 flex items-center justify-between gap-3">
           <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
             Last nights
           </h2>
           <Link
             href="/history"
-            className="text-sm font-semibold text-[var(--color-teal)]"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
           >
-            Full history →
+            Full history<ArrowRight />
           </Link>
         </div>
-        {lastNights.length === 0 ? (
+        {stats.recentNights.length === 0 ? (
           <p className="text-[var(--color-muted)]">
             Your first win is waiting to be recorded.
           </p>
         ) : (
-          <ul className="neon-panel rounded-3xl overflow-hidden divide-y divide-[var(--color-divider)]">
-            {lastNights.map((session) => (
-              <li key={session.id}>
-                <Link
-                  href={`/history/${session.id}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)] transition"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold flex items-center gap-2">
-                      <span className="truncate">{session.gameName}</span>
-                      <OutcomeBadge
-                        mode={session.outcomeMode}
-                        coopWon={session.coopWon}
-                      />
-                    </p>
-                    <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-                      <span className="truncate">
-                        {format(session.playedAt, "MMM d · h:mm a")}
-                      </span>
-                      {session.outcomeMode !== "coop" && (
-                        <ResultFaces
-                          mode={session.outcomeMode}
-                          winners={session.winners}
-                          teamLabel={
-                            session.winningTeam != null
-                              ? teamLabel(session.winningTeam)
-                              : null
-                          }
-                        />
-                      )}
-                    </p>
-                  </div>
-                  <span className="text-[var(--color-teal)] text-lg font-bold">
-                    →
-                  </span>
-                </Link>
+          <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+            {stats.recentNights.map((night) => (
+              <li key={night.dateKey}>
+                <NightPanel night={night} />
               </li>
             ))}
           </ul>
@@ -220,12 +185,15 @@ export default async function DashboardPage() {
             accent="lime"
             useCompetitionRanks
           />
-          <Link
-            href="/reports"
-            className="block text-right text-sm font-semibold text-[var(--color-teal)]"
-          >
-            All rankings in Reports →
-          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <GuestStatsToggle includeGuests={includeGuests} />
+            <Link
+              href="/reports"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
+            >
+              All rankings in Reports<ArrowRight />
+            </Link>
+          </div>
         </div>
 
         <div className="neon-panel rounded-3xl p-5">
@@ -234,24 +202,25 @@ export default async function DashboardPage() {
               Who owns each game
             </h2>
             <p className="text-sm text-[var(--color-muted)]">
-              Reigning champ by title — ties share the crown
+              The highest Skill in each game, after {GAME_CHAMPION_MIN_GAMES}{" "}
+              games. Ties share it.
             </p>
           </div>
           {stats.gameChampions.length === 0 ? (
             <p className="text-[var(--color-muted)]">
-              Crowns appear once you log winners.
+              Crowns appear once someone has played a game {GAME_CHAMPION_MIN_GAMES} times.
             </p>
           ) : (
             <ul className="space-y-2">
               {stats.gameChampions.map((champ) => (
                 <li
                   key={champ.gameId}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--color-tint)] border border-[var(--color-divider)] px-3 py-3"
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--color-tint)] border border-[var(--color-divider)] px-3 py-1.5"
                 >
                   <div className="min-w-0">
                     <Link
                       href={`/games/${champ.gameId}`}
-                      className="font-semibold truncate hover:text-[var(--color-cyan)]"
+                      className="-mb-2.5 flex min-h-11 items-center font-semibold hover:text-[var(--color-cyan)]"
                     >
                       {champ.gameName}
                     </Link>
@@ -264,7 +233,7 @@ export default async function DashboardPage() {
                       <Link
                         key={c.memberId}
                         href={`/players/${c.memberId}`}
-                        className="flex items-center gap-1.5"
+                        className="flex min-h-11 items-center gap-1.5"
                       >
                         <Avatar name={c.name} color={c.color} size="sm" />
                         <span className="text-sm font-bold text-[var(--color-amber)]">
@@ -285,27 +254,80 @@ export default async function DashboardPage() {
           <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
             Recent achievements
           </h2>
-          <ul className="flex gap-3 overflow-x-auto pb-2">
-            {achievements.map((a) => (
-              <li key={a.id} className="shrink-0">
-                <Link
-                  href={`/players/${a.memberId}`}
-                  className="flex items-center gap-3 rounded-2xl neon-panel px-4 py-3 hover:border-[var(--color-amber)]/50 transition"
-                >
-                  <Avatar name={a.memberName} color={a.memberColor} size="sm" />
-                  <div>
-                    <p className="font-semibold text-[var(--color-amber)]">
-                      {a.rule?.title ?? a.ruleId}
-                    </p>
-                    <p className="text-xs text-[var(--color-muted)]">
-                      {a.memberName} · {format(a.unlockedAt, "MMM d")}
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <AchievementList
+            className="sm:grid-cols-2 lg:grid-cols-3"
+            items={achievements.map((a) => ({
+              id: a.id,
+              title: a.rule?.title ?? a.ruleId,
+              description: a.rule?.description,
+              person: { id: a.memberId, name: a.memberName, color: a.memberColor },
+              date: a.unlockedAt,
+            }))}
+          />
         </section>
+      )}
+    </div>
+  );
+}
+
+/** Most games listed for one night before it links to the rest. */
+const GAMES_PER_NIGHT = 4;
+
+function NightPanel({
+  night,
+}: {
+  night: GroupDashboardStats["recentNights"][number];
+}) {
+  const count = night.games.length;
+  // Never hide just one: its row takes no more room than the link would.
+  const shown = count > GAMES_PER_NIGHT + 1 ? night.games.slice(0, GAMES_PER_NIGHT) : night.games;
+  const href = `/nights/${night.dateKey}`;
+  return (
+    <div className="neon-panel overflow-hidden rounded-3xl">
+      <h3>
+        <Link
+          href={href}
+          className="flex min-h-12 items-center justify-between gap-3 border-b border-[var(--color-divider)] px-4 py-2 transition hover:bg-[var(--color-tint)]"
+        >
+          <span className="font-semibold">
+            {format(parseISO(night.dateKey), "EEEE, MMM d")}
+          </span>
+          <span className="shrink-0 text-sm text-[var(--color-muted)]">
+            {count} game{count === 1 ? "" : "s"}
+            <ArrowRight />
+          </span>
+        </Link>
+      </h3>
+      <ul className="divide-y divide-[var(--color-divider)]">
+        {shown.map((game) => (
+          <li key={game.id}>
+            <Link
+              href={`/history/${game.id}`}
+              className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 transition hover:bg-[var(--color-tint)]"
+            >
+              <span className="min-w-0 truncate font-medium">{game.gameName}</span>
+              {game.outcomeMode === "coop" ? (
+                <OutcomeBadge mode={game.outcomeMode} coopWon={game.coopWon} />
+              ) : (
+                <ResultFaces
+                  className="max-w-[60%] shrink-0"
+                  mode={game.outcomeMode}
+                  winners={game.winners}
+                  teamLabel={game.winningTeam != null ? teamLabel(game.winningTeam) : null}
+                />
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {count > shown.length && (
+        <Link
+          href={href}
+          className="flex min-h-11 items-center border-t border-[var(--color-divider)] px-4 text-sm font-semibold text-[var(--color-teal)] hover:bg-[var(--color-tint)]"
+        >
+          {count - shown.length} more that night
+          <ArrowRight />
+        </Link>
       )}
     </div>
   );

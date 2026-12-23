@@ -74,7 +74,7 @@ export function ActivityCalendar({
             key={y}
             href={hrefForYear(y)}
             className={cn(
-              "rounded-lg px-3 py-1.5 text-sm font-semibold border transition",
+              "inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-semibold border transition max-sm:min-h-11 max-sm:px-4",
               y === year
                 ? "bg-[var(--color-teal)] border-[var(--color-teal)] text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
                 : "border-[var(--color-border)] text-[var(--color-ink-soft)] hover:border-[var(--color-cyan)]/50",

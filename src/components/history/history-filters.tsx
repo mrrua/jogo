@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import {
   FilterPanel,
   NoMatches,
@@ -165,21 +166,23 @@ export function HistoryFilters({
         </label>
         <label className="text-sm">
           <span className="text-[var(--color-muted)]">From</span>
-          <input
-            type="date"
-            value={current.from}
-            onChange={(e) => apply({ from: e.target.value })}
-            className={filterFieldClass}
-          />
+          <span className="mt-1 block">
+            <DateInput
+              value={current.from}
+              onChange={(e) => apply({ from: e.target.value })}
+              emptyLabel="Any date"
+            />
+          </span>
         </label>
         <label className="text-sm">
           <span className="text-[var(--color-muted)]">To</span>
-          <input
-            type="date"
-            value={current.to}
-            onChange={(e) => apply({ to: e.target.value })}
-            className={filterFieldClass}
-          />
+          <span className="mt-1 block">
+            <DateInput
+              value={current.to}
+              onChange={(e) => apply({ to: e.target.value })}
+              emptyLabel="Any date"
+            />
+          </span>
         </label>
         {members.length > 0 && (
           <div role="group" aria-label="People" className="col-span-full space-y-2">
