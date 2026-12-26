@@ -124,7 +124,8 @@ export function DeleteAccountForm({
         You’re the primary owner of{" "}
         <strong>{blocking.map((g) => g.name).join(", ")}</strong>, which other
         people use. Transfer ownership to a co-owner (switch to that group,
-        then use Transfer ownership above) before deleting your account.
+        then use Transfer ownership above), or delete the group, before
+        deleting your account.
       </p>
     );
   }

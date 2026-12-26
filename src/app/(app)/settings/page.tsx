@@ -5,6 +5,7 @@ import {
   ChangePasswordForm,
   DeleteAccountForm,
 } from "@/components/settings/account-forms";
+import { DeleteGroupForm } from "@/components/settings/delete-group-form";
 import { CreateGroupForm } from "@/components/settings/create-group-form";
 import { RatingEmailsToggle } from "@/components/settings/rating-emails-toggle";
 import { getAccountDeletionImpact } from "@/lib/account";
@@ -51,6 +52,19 @@ export default async function SettingsPage() {
       : Promise.resolve([]),
     getAccountDeletionImpact(session.user.id),
   ]);
+
+  const [groupGames, otherLogins] = isPrimaryOwner
+    ? await Promise.all([
+        prisma.gameSession.count({ where: { groupId: group.id } }),
+        prisma.member.count({
+          where: {
+            groupId: group.id,
+            retiredAt: null,
+            AND: [{ userId: { not: null } }, { userId: { not: session.user.id } }],
+          },
+        }),
+      ])
+    : [0, 0];
 
   return (
     <div className="space-y-10">
@@ -179,6 +193,20 @@ export default async function SettingsPage() {
                     </summary>
                     <div className="mt-3">
                       <TransferOwnershipForm coOwners={coOwners} />
+                    </div>
+                  </details>
+                )}
+                {active && primary && (
+                  <details className="mt-2">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+                      Delete group
+                    </summary>
+                    <div className="mt-3">
+                      <DeleteGroupForm
+                        groupName={g.group.name}
+                        games={groupGames}
+                        otherLogins={otherLogins}
+                      />
                     </div>
                   </details>
                 )}

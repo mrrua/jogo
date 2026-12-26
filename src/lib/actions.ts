@@ -2,6 +2,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
+import { deleteGroup } from "@/lib/account";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -1281,6 +1282,23 @@ export async function leaveGroupAction() {
   revalidatePath("/settings");
   revalidatePath("/members");
   redirect(remaining ? "/dashboard" : "/onboarding");
+}
+
+/** Permanently delete the active group. Its primary owner only. */
+export async function deleteGroupAction(confirmName: string): Promise<{ error: string }> {
+  const { group, isPrimaryOwner } = await requireGroupAccess();
+  if (!isPrimaryOwner) {
+    return { error: "Only the primary owner can delete the group." };
+  }
+  // The name also guards against the active group having changed in another tab.
+  if (confirmName.trim() !== group.name.trim()) {
+    return { error: "That isn’t the group’s name. Type it exactly as shown." };
+  }
+
+  await deleteGroup(group.id);
+  (await cookies()).delete(ACTIVE_GROUP_COOKIE);
+  revalidatePath("/", "layout");
+  redirect("/dashboard");
 }
 
 export async function transferPrimaryOwnershipAction(memberId: string) {

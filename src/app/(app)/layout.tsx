@@ -1,3 +1,5 @@
+import { VERIFY_DISMISSED_COOKIE } from "@/lib/banner";
+import { cookies } from "next/headers";
 import { AppNav } from "@/components/app-nav";
 import { countOpenMessages, isAdminEmail } from "@/lib/admin";
 import { VerifyEmailBanner } from "@/components/verify-email-banner";
@@ -19,6 +21,15 @@ export default async function AppLayout({
     include: { group: true },
     orderBy: { createdAt: "asc" },
   });
+
+  const showVerify =
+    !session.user.emailVerified &&
+    (await cookies()).get(VERIFY_DISMISSED_COOKIE)?.value !== session.session.id;
+  const invited =
+    showVerify &&
+    (await prisma.member.count({
+      where: { email: session.user.email.toLowerCase(), userId: null, retiredAt: null },
+    })) > 0;
 
   return (
     // overflow-x-clip (not hidden) so this wrapper never becomes a scroll
@@ -56,8 +67,8 @@ export default async function AppLayout({
           tabIndex={-1}
           className="mx-auto max-w-6xl px-4 py-6 pb-10 outline-none"
         >
-          {session.user.emailVerified ? null : (
-            <VerifyEmailBanner email={session.user.email} />
+          {showVerify && (
+            <VerifyEmailBanner email={session.user.email} invited={invited} dismissible />
           )}
           {children}
         </main>

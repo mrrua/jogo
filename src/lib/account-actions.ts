@@ -73,7 +73,7 @@ export async function deleteAccountAction(formData: FormData): Promise<Result> {
   const { blocking, deletedGroups } = await getAccountDeletionImpact(userId);
   if (blocking.length > 0) {
     return {
-      error: `Transfer ownership of ${blocking.map((g) => g.name).join(", ")} before deleting your account.`,
+      error: `Transfer ownership of ${blocking.map((g) => g.name).join(", ")}, or delete it, before deleting your account.`,
     };
   }
   await deleteUserAccount(userId, deletedGroups.map((g) => g.id));

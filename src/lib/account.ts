@@ -28,6 +28,32 @@ export async function getAccountDeletionImpact(userId: string) {
   return { blocking, deletedGroups };
 }
 
+/** Groups and everything recorded in them. Catalog games stay, unowned. */
+async function deleteGroupRows(tx: Prisma.TransactionClient, ids: string[]) {
+  const where = { groupId: { in: ids } };
+  await tx.achievementUnlock.deleteMany({ where });
+  await tx.gameSessionPlayer.deleteMany({ where: { session: where } });
+  await tx.gameSession.deleteMany({ where });
+  await tx.groupInviteLink.deleteMany({ where });
+  await tx.member.deleteMany({ where });
+  await tx.group.deleteMany({ where: { id: { in: ids } } });
+}
+
+async function deleteGroupPhotos(ids: string[]) {
+  for (const id of ids) {
+    try {
+      await fs.rm(resolveDataKey(`highlights/${id}`), { recursive: true, force: true });
+    } catch {
+      /* photos are best-effort cleanup */
+    }
+  }
+}
+
+export async function deleteGroup(groupId: string) {
+  await prisma.$transaction((tx) => deleteGroupRows(tx, [groupId]));
+  await deleteGroupPhotos([groupId]);
+}
+
 /**
  * Permanently delete an account. Check getAccountDeletionImpact first: groups
  * in `deletedIds` (ones only this user uses) go with all their history.
@@ -41,17 +67,7 @@ export async function deleteUserAccount(
   also?: (tx: Prisma.TransactionClient) => Promise<void>,
 ) {
   await prisma.$transaction(async (tx) => {
-    if (deletedIds.length > 0) {
-      const where = { groupId: { in: deletedIds } };
-      await tx.achievementUnlock.deleteMany({ where });
-      await tx.gameSessionPlayer.deleteMany({
-        where: { session: { groupId: { in: deletedIds } } },
-      });
-      await tx.gameSession.deleteMany({ where });
-      await tx.groupInviteLink.deleteMany({ where });
-      await tx.member.deleteMany({ where });
-      await tx.group.deleteMany({ where: { id: { in: deletedIds } } });
-    }
+    if (deletedIds.length > 0) await deleteGroupRows(tx, deletedIds);
 
     // Games they recorded elsewhere are credited to each group's owner.
     const recorded = await tx.gameSession.groupBy({
@@ -82,14 +98,5 @@ export async function deleteUserAccount(
     await tx.user.delete({ where: { id: userId } });
   });
 
-  for (const id of deletedIds) {
-    try {
-      await fs.rm(resolveDataKey(`highlights/${id}`), {
-        recursive: true,
-        force: true,
-      });
-    } catch {
-      /* photos are best-effort cleanup */
-    }
-  }
+  await deleteGroupPhotos(deletedIds);
 }
