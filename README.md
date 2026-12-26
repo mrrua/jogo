@@ -54,6 +54,7 @@ Someone joining by link can pick an existing player who has no login and no emai
 - Primary owner can **transfer** ownership to a co-owner
 - Members / co-owners can **leave** a group (become an ex-member: history kept, login unlinked; no auto-rejoin)
 - The primary owner can’t leave without transferring ownership first
+- The primary owner can **delete** the group from Settings, which removes its games, players and stats for everyone
 
 ## Recording games
 
