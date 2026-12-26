@@ -10,6 +10,16 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.26.0",
+    date: "2026-12-26",
+    title: "Your group, your call",
+    highlights: [
+      "Primary owners can delete a group from Settings, after typing its name. This removes its games, players and stats for everyone.",
+      "The “confirm your email” banner can be dismissed until you next sign in.",
+      "The banner only mentions group invites when one is waiting for you.",
+    ],
+  },
+  {
     version: "0.25.0",
     date: "2026-12-26",
     title: "Joining and importing",
