@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { CreateGroupForm } from "@/components/settings/create-group-form";
-import { readJoinTokenCookie } from "@/lib/join";
+import { findInviteByToken, readJoinTokenCookie } from "@/lib/join";
 import { getActiveGroupId, requireUser } from "@/lib/session";
 
 export const metadata = { title: "Create your group" };
@@ -11,7 +11,8 @@ export default async function OnboardingPage() {
   if (groupId) redirect("/dashboard");
 
   const joinToken = await readJoinTokenCookie();
-  if (joinToken) redirect(`/join/${joinToken}`);
+  // An expired or revoked link mustn't stand between someone and their own group.
+  if (joinToken && (await findInviteByToken(joinToken))) redirect(`/join/${joinToken}`);
 
   return (
     <main className="flex-1 hero-atmosphere relative flex items-center justify-center px-4 py-12">

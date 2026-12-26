@@ -3,7 +3,8 @@ import Link from "next/link";
 import { JoinGroupButton } from "@/components/members/join-group-button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { VerifyEmailBanner } from "@/components/verify-email-banner";
-import { findInviteByToken, setJoinTokenCookie } from "@/lib/join";
+import { findInviteByToken, getJoinOptions } from "@/lib/join";
+import { declineJoinInviteAction } from "@/lib/actions";
 import { getSession } from "@/lib/session";
 import { ArrowRight } from "@/components/ui/icons";
 
@@ -57,10 +58,16 @@ export default async function JoinGroupPage({
     );
   }
 
-  await setJoinTokenCookie(token);
   const session = await getSession();
   const signupHref = `/signup?join=${encodeURIComponent(token)}`;
   const loginHref = `/login?join=${encodeURIComponent(token)}`;
+  const options = session?.user
+    ? await getJoinOptions(
+        invite.group.id,
+        session.user.id,
+        session.user.emailVerified ? session.user.email : null,
+      )
+    : null;
 
   if (session?.user) {
     return (
@@ -82,14 +89,22 @@ export default async function JoinGroupPage({
           {session.user.emailVerified ? null : (
             <VerifyEmailBanner email={session.user.email} />
           )}
-          <JoinGroupButton token={token} groupName={invite.group.name} />
+          <JoinGroupButton
+            token={token}
+            groupName={invite.group.name}
+            known={options!.known}
+            claimable={options!.claimable}
+            defaultName={session.user.name}
+          />
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
-            <Link
-              href="/dashboard"
-              className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-[var(--color-teal)]"
-            >
-              Not now
-            </Link>
+            <form action={declineJoinInviteAction}>
+              <button
+                type="submit"
+                className="inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-[var(--color-teal)]"
+              >
+                Not now
+              </button>
+            </form>
             <SignOutButton
               label="Use a different account"
               href={loginHref}

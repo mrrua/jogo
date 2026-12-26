@@ -79,7 +79,10 @@ export function parsePlayedAt(raw: string): Date | null {
   // Date only → assume an evening game night.
   if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T19:00:00`);
   const d = new Date(v.replace(" ", "T"));
-  return Number.isNaN(d.getTime()) ? null : d;
+  if (Number.isNaN(d.getTime())) return null;
+  // Other date-only formats, such as 12/21/2026, get the same evening time.
+  if (!/\d:\d/.test(v)) d.setHours(19, 0, 0, 0);
+  return d;
 }
 
 export type ImportRow = {

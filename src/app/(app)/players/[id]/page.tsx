@@ -53,6 +53,13 @@ export default async function PlayerPage({
   const includeGuests = parseIncludeGuests(
     (await cookies()).get(INCLUDE_GUESTS_COOKIE)?.value,
   );
+  const others = isOwner
+    ? await prisma.member.findMany({
+        where: { groupId: group.id, NOT: { id: stats.member.id } },
+        select: { id: true, displayName: true },
+        orderBy: { displayName: "asc" },
+      })
+    : [];
   const [achievements, h2hRows, favourites] = await Promise.all([
     getMemberAchievements(stats.member.id),
     // Everyone this player has faced, from their side of the table.
@@ -152,6 +159,7 @@ export default async function PlayerPage({
             gamesPlayed={stats.played}
             canEditEmail={!isPrimaryMember && stats.member.role !== "owner"}
             isPrimaryMember={isPrimaryMember}
+            others={others}
           />
           </div>
         </details>

@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { ImportForm } from "@/components/history/import-form";
+import { PastImports } from "@/components/history/past-imports";
+import { prisma } from "@/lib/db";
+import { ANY_IMPORT_PREFIX, importedAt } from "@/lib/import-batch";
 import { requireGroupAccess } from "@/lib/session";
 import { ArrowLeft } from "@/components/ui/icons";
 
@@ -7,6 +10,30 @@ export const metadata = { title: "Import games" };
 
 export default async function ImportPage() {
   const { group, isOwner } = await requireGroupAccess();
+
+  // One entry per import that still has games, newest first.
+  const imported = isOwner
+    ? await prisma.gameSession.findMany({
+        where: { groupId: group.id, clientRequestId: { startsWith: ANY_IMPORT_PREFIX } },
+        select: { clientRequestId: true },
+      })
+    : [];
+  const counts = new Map<string, number>();
+  for (const { clientRequestId } of imported) {
+    const batch = clientRequestId!.split(":")[1]!;
+    counts.set(batch, (counts.get(batch) ?? 0) + 1);
+  }
+  const pastImports = [...counts]
+    .sort(([a], [b]) => importedAt(b).getTime() - importedAt(a).getTime())
+    .map(([batch, games]) => ({
+      batch,
+      games,
+      when: importedAt(batch).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+    }));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -30,6 +57,8 @@ export default async function ImportPage() {
           Only group owners can import games.
         </p>
       )}
+
+      <PastImports imports={pastImports} />
 
       <section className="space-y-4 text-sm text-[var(--color-ink-soft)]">
         <div className="space-y-2">

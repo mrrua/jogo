@@ -10,6 +10,22 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.25.0",
+    date: "2026-12-26",
+    title: "Joining and importing",
+    highlights: [
+      "Invite links work again, including signing up or signing in from one.",
+      "When you join a group, you can pick the player that’s already you and keep your past games.",
+      "Owners can merge two players who are the same person.",
+      "Two players in a group can no longer share a name.",
+      "Importing shows every game before it’s saved, points out names that look like someone already there, and can be undone.",
+      "Achievements from imported games go to the games that earned them, instead of appearing on the next game you record.",
+      "Imported dates without a time are set to 7:00 PM, whatever the date format.",
+      "The record book says when a streak is still going, and current streaks read “in a row”.",
+      "Long names no longer push the player list off line when recording a game.",
+    ],
+  },
+  {
     version: "0.24.0",
     date: "2026-12-22",
     title: "Polished",

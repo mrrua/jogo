@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { localDateKey } from "@/lib/calendar";
 import { prisma } from "@/lib/db";
 import { isCompetitiveMode } from "@/lib/outcome";
@@ -70,14 +71,17 @@ export function achievementById(id: string) {
   return ACHIEVEMENT_RULES.find((r) => r.id === id) ?? null;
 }
 
-/** Evaluate and persist new unlocks for a session. Returns newly unlocked rows. */
-export async function evaluateAchievementsForSession(sessionId: string) {
-  const session = await prisma.gameSession.findUnique({
-    where: { id: sessionId },
-    include: { players: true },
-  });
-  if (!session) return [];
+type SessionWithPlayers = Prisma.GameSessionGetPayload<{ include: { players: true } }>;
 
+/**
+ * What one game unlocks, given the games up to it (oldest first). `have` holds
+ * "member::rule" keys already unlocked, and gains the new ones.
+ */
+function unlocksFor(
+  session: SessionWithPlayers,
+  allSessions: SessionWithPlayers[],
+  have: Set<string>,
+) {
   const groupId = session.groupId;
   const competitiveSession = isCompetitiveMode(session.outcomeMode);
   const playerIds = session.players.map((p) => p.memberId);
@@ -85,19 +89,7 @@ export async function evaluateAchievementsForSession(sessionId: string) {
     session.players.filter((p) => p.isWinner).map((p) => p.memberId),
   );
 
-  const [allSessions, existing] = await Promise.all([
-    prisma.gameSession.findMany({
-      where: { groupId },
-      include: { players: true },
-      orderBy: { playedAt: "asc" },
-    }),
-    prisma.achievementUnlock.findMany({
-      where: { memberId: { in: playerIds } },
-      select: { memberId: true, ruleId: true },
-    }),
-  ]);
-
-  const have = new Set(existing.map((e) => `${e.memberId}::${e.ruleId}`));
+  const sessionId = session.id;
   const toCreate: {
     groupId: string;
     memberId: string;
@@ -159,15 +151,7 @@ export async function evaluateAchievementsForSession(sessionId: string) {
     if (coopWins >= 5) mark(memberId, "coop_hero");
   }
 
-  if (!competitiveSession) {
-    if (toCreate.length > 0) {
-      await prisma.achievementUnlock.createMany({
-        data: toCreate,
-        skipDuplicates: true,
-      });
-    }
-    return toCreate;
-  }
+  if (!competitiveSession) return toCreate;
 
   // Night sweep
   const nightKey = localDateKey(session.playedAt);
@@ -238,14 +222,51 @@ export async function evaluateAchievementsForSession(sessionId: string) {
     }
   }
 
-  if (toCreate.length === 0) return [];
-
-  await prisma.achievementUnlock.createMany({
-    data: toCreate,
-    skipDuplicates: true,
-  });
-
   return toCreate;
+}
+
+async function loadGroupGames(groupId: string) {
+  const [games, existing] = await Promise.all([
+    prisma.gameSession.findMany({
+      where: { groupId },
+      include: { players: true },
+      orderBy: { playedAt: "asc" },
+    }),
+    prisma.achievementUnlock.findMany({
+      where: { member: { groupId } },
+      select: { memberId: true, ruleId: true },
+    }),
+  ]);
+  return { games, have: new Set(existing.map((e) => `${e.memberId}::${e.ruleId}`)) };
+}
+
+/** Evaluate and persist new unlocks for a session. Returns newly unlocked rows. */
+export async function evaluateAchievementsForSession(sessionId: string) {
+  const session = await prisma.gameSession.findUnique({
+    where: { id: sessionId },
+    include: { players: true },
+  });
+  if (!session) return [];
+
+  const { games, have } = await loadGroupGames(session.groupId);
+  const unlocked = unlocksFor(session, games, have);
+  if (unlocked.length > 0) {
+    await prisma.achievementUnlock.createMany({ data: unlocked, skipDuplicates: true });
+  }
+  return unlocked;
+}
+
+/**
+ * Replay a group's history and record what it had already earned, each against
+ * the game that earned it. Run after an import, so the next game recorded by
+ * hand doesn't appear to unlock it all at once.
+ */
+export async function backfillAchievements(groupId: string) {
+  const { games, have } = await loadGroupGames(groupId);
+  const unlocked = games.flatMap((game, i) => unlocksFor(game, games.slice(0, i + 1), have));
+  if (unlocked.length > 0) {
+    await prisma.achievementUnlock.createMany({ data: unlocked, skipDuplicates: true });
+  }
 }
 
 /**

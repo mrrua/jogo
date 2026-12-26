@@ -44,6 +44,8 @@ Create as many game night groups as you need (family, work, friends). Switch and
 
 Owners can create a **join link** on the Members page. Anyone with the link can sign up or sign in and join the group. You can also add a member with an email invite; if that person later signs up (or signs in), they are linked automatically.
 
+Someone joining by link can pick an existing player who has no login and no email, and keeps that player's history. Owners can merge two players who are the same person from the player's page.
+
 **Permissions**
 - Any signed-in member can **record** game results
 - Recorders get a **15-minute grace window** to edit/delete their own entry; after that only owners can
@@ -68,7 +70,7 @@ npx tsx scripts/repair-score-winners.ts          # dry run: lists what would cha
 npx tsx scripts/repair-score-winners.ts --apply  # writes the fixes
 ```
 
-**Import:** owners can import past games at `/history/import` from a CSV in the same format as the Reports export.
+**Import:** owners can import past games at `/history/import` from a CSV in the same format as the Reports export. An import can be previewed first and undone afterwards.
 
 ## Game ratings
 

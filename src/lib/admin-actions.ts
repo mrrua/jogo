@@ -1,5 +1,6 @@
 "use server";
 
+import { findNameClash, nameTakenMessage, sameName } from "@/lib/member-names";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteUserAccount, getAccountDeletionImpact } from "@/lib/account";
@@ -296,6 +297,13 @@ export async function renameMemberAction(memberId: string, formData: FormData): 
   const parsed = cleanName(formData.get("name"));
   if ("error" in parsed) return { error: parsed.error };
   if (parsed.name === member.displayName) return { success: "Saved." };
+  const seat = await prisma.member.findUniqueOrThrow({
+    where: { id: member.id },
+    select: { groupId: true },
+  });
+  if (!sameName(member.displayName, parsed.name) && (await findNameClash(seat.groupId, parsed.name, member.id))) {
+    return { error: nameTakenMessage(parsed.name) };
+  }
   await prisma.$transaction(async (tx) => {
     await tx.member.update({ where: { id: member.id }, data: { displayName: parsed.name } });
     await logAdminAction(

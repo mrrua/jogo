@@ -153,7 +153,7 @@ export function GameStreakLeaderboard({
                   </span>
                 </span>
                 <span className="text-sm tabular-nums font-bold text-[var(--color-amber)]">
-                  {row.streak} streak
+                  {row.streak} in a row
                 </span>
               </Link>
             </li>

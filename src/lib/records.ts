@@ -75,6 +75,10 @@ export function computeRecordBook(
   );
   const sessionById = new Map(sessionsOldestFirst.map((s) => [s.id, s]));
 
+  /** A streak that hasn't been broken says so, rather than "ended". */
+  const streakNote = (running: boolean, end: Date) =>
+    running ? `Still going · last win ${fmtDate(end)}` : `Ended ${fmtDate(end)}`;
+
   // ── Longest win streak (overall), and in a single game ──
   const run = new Map<string, number>();
   const best = new Map<string, { len: number; endSessionId: string }>();
@@ -104,7 +108,10 @@ export function computeRecordBook(
       title: "Longest winning streak",
       value: `${streak.value} in a row`,
       holderIds: streak.keys,
-      detail: `Ended ${fmtDate(end.playedAt)}`,
+      detail: streakNote(
+        streak.keys.some((id) => run.get(id) === streak.value),
+        end.playedAt,
+      ),
     });
   }
   const gStreak = topOf([...gameBest.entries()].map(([k, v]) => [k, v.len]));
@@ -120,7 +127,7 @@ export function computeRecordBook(
       holderIds: [...new Set(holders)],
       detail:
         games.size === 1
-          ? `${end.gameNameSnapshot} · ended ${fmtDate(end.playedAt)}`
+          ? `${end.gameNameSnapshot} · ${streakNote(gameRun.get(gStreak.keys[0]!) === gStreak.value, end.playedAt)}`
           : `${games.size} games share this record`,
       href: games.size === 1 && memberId && gameId ? `/games/${gameId}` : undefined,
     });
@@ -307,7 +314,7 @@ export function computeRecordBook(
       title: "Longest co-op win streak",
       value: `${coopBest} in a row`,
       holderIds: [],
-      detail: `The whole group · ended ${fmtDate(coopEnd.playedAt)}`,
+      detail: `The whole group · ${streakNote(coopRun === coopBest, coopEnd.playedAt)}`,
       href: `/history/${coopEnd.id}`,
     });
   }
