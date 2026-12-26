@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
-import { setJoinTokenCookie } from "@/lib/join";
 import { getSession } from "@/lib/session";
 import { safeNextPath } from "@/lib/safe-path";
 import { Logo } from "@/components/logo";
@@ -16,10 +15,6 @@ export default async function SignupPage({
   const params = await searchParams;
   const joinToken = params.join?.trim() || null;
   const next = safeNextPath(params.next);
-  if (joinToken) {
-    await setJoinTokenCookie(joinToken);
-  }
-
   const session = await getSession();
   if (session?.user) {
     redirect(joinToken ? `/join/${joinToken}` : (next ?? "/dashboard"));

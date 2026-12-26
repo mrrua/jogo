@@ -9,6 +9,7 @@ import {
   unretireMemberAction,
   updateMemberAction,
 } from "@/lib/actions";
+import { mergeMemberAction } from "@/lib/member-merge";
 import { attempt } from "@/lib/attempt";
 import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,8 @@ type Props = {
   gamesPlayed: number;
   canEditEmail: boolean;
   isPrimaryMember: boolean;
+  /** Everyone else in the group, to merge this player into. */
+  others: { id: string; displayName: string }[];
 };
 
 export function EditMemberForm({
@@ -38,7 +41,9 @@ export function EditMemberForm({
   gamesPlayed,
   canEditEmail,
   isPrimaryMember,
+  others,
 }: Props) {
+  const [mergeInto, setMergeInto] = useState("");
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -110,6 +115,26 @@ export function EditMemberForm({
     }
     if (!(await run(() => deleteMemberAction(member.id)))) return;
     router.push("/members");
+    router.refresh();
+  }
+
+  async function onMerge() {
+    const target = others.find((m) => m.id === mergeInto);
+    if (!target) return;
+    if (
+      !(await confirm(
+        `${member.displayName}’s games, ratings and achievements move to ${target.displayName}, and ${member.displayName} is removed. This can’t be undone.`,
+        {
+          title: `Merge into ${target.displayName}?`,
+          confirmLabel: "Merge",
+          danger: true,
+        },
+      ))
+    ) {
+      return;
+    }
+    if (!(await run(() => mergeMemberAction(member.id, target.id)))) return;
+    router.push(`/players/${target.id}`);
     router.refresh();
   }
 
@@ -306,6 +331,31 @@ export function EditMemberForm({
             onClick={retired ? onUnretire : onRetire}
           >
             {retired ? "Unretire" : "Retire"}
+          </Button>
+        </div>
+      )}
+
+      {isRegularMember && others.length > 0 && (
+        <div className="rounded-xl border border-[var(--color-border)] p-3 space-y-2">
+          <Label htmlFor="edit-merge">Same person listed twice?</Label>
+          <p className="text-sm text-[var(--color-muted)]">
+            Move everything from {member.displayName} to another player.
+          </p>
+          <select
+            id="edit-merge"
+            value={mergeInto}
+            onChange={(e) => setMergeInto(e.target.value)}
+            className="min-h-11 w-full rounded-xl border border-[var(--color-field-border)] bg-[var(--color-panel)] px-3 text-base"
+          >
+            <option value="">Choose who to keep</option>
+            {others.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.displayName}
+              </option>
+            ))}
+          </select>
+          <Button type="button" variant="secondary" disabled={pending || !mergeInto} onClick={onMerge}>
+            Merge
           </Button>
         </div>
       )}

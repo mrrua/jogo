@@ -1,9 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { backfillAchievements } from "@/lib/achievements";
 import { IMPORT_MAX_ROWS, parseImport } from "@/lib/csv-import";
 import { prisma } from "@/lib/db";
+import {
+  importBatchPrefix,
+  importRequestId,
+  importedAt,
+  isImportBatch,
+  newImportBatch,
+} from "@/lib/import-batch";
 import { resolveOutcomes } from "@/lib/outcome";
+import { similarPlayerName } from "@/lib/similar-names";
 import { requireGroupAccess } from "@/lib/session";
 import { AVATAR_COLORS, normalizeGameName } from "@/lib/utils";
 
@@ -16,6 +25,12 @@ export type ImportSummary = {
   newGames: string[];
   newGuests: string[];
   unknownPlayers: string[];
+  /** Each game that will be imported, as it was read. */
+  preview: { playedAt: string; game: string; players: string[]; winners: string[] }[];
+  /** New names that look like someone already in the group. */
+  closeNames: { name: string; existing: string }[];
+  /** Set once games are saved; what "Undo this import" removes. */
+  batch: string | null;
   errors: { line: number; message: string }[];
 };
 
@@ -49,6 +64,9 @@ export async function importSessionsAction(input: {
         newGames: [],
         newGuests: [],
         unknownPlayers: [],
+        preview: [],
+        closeNames: [],
+        batch: null,
         errors,
       },
     };
@@ -82,9 +100,13 @@ export async function importSessionsAction(input: {
   const memberByName = new Map<string, (typeof members)[number]>();
   for (const m of members) {
     const key = m.displayName.trim().toLowerCase();
-    // Prefer active members when two share a name (ordered active first).
     if (!memberByName.has(key)) memberByName.set(key, m);
   }
+  const sharedNames = new Set(
+    members
+      .map((m) => m.displayName.trim().toLowerCase())
+      .filter((n, i, all) => all.indexOf(n) !== i),
+  );
   const gameByName = new Map(games.map((g) => [g.nameNormalized, g]));
   const existingKeys = new Set(
     existingSessions.map((s) => minuteKey(s.gameNameSnapshot, s.playedAt)),
@@ -104,6 +126,15 @@ export async function importSessionsAction(input: {
     const key = minuteKey(row.gameName, row.playedAt);
     if (existingKeys.has(key) || seenInFile.has(key)) {
       duplicates += 1;
+      continue;
+    }
+
+    const shared = row.players.find((p) => sharedNames.has(p.name.toLowerCase()));
+    if (shared) {
+      errors.push({
+        line: row.line,
+        message: `Two players are called ${shared.name}. Rename or merge them first.`,
+      });
       continue;
     }
 
@@ -162,11 +193,24 @@ export async function importSessionsAction(input: {
     newGames: [...newGames.values()],
     newGuests: input.addUnknownAsGuests ? [...unknownPlayers] : [],
     unknownPlayers: [...unknownPlayers],
+    preview: planned.map((row) => ({
+      playedAt: row.playedAt.toISOString(),
+      game: row.gameName,
+      players: row.players.map((p) => p.name),
+      winners: row.players.filter((p) => row.winners.has(p.name.toLowerCase())).map((p) => p.name),
+    })),
+    closeNames: [...unknownPlayers].flatMap((name) => {
+      const existing = similarPlayerName(name, members.map((m) => m.displayName));
+      return existing ? [{ name, existing }] : [];
+    }),
+    batch: null,
     errors: errors.sort((a, b) => a.line - b.line).slice(0, 50),
   };
   if (input.dryRun || planned.length === 0) return { summary };
 
   // Create missing guests and games, then the sessions.
+  const batch = newImportBatch();
+  summary.batch = batch;
   let colorIndex = members.length;
   for (const name of summary.newGuests) {
     const guest = await prisma.member.create({
@@ -193,7 +237,7 @@ export async function importSessionsAction(input: {
     gameByName.set(nameNormalized, game);
   }
 
-  for (const row of planned.slice(0, IMPORT_MAX_ROWS)) {
+  for (const [index, row] of planned.slice(0, IMPORT_MAX_ROWS).entries()) {
     const game = gameByName.get(normalizeGameName(row.gameName))!;
     await prisma.gameSession.create({
       data: {
@@ -205,6 +249,7 @@ export async function importSessionsAction(input: {
         notes: row.notes || null,
         highlightNote: row.highlightNote || null,
         createdByUserId: session.user.id,
+        clientRequestId: importRequestId(batch, index),
         players: {
           create: row.players.map((p) => {
             const key = p.name.toLowerCase();
@@ -224,8 +269,48 @@ export async function importSessionsAction(input: {
     summary.imported += 1;
   }
 
-  for (const path of ["/dashboard", "/history", "/reports", "/games", "/members"]) {
-    revalidatePath(path);
-  }
+  await backfillAchievements(group.id);
+
+  revalidatePath("/", "layout");
   return { summary };
+}
+
+/**
+ * Remove every game from one import, and the guests it created who haven't
+ * played since. Games added to the catalog stay.
+ */
+export async function undoImportAction(
+  batch: string,
+): Promise<{ error: string } | { removed: number }> {
+  const { group, isOwner } = await requireGroupAccess();
+  if (!isOwner) return { error: "Only group owners can undo an import." };
+  if (!isImportBatch(batch)) return { error: "That import wasn’t found." };
+
+  const where = {
+    groupId: group.id,
+    clientRequestId: { startsWith: importBatchPrefix(batch) },
+  };
+  const ran = importedAt(batch).getTime();
+  const removed = await prisma.$transaction(async (tx) => {
+    // Unlocks only lose their link when a game goes, so they are removed first.
+    await tx.achievementUnlock.deleteMany({ where: { session: where } });
+    const { count } = await tx.gameSession.deleteMany({ where });
+    if (count > 0) {
+      await tx.member.deleteMany({
+        where: {
+          groupId: group.id,
+          isGuest: true,
+          userId: null,
+          email: null,
+          createdAt: { gte: new Date(ran - 5000), lte: new Date(ran + 5 * 60_000) },
+          sessionPlayers: { none: {} },
+        },
+      });
+    }
+    return count;
+  });
+  if (removed === 0) return { error: "That import has already been undone." };
+
+  revalidatePath("/", "layout");
+  return { removed };
 }

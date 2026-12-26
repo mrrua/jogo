@@ -25,9 +25,11 @@ import {
 } from "@/lib/game-ratings";
 import {
   acceptInviteForUser,
+  clearJoinTokenCookie,
   createInviteToken,
   inviteExpiresAt,
 } from "@/lib/join";
+import { findNameClash, nameTakenMessage, sameName } from "@/lib/member-names";
 import {
   isOutcomeMode,
   isScoreMode,
@@ -345,6 +347,10 @@ export async function addMemberAction(formData: FormData) {
     }
   }
 
+  if (await findNameClash(group.id, parsed.data.displayName)) {
+    return { error: nameTakenMessage(parsed.data.displayName) };
+  }
+
   const memberCount = await prisma.member.count({
     where: { groupId: group.id },
   });
@@ -418,6 +424,9 @@ export async function addGuestAction(name: string) {
   }
   // Already a guest, maybe from a try whose answer got lost: use that one.
   if (same) return { guest: same };
+  if (await findNameClash(group.id, parsed.data)) {
+    return { error: nameTakenMessage(parsed.data) };
+  }
 
   const guest = await prisma.member.create({
     data: {
@@ -462,6 +471,14 @@ export async function updateMemberAction(formData: FormData) {
     where: { id: parsed.data.memberId, groupId: group.id },
   });
   if (!member) return { error: "Member not found." };
+
+  // Only a changed name is checked, so older duplicates can still be edited.
+  if (
+    !sameName(member.displayName, parsed.data.displayName) &&
+    (await findNameClash(group.id, parsed.data.displayName, member.id))
+  ) {
+    return { error: nameTakenMessage(parsed.data.displayName) };
+  }
 
   const email = normalizeEmail(parsed.data.email);
   if (email) {
@@ -632,6 +649,7 @@ export async function revokeJoinLinkAction() {
 
 export async function acceptJoinInviteAction(
   token: string,
+  choice: { claimMemberId?: string; displayName?: string } = {},
 ): Promise<{ error: string }> {
   const session = await requireUser();
   const result = await acceptInviteForUser({
@@ -640,6 +658,8 @@ export async function acceptJoinInviteAction(
     userName: session.user.name,
     userEmail: session.user.email,
     userEmailVerified: session.user.emailVerified,
+    claimMemberId: choice.claimMemberId,
+    displayName: choice.displayName,
   });
   if (result.error) return { error: result.error };
 
@@ -647,6 +667,12 @@ export async function acceptJoinInviteAction(
   revalidatePath("/members");
   revalidatePath("/dashboard");
   revalidatePath("/settings");
+  redirect("/dashboard");
+}
+
+/** "Not now": forget the invite, so it doesn't keep coming back. */
+export async function declineJoinInviteAction() {
+  await clearJoinTokenCookie();
   redirect("/dashboard");
 }
 

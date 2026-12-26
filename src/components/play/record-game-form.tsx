@@ -1034,7 +1034,7 @@ function GameForm({
           <p className="text-sm text-[var(--color-muted)]">
             Untick anyone who isn’t playing.
           </p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {rosterMembers.map((member) => playerChoice(member, false))}
           </div>
           {playerCountWarning && (
@@ -1047,7 +1047,7 @@ function GameForm({
               <p className="text-sm text-[var(--color-muted)] mb-2">
                 Guests (tick anyone who’s here tonight)
               </p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {guestMembers.map((member) => playerChoice(member, true))}
               </div>
             </div>

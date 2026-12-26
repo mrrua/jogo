@@ -1,11 +1,11 @@
 import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
-import { INVITE_LINK_TTL_DAYS } from "@/lib/join-constants";
+import { INVITE_LINK_TTL_DAYS, JOIN_TOKEN_COOKIE } from "@/lib/join-constants";
 import { ACTIVE_GROUP_COOKIE } from "@/lib/session";
+import { findNameClash } from "@/lib/member-names";
 import { AVATAR_COLORS } from "@/lib/utils";
 
-export const JOIN_TOKEN_COOKIE = "jogo_join_token";
 export { INVITE_LINK_TTL_DAYS };
 
 export function createInviteToken() {
@@ -45,16 +45,6 @@ export async function findInviteByToken(token: string) {
   return link;
 }
 
-export async function setJoinTokenCookie(token: string) {
-  const cookieStore = await cookies();
-  cookieStore.set(JOIN_TOKEN_COOKIE, token, {
-    path: "/",
-    sameSite: "lax",
-    httpOnly: true,
-    maxAge: 60 * 60 * 24 * 7,
-  });
-}
-
 export async function clearJoinTokenCookie() {
   const cookieStore = await cookies();
   cookieStore.delete(JOIN_TOKEN_COOKIE);
@@ -72,6 +62,10 @@ export async function acceptInviteForUser(input: {
   userName: string;
   userEmail: string;
   userEmailVerified: boolean;
+  /** An unlinked player the person says is them. */
+  claimMemberId?: string | null;
+  /** The name to join under, when they are new to the group. */
+  displayName?: string | null;
 }) {
   const link = await findInviteByToken(input.token);
   if (!link) {
@@ -117,14 +111,41 @@ export async function acceptInviteForUser(input: {
         data: { retiredAt: null },
       });
     }
+  } else if (input.claimMemberId) {
+    // Only a seat with no login and no email of its own can be picked by hand.
+    const claimed = await prisma.member.updateMany({
+      where: {
+        id: input.claimMemberId,
+        groupId: link.groupId,
+        userId: null,
+        email: null,
+        retiredAt: null,
+        // Never an owner's seat: claiming one would hand over their rights.
+        role: "member",
+      },
+      data: { userId: input.userId, email: email || null, isGuest: false },
+    });
+    if (claimed.count === 0) {
+      return { error: "That player can’t be picked any more. Reload and try again." as const };
+    }
   } else {
+    const name =
+      input.displayName?.trim().slice(0, 80) ||
+      input.userName.trim() ||
+      email.split("@")[0] ||
+      "Player";
+    if (await findNameClash(link.groupId, name)) {
+      return {
+        error: `There’s already a player called ${name}. If that’s you, pick them above. If not, use a different name.`,
+      };
+    }
     const memberCount = await prisma.member.count({
       where: { groupId: link.groupId },
     });
     await prisma.member.create({
       data: {
         groupId: link.groupId,
-        displayName: input.userName.trim() || email.split("@")[0] || "Player",
+        displayName: name,
         email,
         userId: input.userId,
         role: "member",
@@ -141,4 +162,25 @@ export async function acceptInviteForUser(input: {
   await clearJoinTokenCookie();
 
   return { success: true as const, groupId: link.groupId, groupName: link.group.name };
+}
+
+/** What the join page asks a newcomer: which player are you, or what name? */
+export async function getJoinOptions(groupId: string, userId: string, email: string | null) {
+  const members = await prisma.member.findMany({
+    where: { groupId },
+    select: { id: true, displayName: true, userId: true, email: true, retiredAt: true, role: true },
+    orderBy: { displayName: "asc" },
+  });
+  // Already in, or a seat is waiting for this email: joining links it for them.
+  const known = members.some(
+    (m) => m.userId === userId || (email != null && m.email === email.trim().toLowerCase()),
+  );
+  return {
+    known,
+    claimable: known
+      ? []
+      : members
+          .filter((m) => !m.userId && !m.email && !m.retiredAt && m.role === "member")
+          .map((m) => ({ id: m.id, displayName: m.displayName })),
+  };
 }

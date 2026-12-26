@@ -4,9 +4,21 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { LOAD_FAILED, attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
-import { importSessionsAction, type ImportSummary } from "@/lib/import-actions";
+import { useConfirm } from "@/components/ui/confirm";
+import { importSessionsAction, undoImportAction, type ImportSummary } from "@/lib/import-actions";
 import { FormError } from "@/components/ui/form-message";
 import { ArrowRight } from "@/components/ui/icons";
+
+/** Times are stored as the wall-clock time in the file, so show them that way. */
+const showTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 
 export function ImportForm() {
   const [csv, setCsv] = useState<string | null>(null);
@@ -15,6 +27,8 @@ export function ImportForm() {
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [done, setDone] = useState<ImportSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [pending, startTransition] = useTransition();
 
   function run(dryRun: boolean, text = csv, guests = addGuests) {
@@ -39,9 +53,24 @@ export function ImportForm() {
     });
   }
 
+  function undo(batch: string) {
+    startTransition(async () => {
+      const result = await attempt(() => undoImportAction(batch));
+      if ("error" in result) {
+        setError(result.error ?? LOAD_FAILED);
+        return;
+      }
+      setDone(null);
+      setCsv(null);
+      setFileName("");
+      setNotice(`Import undone: ${result.removed} game${result.removed === 1 ? "" : "s"} removed.`);
+    });
+  }
+
   async function onFile(file: File | undefined) {
     setSummary(null);
     setDone(null);
+    setNotice(null);
     if (!file) return;
     const text = await file.text();
     setCsv(text);
@@ -60,8 +89,27 @@ export function ImportForm() {
             `Added ${done.newGuests.length} guest${done.newGuests.length === 1 ? "" : "s"}. `}
           {done.newGames.length > 0 &&
             `Added ${done.newGames.length} game${done.newGames.length === 1 ? "" : "s"} to the catalog. `}
-          Achievements aren’t awarded for imported games.
+          Achievements earned in these games are on each player’s page.
         </p>
+        <FormError>{error}</FormError>
+        {confirmDialog}
+        {done.batch && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending}
+            onClick={async () => {
+              const ok = await confirm("The games it added are removed, along with guests it created.", {
+                title: "Undo this import?",
+                confirmLabel: "Undo import",
+                danger: true,
+              });
+              if (ok) undo(done.batch!);
+            }}
+          >
+            {pending ? "Undoing…" : "Undo this import"}
+          </Button>
+        )}
         <Link href="/history" className="inline-flex min-h-11 items-center font-semibold text-[var(--color-teal)]">
           See history<ArrowRight />
         </Link>
@@ -71,6 +119,11 @@ export function ImportForm() {
 
   return (
     <div className="space-y-5">
+      {notice && (
+        <p role="status" className="text-sm text-[var(--color-teal)]">
+          {notice}
+        </p>
+      )}
       <label className="block rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-panel)] p-6 text-center cursor-pointer hover:border-[var(--color-teal)]/60 transition focus-within:ring-2 focus-within:ring-[var(--color-teal)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--color-sand)]">
         <span className="block font-semibold">
           {fileName || "Choose a .csv file"}
@@ -123,6 +176,31 @@ export function ImportForm() {
               <li>New guests: {summary.newGuests.join(", ")}</li>
             )}
           </ul>
+          {summary.closeNames.map((c) => (
+            <p key={c.name} className="text-[var(--color-amber)]">
+              “{c.name}” looks like {c.existing}. If they’re the same person, fix
+              the file before importing.
+            </p>
+          ))}
+          {summary.preview.length > 0 && (
+            <ul
+              tabIndex={0}
+              aria-label="Games to import"
+              className="max-h-72 overflow-y-auto divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] px-3"
+            >
+              {summary.preview.map((g, i) => (
+                <li key={i} className="py-2">
+                  <p className="font-semibold">{g.game}</p>
+                  <p className="text-[var(--color-muted)]">
+                    {showTime(g.playedAt)} · {g.players.join(", ")}
+                  </p>
+                  <p className="text-[var(--color-muted)]">
+                    {g.winners.length > 0 ? `Won: ${g.winners.join(", ")}` : "No winner"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
           {summary.errors.length > 0 && (
             <div>
               <p className="font-semibold text-[var(--color-amber)]">
