@@ -242,8 +242,9 @@ export function FinishOrder({
         </div>
       )}
       <p className="text-xs text-[var(--color-muted)]">
-        Tap players from first to last; the last one is placed for you. Drag the dots to change the order, and
-        use Tie when someone shares a place with the player above.
+        Tap players from first to last; the last one is placed for you. Drag
+        the dots to change the order, and use Tie when someone shares a place
+        with the player above.
       </p>
       <p className="sr-only" role="status">
         {announcement}

@@ -1,11 +1,8 @@
 import Link from "next/link";
 import { format } from "date-fns";
 import { HistoryFilters } from "@/components/history/history-filters";
-import { OutcomeBadge } from "@/components/history/outcome-badge";
-import { PlayerStack } from "@/components/history/player-stack";
+import { SessionSummary } from "@/components/history/session-summary";
 import { prisma } from "@/lib/db";
-import { describeResult, winningTeamLabel } from "@/lib/outcome";
-import { ResultFaces } from "@/components/ui/winner-faces";
 import { historyQuery } from "@/lib/history-query";
 import { requireGroupAccess } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
@@ -238,59 +235,16 @@ export default async function HistoryPage({
                 </span>
               </h2>
               <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
-                {night.sessions.map((session) => {
-                  const result = describeResult(
-                    session.outcomeMode,
-                    session.players,
-                  );
-                  const coopWon = session.players.some((p) => p.isWinner);
-                  return (
-                    <li key={session.id}>
-                      <Link
-                        href={`/history/${session.id}${backQuery}`}
-                        className="block px-4 py-4 hover:bg-[var(--color-tint)]"
-                      >
-                        {/* The name and the winner each get the full width. */}
-                        <p className="flex items-center gap-2 text-lg font-medium leading-snug">
-                          <span className="line-clamp-2 min-w-0 break-words">
-                            {session.gameNameSnapshot}
-                          </span>
-                          <OutcomeBadge
-                            mode={session.outcomeMode}
-                            coopWon={coopWon}
-                          />
-                        </p>
-                        <div className="mt-1 flex items-center justify-between gap-4">
-                          <p className="text-sm text-[var(--color-muted)]">
-                            {format(session.playedAt, "h:mm a")}
-                          </p>
-                          <PlayerStack
-                            players={session.players.map((p) => ({
-                              id: p.id,
-                              name: p.memberNameSnapshot,
-                              color: p.member.avatarColor,
-                              isWinner: p.isWinner,
-                            }))}
-                          />
-                        </div>
-                        {result && (
-                          <ResultFaces
-                            className="mt-1"
-                            mode={session.outcomeMode}
-                            teamLabel={winningTeamLabel(session)}
-                            winners={session.players
-                              .filter((p) => p.isWinner)
-                              .map((p) => ({
-                                id: p.memberId,
-                                name: p.memberNameSnapshot,
-                                color: p.member.avatarColor,
-                              }))}
-                          />
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
+                {night.sessions.map((session) => (
+                  <li key={session.id}>
+                    <Link
+                      href={`/history/${session.id}${backQuery}`}
+                      className="block px-4 py-4 hover:bg-[var(--color-tint)]"
+                    >
+                      <SessionSummary session={session} />
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </section>
           ))}

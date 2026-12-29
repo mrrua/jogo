@@ -305,7 +305,7 @@ function NightPanel({
           <li key={game.id}>
             <Link
               href={`/history/${game.id}`}
-              className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 transition hover:bg-[var(--color-tint)]"
+              className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 transition hover:bg-[var(--color-tint)] max-[359px]:flex-col max-[359px]:items-start max-[359px]:gap-1"
             >
               <span className="line-clamp-2 min-w-0 flex-1 break-words font-medium leading-snug">
                 {game.gameName}
@@ -314,7 +314,7 @@ function NightPanel({
                 <OutcomeBadge mode={game.outcomeMode} coopWon={game.coopWon} />
               ) : (
                 <ResultFaces
-                  className="max-w-[45%] shrink-0"
+                  className="max-w-[45%] shrink-0 max-[359px]:max-w-full"
                   mode={game.outcomeMode}
                   winners={game.winners}
                   teamLabel={game.winningTeam != null ? teamLabel(game.winningTeam) : null}

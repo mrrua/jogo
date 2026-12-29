@@ -190,7 +190,7 @@ function SettledRow({
         id={id}
         onClick={onChange}
         aria-label={`Change ${label.toLowerCase()}, now ${value}`}
-        className="scroll-mt-20 min-h-11 shrink-0 px-4 text-sm font-semibold text-[var(--color-teal)]"
+        className="min-h-11 shrink-0 scroll-mt-20 px-4 text-sm font-semibold text-[var(--color-teal)] rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--color-cyan)]"
       >
         Change
       </button>
@@ -951,7 +951,7 @@ function GameForm({
             id="undo-start-over"
             aria-describedby="start-over-note"
             onClick={undoStartOver}
-            className="min-h-11 text-sm font-semibold text-[var(--color-cyan)]"
+            className="-mr-2 min-h-11 px-2 text-sm font-semibold text-[var(--color-cyan)] rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--color-cyan)]"
           >
             Undo
           </button>
@@ -1245,10 +1245,11 @@ function GameForm({
               {fieldError("outcome")}
               <div className="space-y-2">
                 {selectedMembers.map((member, i) => {
-                  // A lone minus is the start of a number, not a mistake.
+                  // A lone minus is the start of a number, not a mistake,
+                  // until someone tries to save it.
                   const unreadable =
                     Number.isNaN(typedScores[member.id]) &&
-                    scores[member.id]?.trim() !== "-";
+                    (scores[member.id]?.trim() !== "-" || problem?.field === "outcome");
                   const next = selectedMembers[i + 1];
                   return (
                     <div
@@ -1269,42 +1270,42 @@ function GameForm({
                           {member.displayName}
                         </span>
                       </label>
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="relative w-36 shrink-0">
+                        <Input
+                          id={`score-${member.id}`}
+                          className={cn(
+                            "pl-12 text-right tabular-nums",
+                            unreadable && "!border-[var(--color-danger)]",
+                          )}
+                          inputMode="decimal"
+                          autoComplete="off"
+                          enterKeyHint={next ? "next" : "done"}
+                          aria-invalid={unreadable || undefined}
+                          value={scores[member.id] ?? ""}
+                          onChange={(e) => setScore(member.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            // Enter moves down the list; only the button saves.
+                            if (e.key !== "Enter") return;
+                            e.preventDefault();
+                            if (next) document.getElementById(`score-${next.id}`)?.focus();
+                            else e.currentTarget.blur();
+                          }}
+                        />
                         {/* Phone number pads have no minus key. */}
                         <button
                           type="button"
+                          // Keyboards can type a minus, so Tab goes score to score.
+                          tabIndex={-1}
                           aria-label={`${member.displayName}’s score is below zero`}
                           aria-pressed={isNegative(scores[member.id])}
                           onClick={() => {
                             setScore(member.id, flipSign(scores[member.id]));
                             document.getElementById(`score-${member.id}`)?.focus();
                           }}
-                          className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--color-muted)] aria-pressed:bg-[var(--color-cyan)]/20 aria-pressed:text-[var(--color-ink)]"
+                          className="absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-l-xl border border-transparent text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] aria-pressed:bg-[var(--color-cyan)]/20 aria-pressed:text-[var(--color-ink)]"
                         >
                           <PlusMinus className="h-4 w-4" />
                         </button>
-                        <div className="w-28">
-                          <Input
-                            id={`score-${member.id}`}
-                            className={cn(
-                              "text-right tabular-nums",
-                              unreadable && "!border-[var(--color-danger)]",
-                            )}
-                            inputMode="decimal"
-                            autoComplete="off"
-                            enterKeyHint={next ? "next" : "done"}
-                            aria-invalid={unreadable || undefined}
-                            value={scores[member.id] ?? ""}
-                            onChange={(e) => setScore(member.id, e.target.value)}
-                            onKeyDown={(e) => {
-                              // Enter moves down the list; only the button saves.
-                              if (e.key !== "Enter") return;
-                              e.preventDefault();
-                              if (next) document.getElementById(`score-${next.id}`)?.focus();
-                              else e.currentTarget.blur();
-                            }}
-                          />
-                        </div>
                       </div>
                     </div>
                   );
