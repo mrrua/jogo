@@ -44,6 +44,13 @@ export const AVATAR_COLORS = [
   "#22d3ee",
 ] as const;
 
+/** The first color nobody has, or the one the fewest players share. */
+export function freeAvatarColor(used: string[]): string {
+  const count = (color: string) =>
+    used.filter((u) => u.toLowerCase() === color).length;
+  return [...AVATAR_COLORS].sort((a, b) => count(a) - count(b))[0]!;
+}
+
 export function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";

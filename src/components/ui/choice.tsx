@@ -84,6 +84,7 @@ export function Choice({
   name,
   checked,
   onChange,
+  onClickSelected,
   tone = "teal",
   shape = "pill",
   selectedClassName,
@@ -95,6 +96,8 @@ export function Choice({
   name: string;
   checked: boolean;
   onChange: () => void;
+  /** Tapping a radio that's already chosen, which isn't a change. */
+  onClickSelected?: () => void;
   tone?: keyof typeof SELECTED;
   shape?: "pill" | "card" | "dot";
   /** Replaces the tone's selected look. */
@@ -122,6 +125,7 @@ export function Choice({
         name={name}
         checked={checked}
         onChange={onChange}
+        onClick={checked ? onClickSelected : undefined}
         aria-label={rest["aria-label"]}
         className="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0"
       />

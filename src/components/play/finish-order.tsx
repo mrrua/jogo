@@ -221,9 +221,15 @@ export function FinishOrder({
                 key={player.id}
                 type="button"
                 onClick={() => {
-                  onChange([...order, player.id], tied);
+                  // With one player left there's only one place for them.
+                  const last =
+                    unplaced.length === 2
+                      ? unplaced.find((p) => p.id !== player.id)
+                      : undefined;
+                  onChange([...order, player.id, ...(last ? [last.id] : [])], tied);
                   setAnnouncement(
-                    `${player.displayName} is ${order.length + 1} of ${players.length}.`,
+                    `${player.displayName} is ${order.length + 1} of ${players.length}.` +
+                      (last ? ` ${last.displayName} is last.` : ""),
                   );
                 }}
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border border-dashed border-[var(--color-muted)] bg-[var(--color-panel)] py-1 pl-1.5 pr-4 text-sm font-medium"
@@ -236,8 +242,9 @@ export function FinishOrder({
         </div>
       )}
       <p className="text-xs text-[var(--color-muted)]">
-        Tap players from first to last. Drag the dots to change the order, and
-        use Tie when someone shares a place with the player above.
+        Tap players from first to last; the last one is placed for you. Drag
+        the dots to change the order, and use Tie when someone shares a place
+        with the player above.
       </p>
       <p className="sr-only" role="status">
         {announcement}

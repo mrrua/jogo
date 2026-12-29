@@ -2,20 +2,29 @@
 
 import { useState } from "react";
 import { addMemberAction } from "@/lib/actions";
-import { AVATAR_COLORS } from "@/lib/utils";
+import { freeAvatarColor } from "@/lib/utils";
 import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormError } from "@/components/ui/form-message";
 
-export function AddMemberForm({ isGuest = false }: { isGuest?: boolean }) {
+export function AddMemberForm({
+  isGuest = false,
+  usedColors,
+}: {
+  isGuest?: boolean;
+  /** Colors the group's players already have. */
+  usedColors: string[];
+}) {
   const idPrefix = isGuest ? "guest" : "member";
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const [inviteFailed, setInviteFailed] = useState(false);
   const [pending, setPending] = useState(false);
-  const [color, setColor] = useState<string>(AVATAR_COLORS[1]);
+  // Until one is picked, a color nobody has. It moves on once someone's added.
+  const [pickedColor, setColor] = useState<string | null>(null);
+  const color = pickedColor ?? freeAvatarColor(usedColors);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
 
@@ -53,7 +62,7 @@ export function AddMemberForm({ isGuest = false }: { isGuest?: boolean }) {
     }
     setName("");
     setEmail("");
-    setColor(AVATAR_COLORS[1]);
+    setColor(null);
   }
 
   return (

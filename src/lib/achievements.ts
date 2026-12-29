@@ -13,7 +13,7 @@ export const ACHIEVEMENT_RULES: AchievementRule[] = [
   {
     id: "first_win",
     title: "First blood",
-    description: "Logged your first win in this group.",
+    description: "Recorded your first win in this group.",
   },
   {
     id: "streak_3",

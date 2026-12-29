@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { format } from "date-fns";
 import { HistoryFilters } from "@/components/history/history-filters";
-import { OutcomeBadge } from "@/components/history/outcome-badge";
-import { PlayerStack } from "@/components/history/player-stack";
+import { SessionSummary } from "@/components/history/session-summary";
 import { prisma } from "@/lib/db";
-import { describeResult, winningTeamLabel } from "@/lib/outcome";
-import { ResultFaces } from "@/components/ui/winner-faces";
+import { historyQuery } from "@/lib/history-query";
 import { requireGroupAccess } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
 import { ArrowLeft, ArrowRight } from "@/components/ui/icons";
@@ -166,23 +164,12 @@ export default async function HistoryPage({
     else nights.push({ dateKey, date: session.playedAt, sessions: [session] });
   }
   const pageHref = (n: number) => {
-    const sp = new URLSearchParams();
-    for (const key of [
-      "q",
-      "game",
-      "member",
-      "who",
-      "mode",
-      "from",
-      "to",
-    ] as const) {
-      const v = params[key];
-      if (v) sp.set(key, v);
-    }
-    if (n > 1) sp.set("page", String(n));
-    const qs = sp.toString();
+    const qs = historyQuery(new URLSearchParams(params), n);
     return qs ? `/history?${qs}` : "/history";
   };
+
+  const here = historyQuery(new URLSearchParams(params), page);
+  const backQuery = here ? `?back=${encodeURIComponent(here)}` : "";
 
   return (
     <div className="space-y-6">
@@ -248,60 +235,16 @@ export default async function HistoryPage({
                 </span>
               </h2>
               <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
-                {night.sessions.map((session) => {
-                  const result = describeResult(
-                    session.outcomeMode,
-                    session.players,
-                  );
-                  const coopWon = session.players.some((p) => p.isWinner);
-                  return (
-                    <li key={session.id}>
-                      <Link
-                        href={`/history/${session.id}`}
-                        className="block px-4 py-4 hover:bg-[var(--color-tint)]"
-                      >
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="min-w-0">
-                            <p className="font-medium text-lg truncate flex items-center gap-2">
-                              <span className="truncate">
-                                {session.gameNameSnapshot}
-                              </span>
-                              <OutcomeBadge
-                                mode={session.outcomeMode}
-                                coopWon={coopWon}
-                              />
-                            </p>
-                            <p className="text-sm text-[var(--color-muted)]">
-                              {format(session.playedAt, "h:mm a")}
-                            </p>
-                            {result && (
-                              <ResultFaces
-                                className="mt-1"
-                                mode={session.outcomeMode}
-                                teamLabel={winningTeamLabel(session)}
-                                winners={session.players
-                                  .filter((p) => p.isWinner)
-                                  .map((p) => ({
-                                    id: p.memberId,
-                                    name: p.memberNameSnapshot,
-                                    color: p.member.avatarColor,
-                                  }))}
-                              />
-                            )}
-                          </div>
-                          <PlayerStack
-                            players={session.players.map((p) => ({
-                              id: p.id,
-                              name: p.memberNameSnapshot,
-                              color: p.member.avatarColor,
-                              isWinner: p.isWinner,
-                            }))}
-                          />
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
+                {night.sessions.map((session) => (
+                  <li key={session.id}>
+                    <Link
+                      href={`/history/${session.id}${backQuery}`}
+                      className="block px-4 py-4 hover:bg-[var(--color-tint)]"
+                    >
+                      <SessionSummary session={session} />
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </section>
           ))}

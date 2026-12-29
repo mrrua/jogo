@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { OutcomeBadge } from "@/components/history/outcome-badge";
-import { describeResult, winningTeamLabel } from "@/lib/outcome";
-import { ResultFaces } from "@/components/ui/winner-faces";
+import { SessionSummary } from "@/components/history/session-summary";
 import { notFound } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { PlayerStack } from "@/components/history/player-stack";
 import { BackLink } from "@/components/back-link";
 import { requireGroupAccess } from "@/lib/session";
 import { getNightDetail } from "@/lib/stats";
@@ -63,7 +60,7 @@ export default async function NightPage({
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
           {night.sessions.length === 0
-            ? "No games logged this night."
+            ? "No games recorded this night."
             : `${night.sessions.length} game${night.sessions.length === 1 ? "" : "s"}, ${summary.playerCount} player${summary.playerCount === 1 ? "" : "s"}.`}
         </p>
         {night.sessions.length > 0 && (
@@ -123,72 +120,34 @@ export default async function NightPage({
         </div>
       ) : (
         <ul className="space-y-3">
-          {night.sessions.map((session) => {
-            const result = describeResult(session.outcomeMode, session.players);
-            return (
-              <li key={session.id}>
-                <Link
-                  href={`/history/${session.id}`}
-                  className="block rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 py-4 hover:border-[var(--color-teal)]/40 transition"
-                >
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-lg truncate flex items-center gap-2">
-                        <span className="truncate">{session.gameNameSnapshot}</span>
-                        <OutcomeBadge
-                          mode={session.outcomeMode}
-                          coopWon={session.players.some((p) => p.isWinner)}
-                        />
-                      </p>
-                      <p className="text-sm text-[var(--color-muted)]">
-                        {format(session.playedAt, "h:mm a")}
-                      </p>
-                      {result && session.outcomeMode !== "coop" ? (
-                        <ResultFaces
-                          className="mt-1"
-                          mode={session.outcomeMode}
-                          teamLabel={winningTeamLabel(session)}
-                          winners={session.players
-                            .filter((p) => p.isWinner)
-                            .map((p) => ({
-                              id: p.memberId,
-                              name: p.memberNameSnapshot,
-                              color: p.member.avatarColor,
-                            }))}
-                        />
-                      ) : null}
-                      {session.highlightNote ? (
-                        <p className="mt-2 text-sm text-[var(--color-ink-soft)] line-clamp-2">
-                          {session.highlightNote}
-                        </p>
-                      ) : null}
-                    </div>
-                    <PlayerStack
-                      players={session.players.map((p) => ({
-                        id: p.id,
-                        name: p.memberNameSnapshot,
-                        color: p.member.avatarColor,
-                        isWinner: p.isWinner,
-                      }))}
+          {night.sessions.map((session) => (
+            <li key={session.id}>
+              <Link
+                href={`/history/${session.id}`}
+                className="block rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 py-4 hover:border-[var(--color-teal)]/40 transition"
+              >
+                <SessionSummary session={session} />
+                {session.highlightNote ? (
+                  <p className="mt-2 text-sm text-[var(--color-ink-soft)] line-clamp-2">
+                    {session.highlightNote}
+                  </p>
+                ) : null}
+                {session.highlightImageKey ? (
+                  <div className="mt-3 relative w-full aspect-[21/9] rounded-2xl overflow-hidden border border-[var(--color-border)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/media/${session.highlightImageKey
+                        .split("/")
+                        .map(encodeURIComponent)
+                        .join("/")}`}
+                      alt=""
+                      className="h-full w-full object-cover"
                     />
                   </div>
-                  {session.highlightImageKey ? (
-                    <div className="mt-3 relative w-full aspect-[21/9] rounded-2xl overflow-hidden border border-[var(--color-border)]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={`/api/media/${session.highlightImageKey
-                          .split("/")
-                          .map(encodeURIComponent)
-                          .join("/")}`}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  ) : null}
-                </Link>
-              </li>
-            );
-          })}
+                ) : null}
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
     </div>

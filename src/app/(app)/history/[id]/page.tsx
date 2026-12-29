@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
+import { BackLink } from "@/components/back-link";
 import { SessionHighlight } from "@/components/history/session-highlight";
 import { RecordedNotice } from "@/components/history/recorded-notice";
 import { ResultBanner } from "@/components/history/result-banner";
@@ -12,6 +13,7 @@ import { achievementById } from "@/lib/achievements";
 import { getMemberGameRating } from "@/lib/game-ratings";
 import { setPlayRatingAction } from "@/lib/rating-actions";
 import { prisma } from "@/lib/db";
+import { historyQuery } from "@/lib/history-query";
 import {
   isOutcomeMode,
   isScoreMode,
@@ -57,7 +59,7 @@ export default async function SessionDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ recorded?: string; photo?: string }>;
+  searchParams: Promise<{ recorded?: string; photo?: string; back?: string }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
@@ -128,6 +130,13 @@ export default async function SessionDetailPage({
       (a.placement ?? Infinity) - (b.placement ?? Infinity) ||
       a.memberNameSnapshot.localeCompare(b.memberNameSnapshot),
   );
+  // The History page and filters this game was opened from, if any.
+  const backTo = historyQuery(
+    new URLSearchParams(typeof query.back === "string" ? query.back : ""),
+  );
+  const backClass =
+    "inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]";
+
   // The address can be reopened later; only a fresh game is announced.
   const justRecorded =
     (query.recorded === "1" || query.recorded === "earlier") &&
@@ -150,7 +159,7 @@ export default async function SessionDetailPage({
       : [{ label: null, won: false, players }];
 
   return (
-    // Room to scroll the last buttons clear of the "Game logged" message.
+    // Room to scroll the last buttons clear of the "Game recorded" message.
     <div className={justRecorded ? "space-y-6 pb-16 md:pb-0" : "space-y-6"}>
       <RecordedNotice
         sessionId={gameSession.id}
@@ -161,12 +170,15 @@ export default async function SessionDetailPage({
       />
 
       <div>
-        <Link
-          href="/history"
-          className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]"
-        >
-          <ArrowLeft />History
-        </Link>
+        {backTo ? (
+          <BackLink href={`/history?${backTo}`} className={backClass}>
+            <ArrowLeft />History
+          </BackLink>
+        ) : (
+          <Link href="/history" className={backClass}>
+            <ArrowLeft />History
+          </Link>
+        )}
         <ResultBanner
           mode={mode}
           winners={players
