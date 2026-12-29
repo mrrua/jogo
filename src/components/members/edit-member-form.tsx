@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FormError } from "@/components/ui/form-message";
+import { FormError, FormSuccess } from "@/components/ui/form-message";
 
 type Props = {
   member: {
@@ -282,21 +282,23 @@ export function EditMemberForm({
       )}
 
       <FormError>{error}</FormError>
-      {message && (
-        <p role="status" className="text-sm text-[var(--color-teal)] bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
-          {message}
-          {undoable === "retire" && (
-            <button
-              type="button"
-              onClick={onUnretire}
-              disabled={pending}
-              className="ml-3 min-h-11 font-semibold underline underline-offset-2"
-            >
-              Undo
-            </button>
-          )}
-        </p>
-      )}
+      <FormSuccess className="bg-[var(--color-teal)]/10 border border-[var(--color-teal)]/30 rounded-lg px-3 py-2">
+        {message && (
+          <>
+            {message}
+            {undoable === "retire" && (
+              <button
+                type="button"
+                onClick={onUnretire}
+                disabled={pending}
+                className="ml-3 min-h-11 font-semibold underline underline-offset-2"
+              >
+                Undo
+              </button>
+            )}
+          </>
+        )}
+      </FormSuccess>
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>

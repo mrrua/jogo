@@ -17,7 +17,10 @@ const SCORES = Array.from(
   (_, i) => GAME_RATING_MIN + i,
 );
 
-/** Row of 1–10 chips. Tapping a number saves it. Clearing is a separate link. */
+/**
+ * Row of 1–10 chips. Arrow keys only move between them; a tap, Enter or Space
+ * picks one. Clearing is a separate link.
+ */
 export function RatingChips({
   value,
   onPick,
@@ -25,8 +28,11 @@ export function RatingChips({
 }: {
   value: number | null;
   onPick: (rating: number) => void;
+  /** Ignores picks, but keeps keyboard focus where it is. */
   disabled?: boolean;
 }) {
+  /** The score the keyboard is on, which may not be the one chosen. */
+  const [cursor, setCursor] = useState<number | null>(null);
   return (
     <div
       className="grid grid-cols-5 sm:grid-cols-10 gap-2"
@@ -41,9 +47,13 @@ export function RatingChips({
           aria-label={`${n} out of 10`}
           aria-checked={value === n}
           // One tab stop for the group; arrow keys move between scores.
-          tabIndex={(value ?? SCORES[0]) === n ? 0 : -1}
-          disabled={disabled}
-          onClick={() => onPick(n)}
+          tabIndex={(cursor ?? value ?? SCORES[0]) === n ? 0 : -1}
+          aria-disabled={disabled || undefined}
+          onClick={() => {
+            if (!disabled) onPick(n);
+          }}
+          onFocus={() => setCursor(n)}
+          onBlur={() => setCursor(null)}
           onKeyDown={(event) => {
             const step =
               event.key === "ArrowRight" || event.key === "ArrowDown"
@@ -51,19 +61,18 @@ export function RatingChips({
                 : event.key === "ArrowLeft" || event.key === "ArrowUp"
                   ? -1
                   : 0;
-            if (step === 0 || disabled) return;
+            if (step === 0) return;
             event.preventDefault();
             const next = SCORES[SCORES.indexOf(n) + step];
             if (next == null) return;
-            onPick(next);
             const group = event.currentTarget.parentElement;
             (group?.children[SCORES.indexOf(next)] as HTMLElement | undefined)?.focus();
           }}
           className={cn(
-            "h-11 rounded-xl border text-base font-bold tabular-nums transition disabled:opacity-60",
+            "h-11 rounded-xl border text-base font-bold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-cyan)] aria-disabled:opacity-60",
             value === n
               ? "border-[var(--color-teal)] bg-[var(--color-teal)] text-[var(--color-on-primary)] shadow-[var(--glow-lime)]"
-              : "border-[var(--color-border)] bg-[var(--color-panel)] hover:border-[var(--color-teal)]",
+              : "border-[var(--color-field-border)] bg-[var(--color-panel)] hover:border-[var(--color-teal)]",
           )}
         >
           {n}
@@ -136,23 +145,26 @@ export function PlayRatingPicker({
           <p className="text-sm text-[var(--color-muted)]">
             {overallLine(gameName, overall)}
           </p>
-          {saved && (
-            <p role="status" className="text-sm font-semibold text-[var(--color-teal)]">
-              {saved.rating == null
-                ? "Rating cleared."
-                : `Saved ${saved.rating} out of 10.`}
-              {saved.previous !== saved.rating && (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => change(saved.previous, true)}
-                  className="ml-3 min-h-11 underline underline-offset-2"
-                >
-                  Undo
-                </button>
-              )}
-            </p>
-          )}
+          {/* Always on the page, so screen readers catch what arrives in it. */}
+          <div role="status" className="empty:sr-only">
+            {saved && (
+              <p className="text-sm font-semibold text-[var(--color-teal)]">
+                {saved.rating == null
+                  ? "Rating cleared."
+                  : `Saved ${saved.rating} out of 10.`}
+                {saved.previous !== saved.rating && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => change(saved.previous, true)}
+                    className="ml-3 min-h-11 underline underline-offset-2"
+                  >
+                    Undo
+                  </button>
+                )}
+              </p>
+            )}
+          </div>
           {value != null && (
             <button
               type="button"

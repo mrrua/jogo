@@ -33,15 +33,15 @@ export default async function ContactPage({ searchParams }: Props) {
         <div className="neon-panel rounded-3xl p-5 sm:p-6">
           <ContactForm signedInAs={user} initialTopic={topic} />
         </div>
-        <p className="text-sm text-[var(--color-muted)]">
+        <p className="text-sm text-[var(--color-ink-soft)]">
           Lots of things you can do yourself in{" "}
-          <Link href="/settings" className="text-[var(--color-teal)] underline underline-offset-4">
+          <Link href="/settings" className="text-[var(--color-teal)] underline underline-offset-4 light:text-[var(--color-teal-deep)]">
             Settings
           </Link>
           , like changing your name or password, or deleting your account. Forgot your password?{" "}
           <Link
             href="/forgot-password"
-            className="text-[var(--color-teal)] underline underline-offset-4"
+            className="text-[var(--color-teal)] underline underline-offset-4 light:text-[var(--color-teal-deep)]"
           >
             Reset it here
           </Link>

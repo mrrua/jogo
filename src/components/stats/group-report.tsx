@@ -142,7 +142,7 @@ export function GroupReport({
         </section>
       )}
 
-      <nav aria-label="Sections of this report" className="flex flex-wrap gap-2">
+      <nav aria-label="On this page" className="flex flex-wrap gap-2">
         {sections.map((section) => (
           <a
             key={section.id}

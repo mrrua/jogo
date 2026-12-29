@@ -133,7 +133,7 @@ export default async function ReportsPage({
         </p>
       </header>
 
-      <nav className="flex gap-2 border-b border-[var(--color-border)] pb-px">
+      <nav aria-label="Report sections" className="flex gap-2 border-b border-[var(--color-border)] pb-px">
         <Link
           href={tabHref("you")}
           aria-current={tab === "you" ? "page" : undefined}

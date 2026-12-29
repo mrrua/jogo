@@ -137,7 +137,7 @@ export function ShareCardPanel({
         <label htmlFor="card-username" className="block font-medium">
           Choose a username
         </label>
-        <div className="flex h-11 items-stretch overflow-hidden rounded-xl border border-[var(--color-border)] focus-within:border-[var(--color-teal)]">
+        <div className="field-group flex h-11 items-stretch overflow-hidden rounded-xl border border-[var(--color-field-border)]">
           <span
             className="flex items-center border-r border-[var(--color-border)] bg-[var(--color-tint)] px-3 font-semibold text-[var(--color-muted)]"
             aria-hidden
@@ -154,7 +154,7 @@ export function ShareCardPanel({
             autoCorrect="off"
             spellCheck={false}
             aria-describedby="card-username-preview"
-            className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none"
+            className="min-w-0 flex-1 bg-transparent px-3 text-base"
           />
         </div>
         <p id="card-username-preview" className="break-all text-xs text-[var(--color-muted)]">

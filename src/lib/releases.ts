@@ -10,6 +10,22 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.29.0",
+    date: "2026-12-29",
+    title: "Easier for everyone",
+    highlights: [
+      "The field you’re typing in has a clear outline in every theme.",
+      "Rating numbers, theme cards and the last few faint fields have stronger edges.",
+      "Small print on the sign-up and Contact pages is easier to read, and so are colored labels in the light theme.",
+      "With a keyboard, the arrow keys move between ratings without saving. Press Enter or Space to choose one.",
+      "Placing players in order with a keyboard moves on to the next player by itself.",
+      "“Skip to content” is the first stop on every page, ahead of the menus.",
+      "Screen readers hear when an import, a search or a save finishes.",
+      "Importing says “Importing…” while games are being saved.",
+      "“Sign in” on the front page is easier to tap.",
+    ],
+  },
+  {
     version: "0.28.0",
     date: "2026-12-29",
     title: "Reports you can use",

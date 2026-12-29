@@ -27,7 +27,7 @@ type GameFields = {
 };
 
 const selectClass =
-  "w-full h-11 rounded-xl border border-[var(--color-border)] px-3 bg-[var(--color-panel)]";
+  "w-full h-11 rounded-xl border border-[var(--color-field-border)] px-3 bg-[var(--color-panel)]";
 
 function Status({ error, success }: { error: string | null; success: string | null }) {
   return (
@@ -104,7 +104,7 @@ export function EditGameForm({
           defaultValue={game.description ?? ""}
           maxLength={5000}
           rows={4}
-          className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] px-3 py-2 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)]"
+          className="w-full rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 py-2 text-[var(--color-ink)]"
         />
       </div>
       <div className="grid grid-cols-2 gap-3">

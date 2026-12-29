@@ -38,10 +38,10 @@ export default async function ImportPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <Link href="/history" className="text-sm font-medium text-[var(--color-teal)]">
+        <Link href="/history" className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--color-teal)]">
           <ArrowLeft />History
         </Link>
-        <h1 className="mt-3 font-[family-name:var(--font-display)] text-4xl tracking-tight">
+        <h1 className="mt-1 font-[family-name:var(--font-display)] text-4xl tracking-tight">
           Import games
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">

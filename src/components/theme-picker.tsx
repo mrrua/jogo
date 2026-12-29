@@ -57,7 +57,7 @@ export function ThemePicker({ initialTheme }: { initialTheme: Theme }) {
                 "text-left rounded-2xl border p-4 transition",
                 active
                   ? "border-[var(--color-teal)] shadow-[var(--glow-lime)] bg-[var(--color-panel)]"
-                  : "border-[var(--color-border)] bg-[var(--color-panel)] hover:border-[var(--color-teal)]/40",
+                  : "border-[var(--color-field-border)] bg-[var(--color-panel)] hover:border-[var(--color-teal)]",
               )}
             >
               <div

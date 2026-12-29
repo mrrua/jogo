@@ -29,7 +29,7 @@ function Badge({
       className={cn(
         "shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wide",
         tone === "amber" &&
-          "border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 text-[var(--color-amber)]",
+          "border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 text-[var(--color-amber)] light:text-[var(--color-ink)]",
         tone === "teal" &&
           "border-[var(--color-teal)]/40 text-[var(--color-teal)]",
         tone === "muted" &&

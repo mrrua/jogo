@@ -43,7 +43,7 @@ export function AppNav({
           >
             <Logo className="animate-neon-pulse" />
           </Link>
-          <nav className="hidden md:flex items-center gap-1">
+          <nav aria-label="Main" className="hidden md:flex items-center gap-1">
             {[...links, ...desktopExtra].map((link) => {
               const active =
                 pathname === link.href || pathname.startsWith(`${link.href}/`);
@@ -95,7 +95,7 @@ export function AppNav({
               aria-current={pathname.startsWith("/settings") ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-[var(--color-cyan)] md:hidden",
-                pathname.startsWith("/settings") && "bg-[var(--color-cyan)]/15 underline underline-offset-4",
+                pathname.startsWith("/settings") && "bg-[var(--color-cyan)]/15 underline underline-offset-4 light:text-[var(--color-ink)]",
               )}
             >
               Settings
@@ -109,7 +109,7 @@ export function AppNav({
         </div>
       </header>
 
-      <nav data-bottom-nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-sand)]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Main" data-bottom-nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-sand)]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
         <div className="grid h-15 grid-cols-6">
           {links.map((link) => {
             const active =

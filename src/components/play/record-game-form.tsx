@@ -1087,7 +1087,7 @@ function GameForm({
                 <select
                   id="category"
                   name="category"
-                  className="w-full h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] px-3"
+                  className="w-full h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-panel)] px-3"
                   defaultValue="Board game"
                 >
                   {GAME_CATEGORIES.map((c) => (

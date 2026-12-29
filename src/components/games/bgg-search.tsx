@@ -52,6 +52,8 @@ export function BggSearch({
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<BggPick[]>([]);
+  /** The search the results are for. */
+  const [searched, setSearched] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<number | null>(null);
@@ -68,6 +70,7 @@ export function BggSearch({
       const result = await attempt(() => searchBggAction(q), LOAD_FAILED);
       if (ticket !== latest.current) return;
       setSearching(false);
+      setSearched(q);
       if ("error" in result) {
         setError(result.error);
         setResults([]);
@@ -89,6 +92,8 @@ export function BggSearch({
   }
 
   const short = query.trim().length < 2;
+  const settled = !short && !searching && !error && searched === query.trim();
+  const found = settled && results.length > 0;
 
   return (
     <div className="space-y-3">
@@ -101,15 +106,20 @@ export function BggSearch({
         autoFocus={autoFocus}
         autoComplete="off"
       />
-      {searching && (
-        <p className="text-sm text-[var(--color-muted)]">Searching BoardGameGeek…</p>
-      )}
+      {/* Always on the page, so screen readers catch what arrives in it. */}
+      <p
+        role="status"
+        className={cn("text-sm text-[var(--color-muted)] empty:sr-only", found && "sr-only")}
+      >
+        {searching && !short
+          ? "Searching BoardGameGeek…"
+          : found
+            ? `${results.length} BoardGameGeek match${results.length === 1 ? "" : "es"} shown.`
+            : settled
+              ? "No BoardGameGeek matches yet. Keep typing, or add it by hand."
+              : null}
+      </p>
       <FormError>{error}</FormError>
-      {!short && !searching && !error && results.length === 0 && (
-        <p className="text-sm text-[var(--color-muted)]">
-          No BoardGameGeek matches yet. Keep typing, or add it by hand.
-        </p>
-      )}
       {!short && results.length > 0 && (
         <ul className="divide-y divide-[var(--color-divider)] rounded-2xl border border-[var(--color-border)] overflow-hidden">
           {results.map((r) => (

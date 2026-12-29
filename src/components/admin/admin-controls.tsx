@@ -187,7 +187,7 @@ export function MergeGamePicker({
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search the catalog"
         aria-label="Search for the game to merge into"
-        className="w-full h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] placeholder:text-[var(--color-muted)] outline-none focus:border-[var(--color-teal)]"
+        className="w-full h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] placeholder:text-[var(--color-muted)]"
       />
       {!q && matches.length > 0 && (
         <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-muted)]">

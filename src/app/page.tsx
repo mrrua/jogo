@@ -90,7 +90,7 @@ export default async function LandingPage() {
           </p>
           <Link
             href="/login"
-            className="text-sm font-semibold text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)]"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-ink-soft)] hover:text-[var(--color-cyan)]"
           >
             Sign in
           </Link>

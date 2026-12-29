@@ -33,7 +33,7 @@ export default async function SignupPage({
         <h1 className="mt-6 font-[family-name:var(--font-display)] text-3xl text-[var(--color-ink)]">
           Create your account
         </h1>
-        <p className="mt-2 text-[var(--color-muted)] mb-8">
+        <p className="mt-2 text-[var(--color-ink-soft)] mb-8">
           {joinToken
             ? "You’ll join the group right after creating your account."
             : "Invited by email? Confirm your email after signing up and you’ll join that group."}
@@ -41,13 +41,13 @@ export default async function SignupPage({
         <div className="neon-panel rounded-3xl p-6">
           <AuthForm mode="signup" joinToken={joinToken} next={next} />
         </div>
-        <p className="mt-4 text-sm text-[var(--color-muted)]">
+        <p className="mt-4 text-sm text-[var(--color-ink-soft)]">
           By signing up, you&apos;re OK with Jogo&apos;s{" "}
-          <Link href="/terms" className="text-[var(--color-teal)] underline underline-offset-4">
+          <Link href="/terms" className="text-[var(--color-teal)] underline underline-offset-4 light:text-[var(--color-teal-deep)]">
             house rules
           </Link>{" "}
           and{" "}
-          <Link href="/privacy" className="text-[var(--color-teal)] underline underline-offset-4">
+          <Link href="/privacy" className="text-[var(--color-teal)] underline underline-offset-4 light:text-[var(--color-teal-deep)]">
             privacy notes
           </Link>
           .
