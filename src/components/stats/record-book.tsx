@@ -7,7 +7,7 @@ import type { People } from "@/components/stats/team-stats";
 function Holders({ ids, people }: { ids: string[]; people: People }) {
   if (ids.length === 0) return null;
   return (
-    <span className="flex items-center gap-2 min-w-0">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <span className="flex shrink-0 gap-0.5">
         {ids.slice(0, 4).map((id) => {
           const p = people.get(id);
@@ -21,7 +21,7 @@ function Holders({ ids, people }: { ids: string[]; people: People }) {
           );
         })}
       </span>
-      <span className="font-semibold truncate">
+      <span className="min-w-0 break-words font-semibold">
         {ids.map((id) => people.get(id)?.name ?? "Player").join(" & ")}
       </span>
     </span>
@@ -101,16 +101,16 @@ export function RecordBookView({
                   className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold truncate">
+                    <p className="break-words font-semibold">
                       {r.gameName}
                       <span className="ml-2 text-xs font-normal text-[var(--color-muted)]">
                         {r.direction === "low" ? "lowest" : "highest"} of{" "}
                         {r.timesScored}
                       </span>
                     </p>
-                    <div className="mt-1 text-sm text-[var(--color-muted)] flex items-center gap-2 min-w-0">
+                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--color-muted)]">
                       <Holders ids={r.holderIds} people={people} />
-                      <span className="shrink-0">· {format(r.playedAt, "MMM d, yyyy")}</span>
+                      <span className="shrink-0">{format(r.playedAt, "MMM d, yyyy")}</span>
                     </div>
                   </div>
                   <span className="stat-number text-2xl text-[var(--color-teal)] shrink-0">

@@ -21,6 +21,11 @@ export type CalendarDay = {
   inYear: boolean;
 };
 
+/** How strongly a day is colored, 0 (no games) to 4 (the busiest). */
+export function dayLevel(count: number, max: number) {
+  return count <= 0 || max <= 0 ? 0 : Math.ceil((count / max) * 4);
+}
+
 /** GitHub-style contribution grid for a calendar year (Sun→Sat columns). */
 export function buildYearCalendarDays(
   year: number,

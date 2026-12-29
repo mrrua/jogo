@@ -109,11 +109,11 @@ export function GameStreakLeaderboard({
   rows: GameStreak[];
 }) {
   return (
-    <section className="neon-panel rounded-3xl p-5">
+    <section id="streaks" className="neon-panel scroll-mt-20 rounded-3xl p-5">
       <div className="mb-4">
-        <h3 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-amber)]">
+        <h2 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-amber)]">
           {title}
-        </h3>
+        </h2>
         {subtitle && (
           <p className="text-sm text-[var(--color-muted)] mt-0.5">{subtitle}</p>
         )}
@@ -145,14 +145,14 @@ export function GameStreakLeaderboard({
                   size="sm"
                 />
                 <span className="flex-1 min-w-0">
-                  <span className="font-semibold truncate block">
+                  <span className="block break-words font-semibold">
                     {row.displayName}
                   </span>
-                  <span className="text-xs text-[var(--color-muted)] truncate block">
+                  <span className="block break-words text-xs text-[var(--color-muted)]">
                     {row.gameName}
                   </span>
                 </span>
-                <span className="text-sm tabular-nums font-bold text-[var(--color-amber)]">
+                <span className="shrink-0 text-sm font-bold tabular-nums text-[var(--color-amber)]">
                   {row.streak} in a row
                 </span>
               </Link>

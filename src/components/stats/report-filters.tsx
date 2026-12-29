@@ -98,7 +98,7 @@ export function ReportDateFilter({
               onClick={() => apply({ from: "", to: "" })}
               className="min-h-11 text-sm font-semibold text-[var(--color-teal)]"
             >
-              Clear filters
+              Clear dates
             </button>
           )}
           <Updating pending={pending} />

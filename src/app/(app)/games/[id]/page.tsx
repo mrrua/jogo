@@ -8,8 +8,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess, titleScope } from "@/lib/session";
 import { GAME_CHAMPION_MIN_GAMES, getGameStats } from "@/lib/stats";
-import { RatingLeaderboard } from "@/components/stats/team-stats";
-import { formatWinPct } from "@/lib/utils";
+import { GameStandings } from "@/components/games/game-standings";
 import {
   DeleteGameButton,
   EditGameForm,
@@ -24,7 +23,6 @@ import { BggCredit, LinkGameToBgg } from "@/components/games/bgg-search";
 import { UnlinkBggButton } from "@/components/games/manage-game";
 import { formatGameRating, getGameRatingsByMember } from "@/lib/game-ratings";
 import { ArrowLeft, ArrowOut, Plus } from "@/components/ui/icons";
-import { PROVISIONAL_GAMES } from "@/lib/ratings";
 
 export async function generateMetadata({
   params,
@@ -101,7 +99,7 @@ export default async function GameDetailPage({
     ...ratedBy.filter((r) => r.memberId === membership.id),
     ...ratedBy.filter((r) => r.memberId !== membership.id),
   ];
-  const memberIds = stats.breakdown.map((b) => b.memberId);
+  const memberIds = stats.standings.map((row) => row.memberId);
   const members =
     memberIds.length === 0
       ? []
@@ -110,11 +108,6 @@ export default async function GameDetailPage({
           select: { id: true, avatarColor: true, displayName: true },
         });
   const colorById = new Map(members.map((m) => [m.id, m.avatarColor]));
-  const ratingRows = stats.gameRatings.map((r) => ({
-    ...r,
-    displayName: r.name,
-    avatarColor: colorById.get(r.memberId) ?? "#39ff14",
-  }));
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -197,84 +190,49 @@ export default async function GameDetailPage({
           </p>
           <p className="stat-number text-3xl mt-1">{stats.timesPlayed}</p>
         </div>
-        {stats.isCoopOnly ? (
-        <div className="col-span-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
-          <p className="text-xs text-[var(--color-muted)]">Co-op record</p>
-          <p className="mt-1 font-[family-name:var(--font-display)] text-2xl">
-            <span className="text-[var(--color-teal)]">{stats.coop.wins} co-op {stats.coop.wins === 1 ? "win" : "wins"}</span>
-            <span className="text-[var(--color-muted)]"> · </span>
-            {stats.coop.played - stats.coop.wins} co-op{" "}
-            {stats.coop.played - stats.coop.wins === 1 ? "loss" : "losses"}
-          </p>
-        </div>
-        ) : (
-        <div className="col-span-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
-          <p className="text-xs text-[var(--color-muted)]">
-            Top winner{stats.topWinners.length > 1 ? "s" : ""}
-            {stats.coop.played > 0
-              ? ` · co-op ${stats.coop.wins}–${stats.coop.played - stats.coop.wins}`
-              : ""}
-          </p>
-          {stats.topWinners.length > 0 ? (
+        {stats.coop.played > 0 ? (
+          <div className="col-span-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
+            <p className="text-xs text-[var(--color-muted)]">Co-op record</p>
             <p className="mt-1 font-[family-name:var(--font-display)] text-2xl">
-              {stats.topWinners.map((w) => w.name).join(" · ")}{" "}
-              <span className="text-base text-[var(--color-muted)] font-sans">
-                ({stats.topWinners[0]!.wins})
+              <span className="text-[var(--color-teal)]">
+                {stats.coop.wins} {stats.coop.wins === 1 ? "win" : "wins"}
               </span>
+              <span className="text-[var(--color-muted)]"> · </span>
+              {stats.coop.played - stats.coop.wins}{" "}
+              {stats.coop.played - stats.coop.wins === 1 ? "loss" : "losses"}
             </p>
-          ) : (
-            <p className="mt-1 text-[var(--color-muted)]">No games yet</p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="col-span-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] p-4">
+            <p className="text-xs text-[var(--color-muted)]">Last played</p>
+            <p className="mt-1 font-[family-name:var(--font-display)] text-2xl">
+              {stats.recent[0]
+                ? format(stats.recent[0].playedAt, "MMM d, yyyy")
+                : "Not yet"}
+            </p>
+          </div>
         )}
       </section>
 
-      {!stats.isCoopOnly && stats.timesPlayed > 0 && (
-        <section className="neon-panel neon-panel-hot rounded-3xl p-5">
-          <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-amber)]">
-            {game.name} champion
+      <section>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl">
+          Group standings
+        </h2>
+        {stats.standings.length === 0 ? (
+          <p className="text-[var(--color-muted)]">
+            Record a game of {game.name} to see standings.
           </p>
-          {stats.ratedChampions.length > 0 ? (
-            <div className="mt-3 flex flex-wrap items-center gap-4">
-              {stats.ratedChampions.map((c) => (
-                <Link
-                  key={c.memberId}
-                  href={`/players/${c.memberId}`}
-                  className="flex items-center gap-3"
-                >
-                  <Avatar
-                    name={c.name}
-                    color={colorById.get(c.memberId) ?? "#39ff14"}
-                    size="lg"
-                  />
-                  <span>
-                    <span className="block font-[family-name:var(--font-display)] text-2xl">
-                      {c.name}
-                    </span>
-                    <span className="block text-sm text-[var(--color-amber)] font-bold">
-                      {Math.round(c.rating)} skill · {c.games} games
-                    </span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-2 text-[var(--color-muted)]">
-              The highest-skill player in {game.name} with at least{" "}
-              {GAME_CHAMPION_MIN_GAMES} games takes the title. Nobody qualifies
-              yet.
-            </p>
-          )}
-        </section>
-      )}
-
-      {!stats.isCoopOnly && ratingRows.length > 0 && (
-        <RatingLeaderboard
-          heading="h2"
-          rows={ratingRows}
-          subtitle={`Skill from ${game.name} games only. Still settling until ${PROVISIONAL_GAMES} games.`}
-        />
-      )}
+        ) : (
+          <GameStandings
+            coopOnly={stats.isCoopOnly}
+            championMinGames={GAME_CHAMPION_MIN_GAMES}
+            rows={stats.standings.map((row) => ({
+              ...row,
+              color: colorById.get(row.memberId) ?? "#39ff14",
+            }))}
+          />
+        )}
+      </section>
 
       <section>
         <h2 className="font-[family-name:var(--font-display)] text-2xl">
@@ -315,49 +273,6 @@ export default async function GameDetailPage({
                   <span className="font-[family-name:var(--font-display)] text-2xl tabular-nums text-[var(--color-teal)]">
                     {formatGameRating(row.average)}
                     <span className="text-sm text-[var(--color-muted)]">/10</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section>
-        <h2 className="font-[family-name:var(--font-display)] text-2xl mb-3">
-          Group standings
-        </h2>
-        {stats.breakdown.length === 0 ? (
-          <p className="text-[var(--color-muted)]">
-            Record a game of {game.name} to see standings.
-          </p>
-        ) : (
-          <ul className="divide-y divide-[var(--color-divider)] rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden">
-            {stats.breakdown.map((row) => (
-              <li key={row.memberId}>
-                <Link
-                  href={`/players/${row.memberId}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--color-tint)]"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar
-                      name={row.name}
-                      color={colorById.get(row.memberId) ?? "#39ff14"}
-                    />
-                    <div className="min-w-0">
-                      <p className="font-medium truncate">{row.name}</p>
-                      <p className="text-sm text-[var(--color-muted)]">
-                        {stats.isCoopOnly
-                          ? `${row.played} co-op game${row.played === 1 ? "" : "s"}`
-                          : `${row.wins} ${row.wins === 1 ? "win" : "wins"} · ${formatWinPct(row.wins, row.played)}`}
-                        {row.avgScore != null
-                          ? ` · avg ${row.avgScore.toFixed(1)}`
-                          : ""}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-sm tabular-nums text-[var(--color-muted)]">
-                    {row.played}×
                   </span>
                 </Link>
               </li>
