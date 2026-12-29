@@ -95,7 +95,7 @@ export function RecordedNotice({
               {error ??
                 (recorded === "earlier"
                   ? "Your first try did save this game. Check the result is right."
-                  : "Game logged.")}
+                  : "Game recorded.")}
             </p>
             {recorded === "now" && (
               <button

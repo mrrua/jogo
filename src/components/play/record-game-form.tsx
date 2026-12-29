@@ -53,7 +53,7 @@ import {
 } from "@/components/play/finish-order";
 import { PhotoInput } from "@/components/play/photo-input";
 import { FormError } from "@/components/ui/form-message";
-import { Minus, Plus } from "@/components/ui/icons";
+import { Minus, Plus, PlusMinus } from "@/components/ui/icons";
 
 type GameOption = {
   id: string;
@@ -114,13 +114,15 @@ type FormProps = {
 type Field = "game" | "playedAt" | "players" | "outcome";
 type Problem = { field: Field | "save"; message: string };
 
+const COOP_STATS = "Doesn’t change wins, streaks, Skill or head-to-head.";
+
 const OUTCOME_HELP: Record<OutcomeMode, string> = {
   winner: "Pick who won.",
   score: "Enter scores; the highest score wins.",
   low_score: "Enter scores; the lowest score wins.",
   place: "Put everyone in finishing order.",
   team: "Split players into teams and pick the team that won.",
-  coop: "Everyone plays together against the game. Doesn’t count toward head-to-head stats.",
+  coop: `Everyone plays together against the game. ${COOP_STATS}`,
 };
 
 function toLocalInputValue(date: Date) {
@@ -151,15 +153,28 @@ function readScores(ids: string[], scores: Record<string, string>) {
   return Object.fromEntries(ids.map((id) => [id, parseTypedNumber(scores[id])]));
 }
 
+const MINUS = /^\s*[-−–]/;
+
+function isNegative(score: string | undefined) {
+  return MINUS.test(score ?? "");
+}
+
+function flipSign(score: string | undefined = "") {
+  return isNegative(score) ? score.replace(MINUS, "") : `-${score.trim()}`;
+}
+
 /** Ties the save button to the form it sits outside of. */
 const FORM_ID = "record-game";
 
 /** A setting that's usually right as it is, in one line with a way to change it. */
 function SettledRow({
+  id,
   label,
   value,
   onChange,
 }: {
+  /** For the Change button. */
+  id?: string;
   label: string;
   value: string;
   onChange: () => void;
@@ -172,9 +187,10 @@ function SettledRow({
       </p>
       <button
         type="button"
+        id={id}
         onClick={onChange}
-        aria-label={`Change ${label.toLowerCase()}`}
-        className="min-h-11 shrink-0 px-4 text-sm font-semibold text-[var(--color-teal)]"
+        aria-label={`Change ${label.toLowerCase()}, now ${value}`}
+        className="scroll-mt-20 min-h-11 shrink-0 px-4 text-sm font-semibold text-[var(--color-teal)]"
       >
         Change
       </button>
@@ -199,7 +215,12 @@ export function RecordGameForm(props: FormProps) {
     () => true,
     () => false,
   );
-  const [start, setStart] = useState<{ count: number; use: "match" | "any" | "none" }>({
+  const [start, setStart] = useState<{
+    count: number;
+    use: "match" | "any" | "none";
+    /** What "Start over" just threw away, so it can be brought back. */
+    cleared?: PlayDraft;
+  }>({
     count: 0,
     use: "match",
   });
@@ -209,7 +230,10 @@ export function RecordGameForm(props: FormProps) {
       key={`${inBrowser}-${start.count}`}
       inBrowser={inBrowser}
       useDraft={start.use}
-      onRestart={(use) => setStart((s) => ({ count: s.count + 1, use }))}
+      cleared={start.cleared}
+      onRestart={(use, cleared) =>
+        setStart((s) => ({ count: s.count + 1, use, cleared }))
+      }
     />
   );
 }
@@ -227,11 +251,13 @@ function GameForm({
   startKey = "new",
   inBrowser,
   useDraft,
+  cleared,
   onRestart,
 }: FormProps & {
   inBrowser: boolean;
   useDraft: "match" | "any" | "none";
-  onRestart: (use: "any" | "none") => void;
+  cleared?: PlayDraft;
+  onRestart: (use: "any" | "none", cleared?: PlayDraft) => void;
 }) {
   const router = useRouter();
   // Guests added here count before the page has caught up with them.
@@ -357,7 +383,9 @@ function GameForm({
   const [playedNow, setPlayedNow] = useState(!draft && !initial && !presetDate);
   const [showDate, setShowDate] = useState(Boolean(presetDate) && !draft && !initial);
   const [showModes, setShowModes] = useState(false);
-  const [showGames, setShowGames] = useState(!initial);
+  const [showGames, setShowGames] = useState(gameId === "");
+  /** Arrow keys choose as they move, so only a tap or Enter settles the game. */
+  const browsingGames = useRef(false);
   const [notes, setNotes] = useState(draft?.notes ?? initial?.notes ?? "");
   const [highlightNote, setHighlightNote] = useState(
     draft?.highlightNote ?? initial?.highlightNote ?? "",
@@ -437,7 +465,21 @@ function GameForm({
 
   function startOver() {
     if (draftKey) clearDraft(draftKey);
-    onRestart("none");
+    onRestart("none", {
+      ...entered,
+      // A photo from before a reload is already gone, but still worth a mention.
+      hadPhoto: entered.hadPhoto || (draft?.hadPhoto ?? false),
+      savedAt: Date.now(),
+      startKey,
+      requestId,
+    });
+    focusSoon("undo-start-over");
+  }
+
+  function undoStartOver() {
+    if (!draftKey || !cleared) return;
+    writeDraft(draftKey, cleared);
+    onRestart("any");
   }
 
   // ── Editing the result ───────────────────────────────────────
@@ -460,6 +502,14 @@ function GameForm({
     }
   }
 
+  /** Fold the list away, leaving the game in one line with "Change". */
+  function settleGame() {
+    setShowGames(false);
+    setQuery("");
+    setShowAddGame(false);
+    focusSoon("change-game");
+  }
+
   function addPickedGame(game: GameOption) {
     setGames((prev) =>
       prev.some((g) => g.id === game.id)
@@ -467,8 +517,7 @@ function GameForm({
         : [...prev, game].sort((a, b) => a.name.localeCompare(b.name)),
     );
     selectGame(game.id, game);
-    setQuery("");
-    setShowAddGame(false);
+    settleGame();
   }
 
   function changeMode(mode: OutcomeMode) {
@@ -892,6 +941,22 @@ function GameForm({
           </button>
         </div>
       )}
+      {cleared && snapshot === untouched && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-2xl border border-[var(--color-cyan)]/40 bg-[var(--color-panel)] px-4 py-2">
+          <p id="start-over-note" className="min-w-0 flex-1 py-1.5 text-sm">
+            Cleared. This is a new game.
+          </p>
+          <button
+            type="button"
+            id="undo-start-over"
+            aria-describedby="start-over-note"
+            onClick={undoStartOver}
+            className="min-h-11 text-sm font-semibold text-[var(--color-cyan)]"
+          >
+            Undo
+          </button>
+        </div>
+      )}
       {showWaiting && stored && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-2xl border border-[var(--color-cyan)]/40 bg-[var(--color-panel)] px-4 py-2">
           <p className="min-w-0 flex-1 py-1.5 text-sm">
@@ -913,6 +978,7 @@ function GameForm({
 
       {!showGames && currentGame ? (
         <SettledRow
+          id="change-game"
           label="Game"
           value={currentGame.name}
           onChange={() => {
@@ -937,14 +1003,30 @@ function GameForm({
               No match for “{query.trim()}”.
             </p>
           ) : (
-            <div className="flex flex-wrap gap-2">
+            <div
+              className="flex flex-wrap gap-2"
+              onKeyDown={(e) => {
+                browsingGames.current = e.key.startsWith("Arrow");
+                if (e.key === "Enter" && currentGame) {
+                  e.preventDefault();
+                  settleGame();
+                }
+              }}
+              onKeyUp={() => {
+                browsingGames.current = false;
+              }}
+            >
               {filteredGames.map((game) => (
                 <Choice
                   key={game.id}
                   type="radio"
                   name="game"
                   checked={gameId === game.id}
-                  onChange={() => selectGame(game.id)}
+                  onChange={() => {
+                    selectGame(game.id);
+                    if (!browsingGames.current) settleGame();
+                  }}
+                  onClickSelected={settleGame}
                 >
                   {game.name}
                 </Choice>
@@ -1163,7 +1245,10 @@ function GameForm({
               {fieldError("outcome")}
               <div className="space-y-2">
                 {selectedMembers.map((member, i) => {
-                  const unreadable = Number.isNaN(typedScores[member.id]);
+                  // A lone minus is the start of a number, not a mistake.
+                  const unreadable =
+                    Number.isNaN(typedScores[member.id]) &&
+                    scores[member.id]?.trim() !== "-";
                   const next = selectedMembers[i + 1];
                   return (
                     <div
@@ -1184,27 +1269,42 @@ function GameForm({
                           {member.displayName}
                         </span>
                       </label>
-                      <div className="w-28 shrink-0">
-                        <Input
-                          id={`score-${member.id}`}
-                          className={cn(
-                            "text-right tabular-nums",
-                            unreadable && "!border-[var(--color-danger)]",
-                          )}
-                          inputMode="decimal"
-                          autoComplete="off"
-                          enterKeyHint={next ? "next" : "done"}
-                          aria-invalid={unreadable || undefined}
-                          value={scores[member.id] ?? ""}
-                          onChange={(e) => setScore(member.id, e.target.value)}
-                          onKeyDown={(e) => {
-                            // Enter moves down the list; only the button saves.
-                            if (e.key !== "Enter") return;
-                            e.preventDefault();
-                            if (next) document.getElementById(`score-${next.id}`)?.focus();
-                            else e.currentTarget.blur();
+                      <div className="flex shrink-0 items-center gap-1">
+                        {/* Phone number pads have no minus key. */}
+                        <button
+                          type="button"
+                          aria-label={`${member.displayName}’s score is below zero`}
+                          aria-pressed={isNegative(scores[member.id])}
+                          onClick={() => {
+                            setScore(member.id, flipSign(scores[member.id]));
+                            document.getElementById(`score-${member.id}`)?.focus();
                           }}
-                        />
+                          className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--color-muted)] aria-pressed:bg-[var(--color-cyan)]/20 aria-pressed:text-[var(--color-ink)]"
+                        >
+                          <PlusMinus className="h-4 w-4" />
+                        </button>
+                        <div className="w-28">
+                          <Input
+                            id={`score-${member.id}`}
+                            className={cn(
+                              "text-right tabular-nums",
+                              unreadable && "!border-[var(--color-danger)]",
+                            )}
+                            inputMode="decimal"
+                            autoComplete="off"
+                            enterKeyHint={next ? "next" : "done"}
+                            aria-invalid={unreadable || undefined}
+                            value={scores[member.id] ?? ""}
+                            onChange={(e) => setScore(member.id, e.target.value)}
+                            onKeyDown={(e) => {
+                              // Enter moves down the list; only the button saves.
+                              if (e.key !== "Enter") return;
+                              e.preventDefault();
+                              if (next) document.getElementById(`score-${next.id}`)?.focus();
+                              else e.currentTarget.blur();
+                            }}
+                          />
+                        </div>
                       </div>
                     </div>
                   );
@@ -1395,6 +1495,10 @@ function GameForm({
                   </Choice>
                 ))}
               </div>
+              {/* The scoring choices say this too, while they're open. */}
+              {!showModes && (
+                <p className="text-xs text-[var(--color-muted)]">{COOP_STATS}</p>
+              )}
             </ChoiceGroup>
           )}
 
@@ -1561,7 +1665,7 @@ function GameForm({
                   ? "Saving…"
                   : initial
                     ? "Save changes"
-                    : "Log this game"}
+                    : "Record this game"}
               </Button>
             </div>
           )}

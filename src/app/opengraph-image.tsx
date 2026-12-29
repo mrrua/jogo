@@ -31,7 +31,7 @@ export default function OpengraphImage() {
             Who really owns game night?
           </div>
           <div style={{ fontSize: 30, color: "#b9b9d9" }}>
-            Log every game, crown champions, and settle rivalries — for family,
+            Record every game, crown champions, and settle rivalries — for family,
             friends, or any group.
           </div>
         </div>

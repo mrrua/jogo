@@ -39,7 +39,7 @@ export function RecordBookView({
     return (
       <p className="text-[var(--color-muted)]">
         Records appear as the group plays: streaks, big nights, upsets, and
-        score records. Log a few more games to start the book.
+        score records. Record a few more games to start the book.
       </p>
     );
   }

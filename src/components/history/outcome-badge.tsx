@@ -16,7 +16,7 @@ export function OutcomeBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wide",
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wide",
         mode === "team"
           ? "border-[var(--color-cyan)]/50 text-[var(--color-cyan)]"
           : coopWon

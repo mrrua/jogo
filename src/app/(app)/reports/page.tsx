@@ -337,7 +337,7 @@ export default async function ReportsPage({
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
               <p className="text-sm font-bold uppercase tracking-wide">
-                Games logged
+                Games recorded
               </p>
               <p className="stat-number mt-2 text-5xl">{report.totalGames}</p>
             </div>
@@ -553,7 +553,7 @@ export default async function ReportsPage({
             </div>
             {report.nights.length === 0 ? (
               <p className="text-[var(--color-muted)]">
-                Log a few games to build your night history.
+                Record a few games to build your night history.
               </p>
             ) : (
               <ul className="space-y-3">

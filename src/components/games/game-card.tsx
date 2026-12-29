@@ -59,7 +59,7 @@ export function GameCard({
     color: colors.get(p.memberId) ?? "#39ff14",
   });
   return (
-    <div className="relative flex min-h-28 items-center gap-3 sm:h-28 sm:gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3 pr-3 transition hover:border-[var(--color-teal)]/50">
+    <div className="relative flex min-h-28 items-center gap-3 sm:gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-3 pr-3 transition hover:border-[var(--color-teal)]/50">
       <div className="flex h-16 w-16 shrink-0 sm:h-[5.5rem] sm:w-[5.5rem] items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-sand-deep)]">
         {game.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -77,7 +77,7 @@ export function GameCard({
       </div>
 
       <div className="min-w-0 flex-1 space-y-1">
-        <h2 className="truncate text-lg font-semibold">
+        <h2 className="line-clamp-2 break-words text-lg font-semibold leading-snug">
           {/* The whole card opens the game; the Play button sits above it. */}
           <Link href={`/games/${game.id}`} className="after:absolute after:inset-0 after:rounded-3xl">
             {game.name}
@@ -177,11 +177,11 @@ export function GameRow({
       ? `${range(game.minPlaytime, game.maxPlaytime)}m`
       : "—";
   return (
-    <div className="relative flex h-12 items-center gap-3 px-4 text-sm hover:bg-[var(--color-tint)]">
+    <div className="relative flex min-h-12 items-center gap-3 px-4 py-1 text-sm hover:bg-[var(--color-tint)]">
       <h2 className="contents">
       <Link
         href={`/games/${game.id}`}
-        className="min-w-0 flex-1 truncate font-medium after:absolute after:inset-0"
+        className="line-clamp-2 min-w-0 flex-1 break-words font-medium after:absolute after:inset-0"
       >
         {game.name}
         {game.isCooperative && (

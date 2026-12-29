@@ -15,7 +15,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Recording a game",
     body: [
-      "Tap Record a game, pick the game, the players and the result, then save. Log tonight or a past night by changing the time.",
+      "Tap Record a game, pick the game, the players and the result, then save. Record tonight or a past night by changing the time.",
       "Whoever recorded a game can edit it for 15 minutes. After that, owners and co-owners can still change it.",
       "Co-op games record whether the group beat the game. They don’t count toward wins or head-to-head stats.",
     ],

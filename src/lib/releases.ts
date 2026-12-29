@@ -10,6 +10,23 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.27.0",
+    date: "2026-12-29",
+    title: "Quicker at the table",
+    highlights: [
+      "Picking a game folds the list into one line, so the players and the winner are right there.",
+      "Scores can go below zero on phones: tap ± beside the score.",
+      "In a finishing order, the last player is placed for you.",
+      "“Start over” can be undone, so one wrong tap doesn’t lose your scores.",
+      "Long game names show in full or on two lines, so similar games are easy to tell apart.",
+      "Going back from a result returns to the same History page and filters.",
+      "Night pages show the winner’s full name on phones.",
+      "Owners can send or resend an invite from someone’s card on Members, which now says who has joined.",
+      "New members and guests each start with a color nobody else has.",
+      "Co-op games say what they leave alone: wins, streaks, Skill and head-to-head.",
+    ],
+  },
+  {
     version: "0.26.0",
     date: "2026-12-26",
     title: "Your group, your call",

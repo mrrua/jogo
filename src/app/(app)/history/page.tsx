@@ -6,6 +6,7 @@ import { PlayerStack } from "@/components/history/player-stack";
 import { prisma } from "@/lib/db";
 import { describeResult, winningTeamLabel } from "@/lib/outcome";
 import { ResultFaces } from "@/components/ui/winner-faces";
+import { historyQuery } from "@/lib/history-query";
 import { requireGroupAccess } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
 import { ArrowLeft, ArrowRight } from "@/components/ui/icons";
@@ -166,23 +167,12 @@ export default async function HistoryPage({
     else nights.push({ dateKey, date: session.playedAt, sessions: [session] });
   }
   const pageHref = (n: number) => {
-    const sp = new URLSearchParams();
-    for (const key of [
-      "q",
-      "game",
-      "member",
-      "who",
-      "mode",
-      "from",
-      "to",
-    ] as const) {
-      const v = params[key];
-      if (v) sp.set(key, v);
-    }
-    if (n > 1) sp.set("page", String(n));
-    const qs = sp.toString();
+    const qs = historyQuery(new URLSearchParams(params), n);
     return qs ? `/history?${qs}` : "/history";
   };
+
+  const here = historyQuery(new URLSearchParams(params), page);
+  const backQuery = here ? `?back=${encodeURIComponent(here)}` : "";
 
   return (
     <div className="space-y-6">
@@ -257,38 +247,23 @@ export default async function HistoryPage({
                   return (
                     <li key={session.id}>
                       <Link
-                        href={`/history/${session.id}`}
+                        href={`/history/${session.id}${backQuery}`}
                         className="block px-4 py-4 hover:bg-[var(--color-tint)]"
                       >
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="min-w-0">
-                            <p className="font-medium text-lg truncate flex items-center gap-2">
-                              <span className="truncate">
-                                {session.gameNameSnapshot}
-                              </span>
-                              <OutcomeBadge
-                                mode={session.outcomeMode}
-                                coopWon={coopWon}
-                              />
-                            </p>
-                            <p className="text-sm text-[var(--color-muted)]">
-                              {format(session.playedAt, "h:mm a")}
-                            </p>
-                            {result && (
-                              <ResultFaces
-                                className="mt-1"
-                                mode={session.outcomeMode}
-                                teamLabel={winningTeamLabel(session)}
-                                winners={session.players
-                                  .filter((p) => p.isWinner)
-                                  .map((p) => ({
-                                    id: p.memberId,
-                                    name: p.memberNameSnapshot,
-                                    color: p.member.avatarColor,
-                                  }))}
-                              />
-                            )}
-                          </div>
+                        {/* The name and the winner each get the full width. */}
+                        <p className="flex items-center gap-2 text-lg font-medium leading-snug">
+                          <span className="line-clamp-2 min-w-0 break-words">
+                            {session.gameNameSnapshot}
+                          </span>
+                          <OutcomeBadge
+                            mode={session.outcomeMode}
+                            coopWon={coopWon}
+                          />
+                        </p>
+                        <div className="mt-1 flex items-center justify-between gap-4">
+                          <p className="text-sm text-[var(--color-muted)]">
+                            {format(session.playedAt, "h:mm a")}
+                          </p>
                           <PlayerStack
                             players={session.players.map((p) => ({
                               id: p.id,
@@ -298,6 +273,20 @@ export default async function HistoryPage({
                             }))}
                           />
                         </div>
+                        {result && (
+                          <ResultFaces
+                            className="mt-1"
+                            mode={session.outcomeMode}
+                            teamLabel={winningTeamLabel(session)}
+                            winners={session.players
+                              .filter((p) => p.isWinner)
+                              .map((p) => ({
+                                id: p.memberId,
+                                name: p.memberNameSnapshot,
+                                color: p.member.avatarColor,
+                              }))}
+                          />
+                        )}
                       </Link>
                     </li>
                   );

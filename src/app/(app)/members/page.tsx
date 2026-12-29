@@ -87,6 +87,7 @@ export default async function MembersPage({
     (id) => stats.get(id),
   );
   const regularMembers = members.filter((m) => !m.isGuest);
+  const usedColors = rawMembers.map((m) => m.avatarColor);
   const guests = members.filter((m) => m.isGuest);
 
   return (
@@ -189,13 +190,13 @@ export default async function MembersPage({
             <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
               Add a member
             </h2>
-            <AddMemberForm />
+            <AddMemberForm usedColors={usedColors} />
           </section>
           <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
             <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
               Add a guest
             </h2>
-            <AddMemberForm isGuest />
+            <AddMemberForm isGuest usedColors={usedColors} />
           </section>
         </>
       ) : (

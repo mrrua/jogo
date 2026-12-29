@@ -162,6 +162,15 @@ export function Minus({ className = BEFORE_TEXT }: { className?: string }) {
   );
 }
 
+/** Switches a number between plus and minus. */
+export function PlusMinus({ className = BEFORE_TEXT }: { className?: string }) {
+  return (
+    <Line className={className}>
+      <path d="M10 2.5v9M5.5 7h9M5.5 16.5h9" />
+    </Line>
+  );
+}
+
 /** Plays the same thing again. */
 export function Replay({ className = BEFORE_TEXT }: { className?: string }) {
   return (

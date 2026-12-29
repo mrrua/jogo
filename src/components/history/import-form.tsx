@@ -167,7 +167,7 @@ export function ImportForm() {
           </p>
           <ul className="space-y-1 text-[var(--color-ink-soft)]">
             {summary.duplicates > 0 && (
-              <li>{summary.duplicates} already logged (skipped)</li>
+              <li>{summary.duplicates} already recorded (skipped)</li>
             )}
             {summary.newGames.length > 0 && (
               <li>New catalog games: {summary.newGames.join(", ")}</li>

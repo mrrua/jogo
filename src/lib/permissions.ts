@@ -19,7 +19,7 @@ export function sessionGraceRemainingMs(createdAt: Date, now = new Date()) {
 
 const JUST_RECORDED_MS = 2 * 60 * 1000;
 
-/** New enough to show "Game logged" and offer Undo. */
+/** New enough to show "Game recorded" and offer Undo. */
 export function isJustRecorded(createdAt: Date, now = new Date()) {
   return now.getTime() - createdAt.getTime() <= JUST_RECORDED_MS;
 }

@@ -63,7 +63,7 @@ export default async function NightPage({
         </h1>
         <p className="mt-2 text-[var(--color-muted)]">
           {night.sessions.length === 0
-            ? "No games logged this night."
+            ? "No games recorded this night."
             : `${night.sessions.length} game${night.sessions.length === 1 ? "" : "s"}, ${summary.playerCount} player${summary.playerCount === 1 ? "" : "s"}.`}
         </p>
         {night.sessions.length > 0 && (
@@ -131,38 +131,20 @@ export default async function NightPage({
                   href={`/history/${session.id}`}
                   className="block rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] px-4 py-4 hover:border-[var(--color-teal)]/40 transition"
                 >
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-lg truncate flex items-center gap-2">
-                        <span className="truncate">{session.gameNameSnapshot}</span>
-                        <OutcomeBadge
-                          mode={session.outcomeMode}
-                          coopWon={session.players.some((p) => p.isWinner)}
-                        />
-                      </p>
-                      <p className="text-sm text-[var(--color-muted)]">
-                        {format(session.playedAt, "h:mm a")}
-                      </p>
-                      {result && session.outcomeMode !== "coop" ? (
-                        <ResultFaces
-                          className="mt-1"
-                          mode={session.outcomeMode}
-                          teamLabel={winningTeamLabel(session)}
-                          winners={session.players
-                            .filter((p) => p.isWinner)
-                            .map((p) => ({
-                              id: p.memberId,
-                              name: p.memberNameSnapshot,
-                              color: p.member.avatarColor,
-                            }))}
-                        />
-                      ) : null}
-                      {session.highlightNote ? (
-                        <p className="mt-2 text-sm text-[var(--color-ink-soft)] line-clamp-2">
-                          {session.highlightNote}
-                        </p>
-                      ) : null}
-                    </div>
+                  {/* The name and the winner each get the full width. */}
+                  <p className="flex items-center gap-2 text-lg font-semibold leading-snug">
+                    <span className="line-clamp-2 min-w-0 break-words">
+                      {session.gameNameSnapshot}
+                    </span>
+                    <OutcomeBadge
+                      mode={session.outcomeMode}
+                      coopWon={session.players.some((p) => p.isWinner)}
+                    />
+                  </p>
+                  <div className="mt-1 flex items-center justify-between gap-4">
+                    <p className="text-sm text-[var(--color-muted)]">
+                      {format(session.playedAt, "h:mm a")}
+                    </p>
                     <PlayerStack
                       players={session.players.map((p) => ({
                         id: p.id,
@@ -172,6 +154,25 @@ export default async function NightPage({
                       }))}
                     />
                   </div>
+                  {result && session.outcomeMode !== "coop" ? (
+                    <ResultFaces
+                      className="mt-1"
+                      mode={session.outcomeMode}
+                      teamLabel={winningTeamLabel(session)}
+                      winners={session.players
+                        .filter((p) => p.isWinner)
+                        .map((p) => ({
+                          id: p.memberId,
+                          name: p.memberNameSnapshot,
+                          color: p.member.avatarColor,
+                        }))}
+                    />
+                  ) : null}
+                  {session.highlightNote ? (
+                    <p className="mt-2 text-sm text-[var(--color-ink-soft)] line-clamp-2">
+                      {session.highlightNote}
+                    </p>
+                  ) : null}
                   {session.highlightImageKey ? (
                     <div className="mt-3 relative w-full aspect-[21/9] rounded-2xl overflow-hidden border border-[var(--color-border)]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}

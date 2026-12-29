@@ -126,7 +126,7 @@ export default async function ImportPage() {
         <p>
           Jogo lists each row it can’t import, with its line number and the
           reason, such as an unreadable date or an unknown player. The other
-          rows still import. Games already logged at the same
+          rows still import. Games already recorded at the same
           minute are skipped, so you can import the same file twice safely.
         </p>
       </section>

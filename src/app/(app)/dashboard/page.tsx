@@ -48,8 +48,8 @@ export default async function DashboardPage() {
           </h1>
           <p className="mt-2 text-[var(--color-ink-soft)]">
             {stats.totalGames === 0
-              ? "No games yet — log the first win and start the rivalry."
-              : `${stats.totalGames} game${stats.totalGames === 1 ? "" : "s"} logged. Who’s got bragging rights?`}
+              ? "No games yet — record the first win and start the rivalry."
+              : `${stats.totalGames} game${stats.totalGames === 1 ? "" : "s"} recorded. Who’s got bragging rights?`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -220,13 +220,15 @@ export default async function DashboardPage() {
                   <div className="min-w-0">
                     <Link
                       href={`/games/${champ.gameId}`}
-                      className="-mb-2.5 flex min-h-11 items-center font-semibold hover:text-[var(--color-cyan)]"
+                      className="flex min-h-11 flex-col justify-center py-1 hover:text-[var(--color-cyan)]"
                     >
-                      {champ.gameName}
+                      <span className="break-words font-semibold leading-snug">
+                        {champ.gameName}
+                      </span>
+                      <span className="text-xs text-[var(--color-muted)]">
+                        {champ.timesPlayed} played · {champ.championSkill} skill
+                      </span>
                     </Link>
-                    <p className="text-xs text-[var(--color-muted)]">
-                      {champ.timesPlayed} played · {champ.championSkill} skill
-                    </p>
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-w-[55%]">
                     {champ.champions.map((c) => (
@@ -305,12 +307,14 @@ function NightPanel({
               href={`/history/${game.id}`}
               className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 transition hover:bg-[var(--color-tint)]"
             >
-              <span className="min-w-0 truncate font-medium">{game.gameName}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 break-words font-medium leading-snug">
+                {game.gameName}
+              </span>
               {game.outcomeMode === "coop" ? (
                 <OutcomeBadge mode={game.outcomeMode} coopWon={game.coopWon} />
               ) : (
                 <ResultFaces
-                  className="max-w-[60%] shrink-0"
+                  className="max-w-[45%] shrink-0"
                   mode={game.outcomeMode}
                   winners={game.winners}
                   teamLabel={game.winningTeam != null ? teamLabel(game.winningTeam) : null}

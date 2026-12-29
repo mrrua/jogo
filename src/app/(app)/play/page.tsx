@@ -105,7 +105,7 @@ export default async function PlayPage({
             ? keepGame
               ? `Another round of ${previous.gameNameSnapshot} with the same players. Change anything before saving.`
               : "Same players — pick tonight’s next game."
-            : "Log tonight or a past night — pick the game, who played, and who won."}
+            : "Record tonight or a past night — pick the game, who played, and who won."}
         </p>
       </header>
 
