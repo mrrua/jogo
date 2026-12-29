@@ -42,7 +42,7 @@ If port 3000 is already in use, run `npm run dev -- -p 3010` and set `BETTER_AUT
 
 Create as many game night groups as you need (family, work, friends). Switch and rename them in Settings. Each group has its own members and scoreboard.
 
-Owners can create a **join link** on the Members page. Anyone with the link can sign up or sign in and join the group. You can also add a member with an email invite; if that person later signs up (or signs in), they are linked automatically.
+Owners can create a **join link** on the Members page. Anyone with the link can sign up or sign in and join the group. You can also add a member with an email invite; if that person later signs up (or signs in), they are linked automatically. Each member card has **Invite** (or **Resend**) until that person joins.
 
 Someone joining by link can pick an existing player who has no login and no email, and keeps that player's history. Owners can merge two players who are the same person from the player's page.
 

@@ -45,6 +45,7 @@ import {
   createGroupSchema,
   createGameSchema,
   guestNameSchema,
+  inviteMemberSchema,
   recordSessionSchema,
   renameGroupSchema,
   updateMemberSchema,
@@ -444,6 +445,76 @@ export async function addGuestAction(name: string) {
   revalidatePath("/play");
   revalidatePath("/dashboard");
   return { guest };
+}
+
+/** Send, or send again, the invite for someone already on the roster. */
+export async function inviteMemberAction(memberId: string, address: string) {
+  const { session, group, isOwner } = await requireGroupAccess();
+  if (!isOwner) {
+    return { error: "Only the group owner can invite members." };
+  }
+
+  const parsed = inviteMemberSchema.safeParse({ memberId, email: address });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+  const email = parsed.data.email.toLowerCase();
+
+  const member = await prisma.member.findFirst({
+    where: { id: parsed.data.memberId, groupId: group.id },
+  });
+  if (!member) return { error: "Member not found." };
+  if (member.userId) return { error: `${member.displayName} has already joined.` };
+  if (member.retiredAt) {
+    return { error: `Unretire ${member.displayName} before inviting them.` };
+  }
+
+  const account = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, emailVerified: true },
+  });
+  const clash = await prisma.member.findFirst({
+    where: {
+      groupId: group.id,
+      NOT: { id: member.id },
+      OR: [{ email }, ...(account ? [{ userId: account.id }] : [])],
+    },
+    select: { displayName: true },
+  });
+  if (clash) {
+    return { error: `That email already belongs to ${clash.displayName}.` };
+  }
+
+  // Only a confirmed address may claim a seat; anyone else gets the email.
+  const linkedUserId = account?.emailVerified ? account.id : null;
+  // They may have joined since we looked: never replace a linked login.
+  const saved = await prisma.member.updateMany({
+    where: { id: member.id, userId: null, retiredAt: null },
+    data: { email, userId: linkedUserId },
+  });
+  if (saved.count === 0) {
+    return { error: "This member just changed. Reload the page and try again." };
+  }
+
+  let invite: "linked" | "sent" | "failed" = linkedUserId ? "linked" : "sent";
+  if (invite === "sent") {
+    try {
+      const sent = await sendGroupInviteEmail({
+        to: email,
+        groupName: group.name,
+        memberName: member.displayName,
+        inviterName: session.user.name || "A group member",
+      });
+      if (sent.skipped) invite = "failed";
+    } catch (error) {
+      console.error("[invite-email]", error);
+      invite = "failed";
+    }
+  }
+
+  revalidatePath("/members");
+  revalidatePath(`/players/${member.id}`);
+  return { invite, email };
 }
 
 export async function updateMemberAction(formData: FormData) {

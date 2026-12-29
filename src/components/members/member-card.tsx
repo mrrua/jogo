@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { format } from "date-fns";
+import { MemberInvite } from "@/components/members/member-invite";
 import { Avatar } from "@/components/ui/avatar";
 import { formatGameRating } from "@/lib/game-rating-math";
 import type { MemberCardStats } from "@/lib/stats";
@@ -42,7 +43,7 @@ function Badge({
 
 /**
  * Full-width member card. It grows on phones rather than cutting details off.
- * Whether someone has signed up only shows to owners.
+ * Whether someone has joined with their own login only shows to owners.
  */
 export function MemberCard({
   member,
@@ -74,10 +75,10 @@ export function MemberCard({
   const account = !showAccountInfo
     ? null
     : member.userId
-      ? "signed up"
+      ? "joined"
       : member.email
         ? "invite pending"
-        : "no login email";
+        : "not joined";
 
   return (
     <div
@@ -109,6 +110,15 @@ export function MemberCard({
             <Badge tone={account === "invite pending" ? "amber" : "muted"}>
               {account}
             </Badge>
+          )}
+          {/* Retired members can't join from an email, so there's nothing to send. */}
+          {showAccountInfo && !retired && (
+            <MemberInvite
+              memberId={member.id}
+              memberName={member.displayName}
+              email={member.email}
+              joined={Boolean(member.userId)}
+            />
           )}
           <p className="min-w-0 text-xs text-[var(--color-muted)]">
             {favourite && (

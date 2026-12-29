@@ -40,6 +40,11 @@ export const guestNameSchema = z
   .min(1, "Type the guest’s name")
   .max(80, "Names can be up to 80 characters");
 
+export const inviteMemberSchema = z.object({
+  memberId: z.string().min(1),
+  email: z.string().trim().email("Enter a valid email"),
+});
+
 export const updateMemberSchema = z.object({
   memberId: z.string().min(1),
   displayName: z.string().trim().min(1).max(80),

@@ -138,8 +138,8 @@ export async function sendGroupInviteEmail(input: {
     html: `
       <div style="font-family: sans-serif; line-height: 1.5;">
         <h1 style="margin-bottom: 8px;">You're on the roster</h1>
-        <p><strong>${input.inviterName}</strong> added <strong>${input.memberName}</strong> to <strong>${input.groupName}</strong> on Jogo.</p>
-        <p>Create an account with <strong>${input.to}</strong> to see the group's games and stats.</p>
+        <p><strong>${escapeHtml(input.inviterName)}</strong> added <strong>${escapeHtml(input.memberName)}</strong> to <strong>${escapeHtml(input.groupName)}</strong> on Jogo.</p>
+        <p>Create an account with <strong>${escapeHtml(input.to)}</strong> to see the group's games and stats.</p>
         <p><a href="${signupUrl}" style="display:inline-block;padding:12px 18px;background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;">Join Jogo</a></p>
       </div>
     `,
