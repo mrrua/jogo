@@ -5,7 +5,7 @@ import { ChevronDown } from "@/components/ui/icons";
 import { useFilters } from "@/components/ui/use-filters";
 
 const fieldClass =
-  "h-11 w-full min-w-0 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)] focus:shadow-[var(--glow-lime)]";
+  "h-11 w-full min-w-0 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)]";
 const labelClass = "mb-1 block text-sm font-medium text-[var(--color-ink-soft)]";
 
 function Updating({ pending }: { pending: boolean }) {

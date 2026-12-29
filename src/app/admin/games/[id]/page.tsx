@@ -27,7 +27,7 @@ type Props = {
 };
 
 const selectClass =
-  "w-full h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)]";
+  "w-full h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)]";
 
 export default async function AdminGamePage({ params, searchParams }: Props) {
   await requireAdmin();

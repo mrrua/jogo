@@ -46,6 +46,12 @@ export default async function AppLayout({
         <div className="theme-bloom absolute bottom-0 left-[-15%] h-80 w-80 rounded-full bg-[var(--color-cyan)]/12 blur-3xl" />
       </div>
       <div className="relative z-10">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-teal)] focus:px-4 focus:py-2 focus:font-semibold focus:text-[var(--color-on-primary)]"
+        >
+          Skip to content
+        </a>
         <AppNav
           groupName={group.name}
           groupId={group.id}
@@ -56,16 +62,10 @@ export default async function AppLayout({
           isAdmin={isAdmin}
           openMessages={openMessages}
         />
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-teal)] focus:px-4 focus:py-2 focus:font-semibold focus:text-[var(--color-on-primary)]"
-        >
-          Skip to content
-        </a>
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto max-w-6xl px-4 py-6 pb-10 outline-none"
+          className="mx-auto max-w-6xl scroll-mt-14 px-4 py-6 pb-10 outline-none"
         >
           {showVerify && (
             <VerifyEmailBanner email={session.user.email} invited={invited} dismissible />

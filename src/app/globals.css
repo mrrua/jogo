@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant light ([data-theme="light"] &);
+
 :root {
   /* Player colors are all bright, in every theme, so initials stay dark. */
   --color-on-avatar: #041206;
@@ -190,6 +192,18 @@ select,
 option {
   background-color: var(--color-sand-deep);
   color: var(--color-ink);
+}
+
+/* The field you're in, outlined like the choice buttons. */
+:is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):focus,
+.field-group:focus-within {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
+}
+
+/* The outline goes around the whole group instead. */
+.field-group input:focus {
+  outline: none;
 }
 
 ::selection {

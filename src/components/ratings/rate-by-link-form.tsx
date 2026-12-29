@@ -9,6 +9,9 @@ import { ratePlayWithTokenAction } from "@/lib/rating-actions";
 import { FormError } from "@/components/ui/form-message";
 import { ArrowRight } from "@/components/ui/icons";
 
+/** Reads the result out: the form it came from is gone. */
+const focusOnArrival = (el: HTMLElement | null) => el?.focus();
+
 /**
  * Email-link rating. The number tapped in the email arrives pre-selected, and
  * nothing is saved until the player taps Save: mail scanners open links on
@@ -49,7 +52,11 @@ export function RateByLinkForm({
   if (saved) {
     return (
       <div className="space-y-4">
-        <p className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-teal)]">
+        <p
+          ref={focusOnArrival}
+          tabIndex={-1}
+          className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-teal)] outline-none"
+        >
           Saved: {value}/10
         </p>
         <p className="text-[var(--color-muted)]">{saved}</p>

@@ -72,7 +72,7 @@ export function TransferOwnershipForm({ coOwners }: { coOwners: CoOwner[] }) {
         id="transfer-to"
         value={memberId}
         onChange={(e) => setMemberId(e.target.value)}
-        className="w-full h-11 rounded-xl border border-[var(--color-border)] px-3 bg-[var(--color-panel)]"
+        className="w-full h-11 rounded-xl border border-[var(--color-field-border)] px-3 bg-[var(--color-panel)]"
       >
         {coOwners.map((c) => (
           <option key={c.id} value={c.id}>

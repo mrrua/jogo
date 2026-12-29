@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +53,23 @@ export function FinishOrder({
   const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const startY = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
+  /** Where focus goes once the button just pressed has gone. */
+  const focusNext = useRef<{ key: string; preventScroll: boolean } | null>(null);
+
+  useEffect(() => {
+    const next = focusNext.current;
+    if (!next) return;
+    focusNext.current = null;
+    root.current
+      ?.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(next.key)}"]`)
+      ?.focus({ preventScroll: next.preventScroll });
+  });
+
+  /** A tap (detail > 0) shouldn't move the page; a key press may need to. */
+  function focusAfter(key: string, event: React.MouseEvent) {
+    focusNext.current = { key, preventScroll: event.detail > 0 };
+  }
 
   const byId = new Map(players.map((p) => [p.id, p]));
   const unplaced = players.filter((p) => !order.includes(p.id));
@@ -90,7 +107,7 @@ export function FinishOrder({
   const dragTo = drag ? dropIndex(dragFrom, drag.dy) : -1;
 
   return (
-    <div className="space-y-3">
+    <div ref={root} className="space-y-3">
       {order.length > 0 && (
         <ol className="relative">
           {order.map((id, i) => {
@@ -129,6 +146,7 @@ export function FinishOrder({
                 >
                   <button
                     type="button"
+                    data-focus-key={`move-${id}`}
                     aria-label={`Move ${player.displayName}. Place ${places[id]}. Use the up and down arrow keys.`}
                     className="flex h-full w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-l-2xl text-[var(--color-muted)] active:cursor-grabbing"
                     onPointerDown={(e) => {
@@ -189,12 +207,14 @@ export function FinishOrder({
                   <button
                     type="button"
                     aria-label={`Take ${player.displayName} out of the order`}
-                    onClick={() =>
+                    onClick={(e) => {
+                      focusAfter(`place-${id}`, e);
                       onChange(
                         order.filter((x) => x !== id),
                         withoutTiesAround(id),
-                      )
-                    }
+                      );
+                      setAnnouncement(`${player.displayName} is out of the order.`);
+                    }}
                     className="flex h-11 w-11 shrink-0 items-center justify-center text-[var(--color-muted)]"
                   >
                     <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -216,16 +236,23 @@ export function FinishOrder({
               : `Who came next? ${unplaced.length} left.`}
           </p>
           <div className="flex flex-wrap gap-2">
-            {unplaced.map((player) => (
+            {unplaced.map((player, i) => (
               <button
                 key={player.id}
                 type="button"
-                onClick={() => {
+                data-focus-key={`place-${player.id}`}
+                onClick={(e) => {
                   // With one player left there's only one place for them.
                   const last =
                     unplaced.length === 2
                       ? unplaced.find((p) => p.id !== player.id)
                       : undefined;
+                  // On to the next player, or to the finished order.
+                  const next = unplaced[i + 1] ?? unplaced[0]!;
+                  focusAfter(
+                    unplaced.length > 2 ? `place-${next.id}` : `move-${player.id}`,
+                    e,
+                  );
                   onChange([...order, player.id, ...(last ? [last.id] : [])], tied);
                   setAnnouncement(
                     `${player.displayName} is ${order.length + 1} of ${players.length}.` +

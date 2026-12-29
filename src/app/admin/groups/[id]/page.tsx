@@ -111,7 +111,7 @@ export default async function AdminGroupPage({ params }: Props) {
                   name="memberId"
                   required
                   defaultValue=""
-                  className="w-full h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)] outline-none focus:border-[var(--color-teal)]"
+                  className="w-full h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-[var(--color-ink)]"
                 >
                   <option value="" disabled>
                     Pick a member

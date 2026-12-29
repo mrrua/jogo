@@ -91,7 +91,7 @@ export function GroupSwitcher({
               <li key={group.groupId}>
                 <span
                   aria-current="true"
-                  className="flex min-h-11 items-center rounded-lg bg-[var(--color-teal)]/15 px-3 text-sm font-semibold text-[var(--color-teal)]"
+                  className="flex min-h-11 items-center rounded-lg bg-[var(--color-teal)]/15 px-3 text-sm font-semibold text-[var(--color-teal)] light:text-[var(--color-ink)]"
                 >
                   {group.name}
                   <span className="sr-only"> (current)</span>

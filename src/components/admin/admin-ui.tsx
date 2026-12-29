@@ -85,7 +85,7 @@ export function SearchBox({
         defaultValue={q}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="min-w-0 flex-1 h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-base text-[var(--color-ink)] placeholder:text-[var(--color-muted)] outline-none focus:border-[var(--color-teal)]"
+        className="min-w-0 flex-1 h-11 rounded-xl border border-[var(--color-field-border)] bg-[var(--color-sand-deep)] px-3 text-base text-[var(--color-ink)] placeholder:text-[var(--color-muted)]"
       />
       <button
         type="submit"

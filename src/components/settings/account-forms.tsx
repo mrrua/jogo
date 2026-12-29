@@ -10,15 +10,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FormError } from "@/components/ui/form-message";
+import { FormError, FormSuccess } from "@/components/ui/form-message";
 import { useFormAction } from "@/components/ui/use-form-action";
 
 function Status({ error, success }: { error: string | null; success: string | null }) {
-  if (error) {
-    return <FormError>{error}</FormError>;
-  }
-  if (success) return <p className="text-sm text-[var(--color-teal)]">{success}</p>;
-  return null;
+  return (
+    <>
+      <FormError>{error}</FormError>
+      <FormSuccess>{success}</FormSuccess>
+    </>
+  );
 }
 
 export function AccountNameForm({ initialName }: { initialName: string }) {
