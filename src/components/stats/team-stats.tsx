@@ -15,23 +15,20 @@ export type People = Map<string, { name: string; color: string }>;
 export function RatingLeaderboard({
   rows,
   limit,
-  subtitle = `Goes up when you win, more for beating stronger players. Still settling until ${PROVISIONAL_GAMES} games.`,
-  heading: Heading = "h3",
+  subtitle,
 }: {
   rows: RatedMember[];
   limit?: number;
-  subtitle?: string;
-  /** Level that follows the page's headings above it. */
-  heading?: "h2" | "h3";
+  subtitle: string;
 }) {
   const shown = limit ? rows.slice(0, limit) : rows;
   const scores = shown.map((r) => Math.round(r.rating));
   return (
     <section className="neon-panel rounded-3xl p-5">
       <div className="mb-4">
-        <Heading className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)]">
+        <h2 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)]">
           Skill
-        </Heading>
+        </h2>
         <p className="text-sm text-[var(--color-muted)] mt-0.5">{subtitle}</p>
       </div>
       {shown.length === 0 ? (
@@ -60,30 +57,33 @@ export function RatingLeaderboard({
                     {rankLabel(rank, isTied)}
                   </span>
                   <Avatar name={row.displayName} color={row.avatarColor} size="sm" />
-                  <span className="flex-1 font-semibold truncate">
-                    {row.displayName}
+                  <span className="min-w-0 flex-1 font-semibold">
+                    <span className="block break-words">{row.displayName}</span>
                     {row.provisional && (
                       <span
-                        className="ml-1.5 text-xs font-normal text-[var(--color-muted)]"
+                        className="block text-xs font-normal text-[var(--color-muted)]"
                         title={`Fewer than ${PROVISIONAL_GAMES} rated games`}
                       >
                         still settling
                       </span>
                     )}
                   </span>
-                  <span
-                    className={cn(
-                      "text-xs tabular-nums w-10 text-right",
-                      delta > 0
-                        ? "text-[var(--color-teal)]"
-                        : "text-[var(--color-muted)]",
-                    )}
-                    title="Change from their last game"
-                  >
-                    {formatRatingDelta(row.lastDelta)}
-                  </span>
-                  <span className="font-bold tabular-nums w-12 text-right">
-                    {Math.round(row.rating)}
+                  {/* The change goes under the score on phones, to leave room for names. */}
+                  <span className="flex shrink-0 flex-col-reverse items-end sm:flex-row sm:items-center sm:gap-3">
+                    <span
+                      className={cn(
+                        "text-right text-xs tabular-nums sm:w-10",
+                        delta > 0
+                          ? "text-[var(--color-teal)]"
+                          : "text-[var(--color-muted)]",
+                      )}
+                      title="Change from their last game"
+                    >
+                      {formatRatingDelta(row.lastDelta)}
+                    </span>
+                    <span className="text-right font-bold tabular-nums sm:w-12">
+                      {Math.round(row.rating)}
+                    </span>
                   </span>
                 </Link>
               </li>
@@ -97,8 +97,8 @@ export function RatingLeaderboard({
 
 function Lineup({ ids, people }: { ids: string[]; people: People }) {
   return (
-    <span className="flex items-center gap-2 min-w-0">
-      <span className="flex shrink-0 gap-0.5">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="flex flex-wrap gap-0.5">
         {ids.map((id) => {
           const p = people.get(id);
           return (
@@ -111,7 +111,7 @@ function Lineup({ ids, people }: { ids: string[]; people: People }) {
           );
         })}
       </span>
-      <span className="font-semibold truncate">
+      <span className="min-w-0 break-words font-semibold">
         {ids.map((id) => people.get(id)?.name ?? "Player").join(" & ")}
       </span>
     </span>
@@ -132,7 +132,7 @@ function LineupList({
       {rows.slice(0, limit).map((row) => (
         <li
           key={row.key}
-          className="flex items-center justify-between gap-3 rounded-xl bg-[var(--color-tint)] border border-[var(--color-divider)] px-3 py-2"
+          className="flex flex-col gap-1 rounded-xl border border-[var(--color-divider)] bg-[var(--color-tint)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
         >
           <Lineup ids={row.memberIds} people={people} />
           <span className="text-sm tabular-nums shrink-0 text-[var(--color-muted)]">
@@ -162,9 +162,9 @@ export function BestTeams({
   return (
     <section className="neon-panel rounded-3xl p-5 space-y-4">
       <div>
-        <h3 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-cyan)]">
+        <h2 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-cyan)]">
           Best teams
-        </h3>
+        </h2>
         <p className="text-sm text-[var(--color-muted)] mt-0.5">
           From {stats.teamGames} team game{stats.teamGames === 1 ? "" : "s"} ·
           wins · games together · win %
@@ -201,9 +201,9 @@ export function CoopRecord({ stats }: { stats: TeamAndCoopStats }) {
     <section className="neon-panel rounded-3xl p-5 space-y-4">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h3 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)]">
+          <h2 className="font-[family-name:var(--font-display)] text-xl text-[var(--color-teal)]">
             Co-op record
-          </h3>
+          </h2>
           <p className="text-sm text-[var(--color-muted)] mt-0.5">
             The group vs. the game
           </p>
@@ -224,7 +224,7 @@ export function CoopRecord({ stats }: { stats: TeamAndCoopStats }) {
               href={`/games/${g.gameId}`}
               className="flex items-center justify-between gap-3 rounded-xl bg-[var(--color-tint)] border border-[var(--color-divider)] px-3 py-2 hover:border-[var(--color-teal)]/40 transition"
             >
-              <span className="font-semibold truncate">{g.gameName}</span>
+              <span className="min-w-0 break-words font-semibold">{g.gameName}</span>
               <span className="text-sm tabular-nums text-[var(--color-muted)] shrink-0">
                 <span className="font-bold text-[var(--color-teal)]">{g.wins}W</span>{" "}
                 {g.played - g.wins}L

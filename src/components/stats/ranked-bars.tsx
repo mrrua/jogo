@@ -38,7 +38,7 @@ export function RankedBars({
         )}
       </div>
       {sorted.length === 0 ? (
-        <p className="text-sm text-[var(--color-muted)]">No data yet.</p>
+        <p className="text-sm text-[var(--color-muted)]">Co-op games aren’t counted here.</p>
       ) : (
         <ul className="space-y-3">
           {sorted.map((row) => (

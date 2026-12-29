@@ -2,7 +2,7 @@ import { buildYearCalendarDays, localDateKey } from "@/lib/calendar";
 import { achievementById, newestFirst } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
 import { computeRecordBook } from "@/lib/records";
-import { describeResult, isCompetitiveMode } from "@/lib/outcome";
+import { isCompetitiveMode } from "@/lib/outcome";
 import {
   computeRatings,
   computeTeamAndCoopStats,
@@ -467,7 +467,14 @@ export async function getGameStats(groupId: string, gameId: string) {
 
   const winCounts = new Map<
     string,
-    { name: string; wins: number; played: number; scores: number[] }
+    {
+      name: string;
+      wins: number;
+      played: number;
+      /** Games someone could win, so not co-op. */
+      competitive: number;
+      scores: number[];
+    }
   >();
 
   const isCoopOnly =
@@ -480,59 +487,63 @@ export async function getGameStats(groupId: string, gameId: string) {
         name: player.memberNameSnapshot,
         wins: 0,
         played: 0,
+        competitive: 0,
         scores: [],
       };
       entry.played += 1;
+      if (competitive) entry.competitive += 1;
       if (player.isWinner && competitive) entry.wins += 1;
       if (player.score != null) entry.scores.push(player.score);
       winCounts.set(player.memberId, entry);
     }
   }
 
-  const breakdown = [...winCounts.entries()]
+  const coopSessions = sessions.filter((s) => s.outcomeMode === "coop");
+
+  // Ratings from this game's results only.
+  const gameRatingResult = computeRatings([...sessions].reverse());
+  const ratings = gameRatingResult.byMember;
+  const champions = new Set(
+    pickGameChampions([...ratings.values()]).map((r) => r.memberId),
+  );
+  const ranked = (id: string) =>
+    (ratings.get(id)?.games ?? 0) >= GAME_CHAMPION_MIN_GAMES;
+
+  // One ranking: by Skill, once someone has enough games to be champion. The
+  // rest follow, so a lucky first game can't sit above the champion.
+  const standings = [...winCounts.entries()]
     .map(([memberId, value]) => ({
       memberId,
       name: value.name,
       wins: value.wins,
       played: value.played,
+      competitive: value.competitive,
       avgScore:
         value.scores.length === 0
           ? null
           : value.scores.reduce((a, b) => a + b, 0) / value.scores.length,
+      skill: ratings.get(memberId)?.rating ?? null,
+      provisional: ratings.get(memberId)?.provisional ?? false,
+      ranked: ranked(memberId),
+      isChampion: champions.has(memberId),
     }))
-    .sort((a, b) => b.wins - a.wins || b.played - a.played);
-
-  const topWins = breakdown[0]?.wins ?? 0;
-  const topWinners =
-    topWins === 0
-      ? []
-      : breakdown.filter((row) => row.wins === topWins);
-
-  const coopSessions = sessions.filter((s) => s.outcomeMode === "coop");
-
-  // Ratings from this game's results only.
-  const gameRatingResult = computeRatings([...sessions].reverse());
-  const gameRatings = [...gameRatingResult.byMember.values()]
-    .map((r) => ({
-      ...r,
-      name: winCounts.get(r.memberId)?.name ?? "Player",
-    }))
-    .sort((a, b) => b.rating - a.rating);
-  const ratedChampions = pickGameChampions(gameRatings);
+    .sort(
+      (a, b) =>
+        Number(b.ranked) - Number(a.ranked) ||
+        (b.skill ?? -Infinity) - (a.skill ?? -Infinity) ||
+        b.played - a.played ||
+        a.name.localeCompare(b.name),
+    );
 
   return {
     timesPlayed: sessions.length,
     isCoopOnly,
-    gameRatings,
-    ratedChampions,
     coop: {
       played: coopSessions.length,
       wins: coopSessions.filter((s) => s.players.some((p) => p.isWinner))
         .length,
     },
-    mostFrequentWinner: breakdown[0] ?? null,
-    topWinners,
-    breakdown,
+    standings,
     recent: sessions.slice(0, 10),
   };
 }
@@ -664,19 +675,6 @@ export async function getQuickPickGames(groupId: string) {
     .map(({ id, name, category }) => ({ id, name, category }));
 }
 
-export type ReportNight = {
-  dateKey: string;
-  label: string;
-  sessions: {
-    id: string;
-    gameName: string;
-    outcomeMode: string;
-    coopWon: boolean;
-    winnerName: string | null;
-    playedAt: Date;
-  }[];
-};
-
 export type ReportStats = {
   totalGames: number;
   memberBreakdown: {
@@ -692,7 +690,8 @@ export type ReportStats = {
     name: string;
     count: number;
   }[];
-  nights: ReportNight[];
+  /** Different days with at least one game. */
+  nightsPlayed: number;
   topRivalry: {
     aName: string;
     bName: string;
@@ -832,7 +831,7 @@ export async function getReportStats(
   );
 
   const gameCounts = new Map<string, { gameId: string; name: string; count: number }>();
-  const nightsMap = new Map<string, ReportNight>();
+  const nights = new Set<string>();
   const memberAgg = new Map<string, { played: number; wins: number }>();
   const pairwise = new Map<
     string,
@@ -843,7 +842,10 @@ export async function getReportStats(
       bName: string;
       aWins: number;
       bWins: number;
+      /** Every game against each other, as on player pages. */
       meetings: number;
+      /** Games exactly one of them won. These decide the top rivalry. */
+      decided: number;
     }
   >();
 
@@ -856,22 +858,7 @@ export async function getReportStats(
     entry.count += 1;
     gameCounts.set(session.gameId, entry);
 
-    const dateKey = localDateKey(session.playedAt);
-
-    const night = nightsMap.get(dateKey) ?? {
-      dateKey,
-      label: dateKey,
-      sessions: [],
-    };
-    night.sessions.push({
-      id: session.id,
-      gameName: session.gameNameSnapshot,
-      outcomeMode: session.outcomeMode,
-      coopWon: session.players.some((p) => p.isWinner),
-      winnerName: describeResult(session.outcomeMode, session.players),
-      playedAt: session.playedAt,
-    });
-    nightsMap.set(dateKey, night);
+    nights.add(localDateKey(session.playedAt));
 
     if (!isCompetitiveMode(session.outcomeMode)) continue;
 
@@ -899,11 +886,6 @@ export async function getReportStats(
         }
         // Teammates aren't rivals in that game.
         if (left.team != null && left.team === right.team) continue;
-        // Only count decisive H2H (exactly one of the pair won)
-        const leftWon = left.isWinner;
-        const rightWon = right.isWinner;
-        if (leftWon === rightWon) continue;
-
         const ordered =
           left.memberId < right.memberId
             ? [left, right]
@@ -919,10 +901,12 @@ export async function getReportStats(
           aWins: 0,
           bWins: 0,
           meetings: 0,
+          decided: 0,
         };
         pair.aName = a.memberNameSnapshot;
         pair.bName = b.memberNameSnapshot;
         pair.meetings += 1;
+        if (a.isWinner !== b.isWinner) pair.decided += 1;
         if (a.isWinner) pair.aWins += 1;
         if (b.isWinner) pair.bWins += 1;
         pairwise.set(key, pair);
@@ -931,10 +915,10 @@ export async function getReportStats(
   }
 
   const topRivalryEntry = [...pairwise.values()]
-    .filter((p) => p.meetings >= 2)
+    .filter((p) => p.decided >= 2)
     .sort(
       (a, b) =>
-        b.meetings - a.meetings ||
+        b.decided - a.decided ||
         Math.abs(b.aWins - b.bWins) - Math.abs(a.aWins - a.bWins),
     )[0];
 
@@ -963,7 +947,7 @@ export async function getReportStats(
     gameBreakdown: [...gameCounts.values()].sort((a, b) =>
       a.name.localeCompare(b.name),
     ),
-    nights: [...nightsMap.values()].slice(0, 24),
+    nightsPlayed: nights.size,
     topRivalry: topRivalryEntry
       ? {
           aName: topRivalryEntry.aName,
@@ -1010,8 +994,7 @@ export async function getGroupYearCalendar(groupId: string, year: number) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const days = buildYearCalendarDays(year, counts);
-  const maxCount = Math.max(0, ...counts.values());
-  return { year, days, maxCount, nightsPlayed: counts.size };
+  return { year, days, nightsPlayed: counts.size };
 }
 
 export async function getNightDetail(groupId: string, dateKey: string) {

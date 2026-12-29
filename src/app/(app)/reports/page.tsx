@@ -1,19 +1,10 @@
 import Link from "next/link";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { cookies } from "next/headers";
-import { ActivityCalendar } from "@/components/stats/activity-calendar";
-import { RankedBars } from "@/components/stats/ranked-bars";
-import { GameStreakLeaderboard } from "@/components/stats/leaderboard";
-import { ReportDateFilter, StatsGroupFilter } from "@/components/stats/report-filters";
+import { GroupReport } from "@/components/stats/group-report";
+import { StatsGroupFilter } from "@/components/stats/report-filters";
 import { GuestStatsToggle } from "@/components/stats/guest-toggle";
 import { RecordBookView } from "@/components/stats/record-book";
-import {
-  BestTeams,
-  CoopRecord,
-  RatingLeaderboard,
-} from "@/components/stats/team-stats";
-import { Avatar } from "@/components/ui/avatar";
-import { OutcomeBadge } from "@/components/history/outcome-badge";
 import { INCLUDE_GUESTS_COOKIE, parseIncludeGuests } from "@/lib/guests";
 import { requireGroupAccess } from "@/lib/session";
 import {
@@ -57,8 +48,6 @@ export default async function ReportsPage({
   );
   const from = parseDateParam(sp.from, "start");
   const to = parseDateParam(sp.to, "end");
-  const fromValue = from ? format(from, "yyyy-MM-dd") : "";
-  const toValue = to ? format(to, "yyyy-MM-dd") : "";
 
   const allMemberships = await prisma.member.findMany({
     where: { userId: session.user.id, retiredAt: null },
@@ -121,13 +110,6 @@ export default async function ReportsPage({
     })
     .filter((r): r is NonNullable<typeof r> => r != null)
     .sort((a, b) => b.rating - a.rating);
-
-  const exportParams = new URLSearchParams();
-  if (fromValue) exportParams.set("from", fromValue);
-  if (toValue) exportParams.set("to", toValue);
-  const exportHref = `/api/export/sessions.csv${
-    exportParams.size > 0 ? `?${exportParams.toString()}` : ""
-  }`;
 
   const tabHref = (next: Tab) => {
     const params = new URLSearchParams();
@@ -210,22 +192,22 @@ export default async function ReportsPage({
             groups={allMemberships.map((m) => ({ id: m.groupId, name: m.group.name }))}
           />
 
-          <section className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+            <div className="col-span-2 rounded-3xl bg-[var(--color-teal)] sm:col-span-1 text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
               <p className="text-sm font-bold uppercase tracking-wide">
                 Wins
               </p>
-              <p className="stat-number mt-2 text-5xl">{personal.wins}</p>
+              <p className="stat-number mt-2 text-4xl sm:text-5xl">{personal.wins}</p>
             </div>
             <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
               <p className="text-sm text-[var(--color-muted)]">Win %</p>
-              <p className="stat-number mt-2 text-5xl">
+              <p className="stat-number mt-2 text-4xl sm:text-5xl">
                 {formatWinPct(personal.wins, personal.played)}
               </p>
             </div>
             <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
               <p className="text-sm text-[var(--color-muted)]">Played</p>
-              <p className="stat-number mt-2 text-5xl">{personal.played}</p>
+              <p className="stat-number mt-2 text-4xl sm:text-5xl">{personal.played}</p>
             </div>
           </section>
 
@@ -320,292 +302,18 @@ export default async function ReportsPage({
       )}
 
       {tab === "group" && report && calendar && (
-        <div className="space-y-10">
-          <section className="neon-panel rounded-3xl p-5 space-y-4">
-            <ReportDateFilter year={String(year)} from={fromValue} to={toValue} />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <GuestStatsToggle includeGuests={includeGuests} />
-              <a
-                href={exportHref}
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-[var(--color-cyan)]/40 px-4 text-sm font-semibold text-[var(--color-cyan)] hover:border-[var(--color-cyan)] hover:shadow-[var(--glow-cyan)] transition"
-              >
-                Export CSV
-              </a>
-            </div>
-          </section>
-
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-3xl bg-[var(--color-teal)] text-[var(--color-on-primary)] p-5 shadow-[var(--glow-lime)]">
-              <p className="text-sm font-bold uppercase tracking-wide">
-                Games recorded
-              </p>
-              <p className="stat-number mt-2 text-5xl">{report.totalGames}</p>
-            </div>
-            <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-              <p className="text-sm text-[var(--color-muted)]">Active rivals</p>
-              <p className="stat-number mt-2 text-5xl">
-                {report.memberBreakdown.length}
-              </p>
-            </div>
-            <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-              <p className="text-sm text-[var(--color-muted)]">Titles played</p>
-              <p className="stat-number mt-2 text-5xl">
-                {report.gameBreakdown.length}
-              </p>
-            </div>
-            <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-              <p className="text-sm text-[var(--color-muted)]">
-                Nights in {year}
-              </p>
-              <p className="stat-number mt-2 text-5xl">
-                {calendar.nightsPlayed}
-              </p>
-            </div>
-          </section>
-
-          {report.topRivalry && (
-            <section className="neon-panel neon-panel-hot rounded-3xl p-5 sm:p-6">
-              <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-amber)]">
-                Top rivalry
-              </p>
-              <p className="mt-2 font-[family-name:var(--font-display)] text-2xl sm:text-3xl">
-                {report.topRivalry.aName}{" "}
-                <span className="text-[var(--color-muted)] font-sans text-lg">
-                  vs
-                </span>{" "}
-                {report.topRivalry.bName}
-              </p>
-              <p className="mt-2 text-[var(--color-ink-soft)]">
-                <span className="font-bold text-[var(--color-teal)]">
-                  {report.topRivalry.aWins}–{report.topRivalry.bWins}
-                </span>{" "}
-                across {report.topRivalry.meetings} shared games
-              </p>
-            </section>
-          )}
-
-          <section className="neon-panel rounded-3xl p-5 sm:p-6">
-            <div className="mb-4">
-              <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-cyan)]">
-                Game calendar
-              </h2>
-              <p className="text-sm text-[var(--color-muted)]">
-                A square for every day. The stronger its color, the more games that night.
-              </p>
-            </div>
-            <ActivityCalendar
-              days={calendar.days}
-              year={year}
-              years={calendarYears}
-              query={{
-                tab: "group",
-                from: fromValue || undefined,
-                to: toValue || undefined,
-              }}
-            />
-          </section>
-
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <section className="neon-panel rounded-3xl p-5">
-              <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4">
-                Wins and win rate
-              </h2>
-              {report.memberBreakdown.length === 0 ? (
-                <p className="text-sm text-[var(--color-muted)]">No data yet.</p>
-              ) : (
-                <ul className="space-y-3">
-                  {report.memberBreakdown
-                    .slice()
-                    .sort((a, b) => b.wins - a.wins || b.winPct - a.winPct)
-                    .map((m) => {
-                      const maxWins = Math.max(
-                        ...report.memberBreakdown.map((x) => x.wins),
-                        1,
-                      );
-                      return (
-                        <li key={m.memberId}>
-                          <Link href={`/players/${m.memberId}`} className="group block py-1">
-                          <div className="mb-1 flex items-center justify-between gap-3">
-                            <span className="min-w-0 break-words font-semibold group-hover:text-[var(--color-cyan)]">
-                              {m.displayName}
-                            </span>
-                            <span className="shrink-0 text-sm tabular-nums text-[var(--color-muted)]">
-                              {m.wins} of {m.played} won ·{" "}
-                              <span className="font-bold text-[var(--color-ink)]">
-                                {formatWinPct(m.wins, m.played)}
-                              </span>
-                            </span>
-                          </div>
-                          <div className="h-2 rounded-full bg-[var(--color-tint)] overflow-hidden">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${Math.max(
-                                  m.wins === 0 ? 0 : 6,
-                                  (m.wins / maxWins) * 100,
-                                )}%`,
-                                background: m.avatarColor,
-                              }}
-                            />
-                          </div>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                </ul>
-              )}
-            </section>
-            <RankedBars
-              title="Games played by member"
-              unit="game"
-              rows={report.memberBreakdown.map((m) => ({
-                label: m.displayName,
-                value: m.played,
-                color: m.avatarColor,
-              }))}
-            />
-          </section>
-
-          <RankedBars
-            title="Games by title"
-            unit="game"
-            rows={report.gameBreakdown.map((g) => ({
-              label: g.name,
-              value: g.count,
-            }))}
-          />
-
-          {dashboardStats && (
-            <GameStreakLeaderboard
-              title="Current game streaks"
-              subtitle="Wins in a row in one game. A single win isn’t a streak."
-              rows={dashboardStats.leaderboards.currentGameStreaks}
-            />
-          )}
-
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
-            <RatingLeaderboard
-              rows={ratingRows}
-              subtitle="All-time, regardless of the date range. Beating stronger players earns more."
-            />
-            <div className="space-y-4">
-              <BestTeams stats={report.teamCoop} people={people} />
-              <CoopRecord stats={report.teamCoop} />
-            </div>
-          </section>
-
-          <section>
-            <h2 className="font-[family-name:var(--font-display)] text-2xl mb-4 text-[var(--color-cyan)]">
-              Head-to-head vs you
-              {from || to ? null : (
-                <span className="ml-2 align-middle text-sm font-normal text-[var(--color-muted)]">
-                  All time
-                </span>
-              )}
-            </h2>
-            {headToHead.length === 0 ? (
-              <p className="text-[var(--color-muted)]">
-                Play a few games to build rivalries.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {headToHead.map((row) => (
-                  <li key={row.memberId}>
-                    <Link
-                      href={`/players/${row.memberId}`}
-                      className="flex items-center gap-3 rounded-2xl neon-panel px-4 py-3 hover:border-[var(--color-teal)]/40"
-                    >
-                      <Avatar
-                        name={row.displayName}
-                        color={row.avatarColor}
-                        size="sm"
-                      />
-                      <span className="flex-1 font-semibold truncate">
-                        {row.displayName}
-                      </span>
-                      <span className="text-sm tabular-nums font-bold">
-                        <span className="text-[var(--color-teal)]">
-                          {row.yourWins}
-                        </span>
-                        –
-                        <span className="text-[var(--color-amber)]">
-                          {row.theirWins}
-                        </span>
-                      </span>
-                      <span className="text-xs text-[var(--color-muted)]">
-                        {row.meetings} games
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section>
-            <div className="mb-4">
-              <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
-                Night by night
-              </h2>
-              <p className="text-sm text-[var(--color-muted)]">
-                Or open any day from the calendar
-              </p>
-            </div>
-            {report.nights.length === 0 ? (
-              <p className="text-[var(--color-muted)]">
-                Record a few games to build your night history.
-              </p>
-            ) : (
-              <ul className="space-y-3">
-                {report.nights.map((night) => (
-                  <li
-                    key={night.dateKey}
-                    className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] overflow-hidden"
-                  >
-                    <div className="px-4 py-0.5 border-b border-[var(--color-divider)] flex items-center justify-between gap-3">
-                      <Link
-                        href={`/nights/${night.dateKey}`}
-                        className="inline-flex min-h-11 items-center font-semibold hover:text-[var(--color-cyan)]"
-                      >
-                        {format(parseISO(night.dateKey), "EEEE, MMM d, yyyy")}
-                      </Link>
-                      <p className="text-sm text-[var(--color-muted)]">
-                        {night.sessions.length} game
-                        {night.sessions.length === 1 ? "" : "s"}
-                      </p>
-                    </div>
-                    <ul className="divide-y divide-[var(--color-divider)]">
-                      {night.sessions.map((s) => (
-                        <li key={s.id}>
-                          <Link
-                            href={`/history/${s.id}`}
-                            className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--color-tint)] transition"
-                          >
-                            <span className="font-medium truncate flex items-center gap-2">
-                              <span className="truncate">{s.gameName}</span>
-                              <OutcomeBadge mode={s.outcomeMode} coopWon={s.coopWon} />
-                            </span>
-                            <span className="shrink-0 text-sm">
-                              {s.outcomeMode === "coop" ? null : s.winnerName ? (
-                                <span className="font-semibold text-[var(--color-amber)]">
-                                  {s.winnerName}
-                                </span>
-                              ) : (
-                                <span className="text-[var(--color-muted)]">
-                                  No winner
-                                </span>
-                              )}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
+        <GroupReport
+          report={report}
+          calendar={calendar}
+          calendarYears={calendarYears}
+          streaks={dashboardStats?.leaderboards.currentGameStreaks ?? []}
+          ratingRows={ratingRows}
+          people={people}
+          headToHead={headToHead}
+          from={from}
+          to={to}
+          includeGuests={includeGuests}
+        />
       )}
     </div>
   );

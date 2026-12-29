@@ -9,6 +9,15 @@
 
 /* ── Neon (default) ─────────────────────────────────────────── */
 [data-theme="neon"] {
+  /* Calendar days, fewest to most games. The faintest is 3:1 on the panel. */
+  --color-day-1: #1a7a24;
+  --color-on-day-1: #f4f7ff;
+  --color-day-2: #22a81f;
+  --color-on-day-2: #041206;
+  --color-day-3: #2dd41a;
+  --color-on-day-3: #041206;
+  --color-day-4: #39ff14;
+  --color-on-day-4: #041206;
   --color-divider: rgba(255, 255, 255, 0.06);
   --color-tint: rgba(255, 255, 255, 0.05);
   /* 5.3:1 on the field, so the edge is visible. */
@@ -54,6 +63,15 @@
 
 /* ── Light (calm / normal) ──────────────────────────────────── */
 [data-theme="light"] {
+  /* Calendar days, fewest to most games. The faintest is 3:1 on the panel. */
+  --color-day-1: #4a9c94;
+  --color-on-day-1: #0b1f1d;
+  --color-day-2: #1a7f76;
+  --color-on-day-2: #ffffff;
+  --color-day-3: #0d635c;
+  --color-on-day-3: #ffffff;
+  --color-day-4: #083c38;
+  --color-on-day-4: #ffffff;
   --color-divider: #e7e5e4;
   --color-tint: rgba(28, 25, 23, 0.04);
   /* 3.5:1 on white, so fields stay findable. */
@@ -95,6 +113,15 @@
 
 /* ── Dark (normal, no neon) ─────────────────────────────────── */
 [data-theme="dark"] {
+  /* Calendar days, fewest to most games. The faintest is 3:1 on the panel. */
+  --color-day-1: #247c72;
+  --color-on-day-1: #ffffff;
+  --color-day-2: #2ba596;
+  --color-on-day-2: #03201f;
+  --color-day-3: #2cbfad;
+  --color-on-day-3: #042f2e;
+  --color-day-4: #5eead4;
+  --color-on-day-4: #042f2e;
   --color-divider: rgba(148, 163, 184, 0.14);
   --color-tint: rgba(255, 255, 255, 0.05);
   /* 3.7:1 on the field. */

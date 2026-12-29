@@ -10,6 +10,21 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.28.0",
+    date: "2026-12-29",
+    title: "Reports you can use",
+    highlights: [
+      "The Group report is much shorter, with links at the top to each section. Night by night has moved out, since History already shows it.",
+      "The game calendar shows one month at a time on phones, with days big enough to tap.",
+      "Quiet nights stand out in the calendar in every theme.",
+      "Dates with no games say so, with a button to clear them.",
+      "Top rivalry counts every game two players faced each other in, the same as player pages.",
+      "Nights played follows the dates you pick, and anything that covers all dates says so.",
+      "A game’s page has one ranking, with wins and Skill together and the champion crowned in it.",
+      "Shared records, teams and streaks show every name in full on phones.",
+    ],
+  },
+  {
     version: "0.27.0",
     date: "2026-12-29",
     title: "Quicker at the table",
