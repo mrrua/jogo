@@ -15,7 +15,7 @@ import {
   type GameSort,
 } from "@/lib/game-list";
 
-/** What "Clear filters" undoes. Show, Sort and the layout stay as they are. */
+/** What "Clear filters" undoes. Our games or all, Sort and the layout stay as they are. */
 const NO_FILTERS: Partial<GameFilterValues> = {
   q: "",
   category: "",
@@ -104,7 +104,7 @@ export function GamesFilters({
         onClear={() => apply(NO_FILTERS)}
         pending={pending}
         resultLabel={`${shownCount} game${shownCount === 1 ? "" : "s"}`}
-        fieldsClassName="grid-cols-2 lg:grid-cols-5"
+        fieldsClassName="grid-cols-2 lg:grid-cols-4"
         footer={
           <div
             role="group"
@@ -134,19 +134,6 @@ export function GamesFilters({
           </div>
         }
       >
-        <label className="text-sm">
-          <span className="text-[var(--color-muted)]">Show</span>
-          <select
-            value={current.show}
-            onChange={(e) =>
-              apply({ show: e.target.value as GameFilterValues["show"] })
-            }
-            className={filterFieldClass}
-          >
-            <option value="">Played by us</option>
-            <option value="all">Full catalog</option>
-          </select>
-        </label>
         <label className="text-sm">
           <span className="text-[var(--color-muted)]">Sort</span>
           <select

@@ -8,6 +8,11 @@ export function normalizeGameName(name: string) {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+/** "1 game", "2 games". */
+export function count(n: number, one: string, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 export function formatWinPct(wins: number, played: number) {
   if (played === 0) return "—";
   return `${Math.round((wins / played) * 100)}%`;

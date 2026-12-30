@@ -33,6 +33,7 @@ import {
 import { requireGroupAccess, titleScope } from "@/lib/session";
 import { ArrowLeft, Replay } from "@/components/ui/icons";
 import { AchievementList } from "@/components/stats/achievement-list";
+import { SkillHelpLink } from "@/components/stats/skill-help-link";
 import { UndoGameButton } from "@/components/history/undo-game-button";
 
 export async function generateMetadata({
@@ -292,15 +293,13 @@ export default async function SessionDetailPage({
                     {delta != null && (
                       <span
                         className={cn(
-                          "relative z-10 text-xs tabular-nums",
+                          "text-xs tabular-nums",
                           Math.round(delta) > 0
                             ? "text-[var(--color-teal)]"
                             : "text-[var(--color-muted)]",
                         )}
                       >
-                        <span title="How much this game moved the player’s Skill">
-                          Skill {formatRatingDelta(delta)}
-                        </span>
+                        Skill {formatRatingDelta(delta)}
                       </span>
                     )}
                     {player.score != null && (
@@ -315,6 +314,13 @@ export default async function SessionDetailPage({
           </ul>
         </section>
       ))}
+
+      {(deltas?.size ?? 0) > 0 && (
+        <p className="text-sm text-[var(--color-muted)]">
+          + and − show how much this game moved each player’s Skill.{" "}
+          <SkillHelpLink />
+        </p>
+      )}
 
       {mySeat && (
         <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 space-y-3">

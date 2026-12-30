@@ -69,6 +69,8 @@ type MemberOption = {
   displayName: string;
   avatarColor: string;
   isGuest?: boolean;
+  /** Retired or no longer in the group. Only offered when editing a game. */
+  former?: boolean;
 };
 
 type InitialSession = {
@@ -871,7 +873,7 @@ function GameForm({
     const n = selected.length;
     const span = min && max ? (min === max ? `${min}` : `${min}–${max}`) : null;
     if (max && n > max) {
-      return `${currentGame.name} is for ${span ?? `up to ${max}`} players; you've picked ${n}.`;
+      return `${currentGame.name} is for ${span ?? `up to ${max}`} ${max === 1 ? "player" : "players"}; you've picked ${n}.`;
     }
     if (min && n < min && n >= 1) {
       return `${currentGame.name} needs at least ${min} players; you've picked ${n}.`;
@@ -904,8 +906,15 @@ function GameForm({
       className={cn(guest && !selected.includes(member.id) && "border-dashed")}
     >
       <Avatar name={member.displayName} color={member.avatarColor} />
-      <span className="min-w-0 flex-1 truncate text-base font-medium">
-        {member.displayName}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-medium">
+          {member.displayName}
+        </span>
+        {member.former && (
+          <span className="block text-xs text-[var(--color-muted)]">
+            former member
+          </span>
+        )}
       </span>
       <TickBox
         checked={selected.includes(member.id)}
@@ -1565,20 +1574,30 @@ function GameForm({
               <Label htmlFor="notes">Notes</Label>
               <Textarea
                 id="notes"
+                aria-describedby="notes-hint"
                 maxLength={1000}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
+              <p id="notes-hint" className="mt-1 text-xs text-[var(--color-muted)]">
+                Anything worth remembering, such as house rules. Shows on the
+                game’s page only.
+              </p>
             </div>
             <div>
               <Label htmlFor="highlightNote">Highlight</Label>
               <Textarea
                 id="highlightNote"
+                aria-describedby="highlightNote-hint"
                 maxLength={2000}
                 value={highlightNote}
                 onChange={(e) => setHighlightNote(e.target.value)}
                 placeholder="Best comeback of the night…"
               />
+              <p id="highlightNote-hint" className="mt-1 text-xs text-[var(--color-muted)]">
+                The moment of the game. Shows with the photo, on the game’s page
+                and that night’s page.
+              </p>
             </div>
             <PhotoInput
               id="highlightImage"

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { format } from "date-fns";
+import { redirect } from "next/navigation";
 import { HistoryFilters } from "@/components/history/history-filters";
 import { SessionSummary } from "@/components/history/session-summary";
 import { prisma } from "@/lib/db";
@@ -37,7 +38,7 @@ export default async function HistoryPage({
   const q = params.q?.trim().slice(0, 100) ?? "";
   const from = validDate(params.from);
   const to = validDate(params.to);
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const page = Math.min(1e6, Math.max(1, Math.floor(Number(params.page)) || 1));
   const people = (params.member ?? "")
     .split(",")
     .map((id) => id.trim())
@@ -154,6 +155,13 @@ export default async function HistoryPage({
   }
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageHref = (n: number) => {
+    const qs = historyQuery(new URLSearchParams(params), n);
+    return qs ? `/history?${qs}` : "/history";
+  };
+  // Past the end, perhaps from an old link: show the last page instead.
+  if (total > 0 && page > pageCount) redirect(pageHref(pageCount));
+
   // Group this page's games by the night they were played.
   const nights: { dateKey: string; date: Date; sessions: typeof sessions }[] =
     [];
@@ -163,10 +171,6 @@ export default async function HistoryPage({
     if (last?.dateKey === dateKey) last.sessions.push(session);
     else nights.push({ dateKey, date: session.playedAt, sessions: [session] });
   }
-  const pageHref = (n: number) => {
-    const qs = historyQuery(new URLSearchParams(params), n);
-    return qs ? `/history?${qs}` : "/history";
-  };
 
   const here = historyQuery(new URLSearchParams(params), page);
   const backQuery = here ? `?back=${encodeURIComponent(here)}` : "";

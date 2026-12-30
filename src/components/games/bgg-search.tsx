@@ -152,7 +152,7 @@ export function BggSearch({
                   <span className="block truncate text-xs text-[var(--color-muted)]">
                     {[
                       r.isExpansion ? "Expansion" : null,
-                      r.players ? `${r.players} players` : null,
+                      r.players ? `${r.players} ${r.players === "1" ? "player" : "players"}` : null,
                       r.playtime,
                       r.jogoGameId ? "already in Jogo" : null,
                     ]

@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -64,7 +65,8 @@ function ConfirmDialog({
     (pending.danger ? cancelRef : okRef).current?.focus();
   }, [pending.danger]);
 
-  return (
+  // On the body, so it shows even when what asked is folded away.
+  return createPortal(
     <dialog
       ref={ref}
       aria-labelledby={pending.title ? titleId : messageId}
@@ -103,6 +105,7 @@ function ConfirmDialog({
           </Button>
         </div>
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

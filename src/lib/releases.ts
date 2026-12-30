@@ -10,6 +10,23 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.30.0",
+    date: "2026-12-29",
+    title: "Finishing touches",
+    highlights: [
+      "Standings sit much higher on Home on phones, and the page appears without fading in.",
+      "Highlight photos show in full on a game’s page. Tap one to fill the screen.",
+      "Player pages go straight from the name to the stats. Owners edit with a small button beside the name.",
+      "Leaving with unsaved changes to a member asks first.",
+      "Skill changes link to a plain explanation, so you don’t need to hover.",
+      "Editing a game marks former members and lists them last.",
+      "After fixing an import file, you can pick it again.",
+      "Reporting a card keeps what you typed if the connection drops.",
+      "Choosing a new password shows the rule and has a Show button, and its errors are in plain words.",
+      "Closing the share sheet for your card no longer copies the link.",
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-12-29",
     title: "Easier for everyone",

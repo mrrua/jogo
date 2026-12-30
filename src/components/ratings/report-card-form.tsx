@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { reportPlayerCardAction } from "@/lib/card-report-actions";
 import { CARD_REPORT_REASONS, type CardReportReason } from "@/lib/card-report";
+import { attempt } from "@/lib/attempt";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-message";
 import { Label } from "@/components/ui/label";
@@ -51,7 +52,10 @@ export function ReportCardForm({ username }: { username: string }) {
         }
         setError(null);
         startTransition(async () => {
-          const result = await reportPlayerCardAction({ username, reason, details, website });
+          const result = await attempt(
+            () => reportPlayerCardAction({ username, reason, details, website }),
+            "Couldn’t send your report. Check your connection and try again.",
+          );
           if ("error" in result) setError(result.error);
           else setSent(true);
         });

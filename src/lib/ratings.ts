@@ -15,7 +15,10 @@ export const START_RATING = 1000;
 export const PROVISIONAL_GAMES = 5;
 
 /** One plain sentence for what Skill is, shown wherever a player's Skill is. */
-export const SKILL_EXPLAINER = `Skill rises when you win, and more when you beat stronger players. It’s still settling until ${PROVISIONAL_GAMES} games.`;
+export const SKILL_EXPLAINER =
+  "Skill rises when you win, and more when you beat stronger players.";
+/** Only for people it's true of, or where Skill is explained in general. */
+export const SKILL_SETTLING = `It’s still settling until ${PROVISIONAL_GAMES} rated games.`;
 const K = 32;
 
 export type RatingSessionInput = {

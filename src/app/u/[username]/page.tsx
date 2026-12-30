@@ -10,7 +10,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { ResultChip } from "@/components/players/form-dots";
 import { formatGameRating } from "@/lib/game-rating-math";
 import { getPublicCard } from "@/lib/public-card";
-import { cn } from "@/lib/utils";
+import { cn, count } from "@/lib/utils";
 
 type Props = { params: Promise<{ username: string }> };
 
@@ -19,9 +19,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!card) return { title: "Player card", robots: { index: false } };
   const line = [
     card.skill ? `Skill ${card.skill.value}` : null,
-    `${card.wins} wins`,
+    count(card.wins, "win"),
     card.winPct != null ? `${Math.round(card.winPct * 100)}% win rate` : null,
-    `${card.played} games`,
+    count(card.played, "game"),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -90,7 +90,7 @@ export default async function PublicPlayerCardPage({ params }: Props) {
       {card.form.length > 0 && (
         <div className="space-y-1.5 text-sm">
           <p className="text-[var(--color-muted)]">
-            Last {card.form.length} games{" "}
+            Last {count(card.form.length, "game")}{" "}
             <span className="text-xs">(latest on the right)</span>
           </p>
           <div className="flex flex-wrap items-center gap-1">

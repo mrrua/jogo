@@ -94,6 +94,7 @@ export default async function RatePlayPage({
         token={token}
         gameName={play.gameNameSnapshot}
         initial={initial}
+        alreadySaved={existing}
         initialOverall={overall}
       />
     </PublicCard>

@@ -67,6 +67,13 @@ export default async function GamesPage({
     .filter((m) => !m.retiredAt)
     .sort((a, b) => Number(a.isGuest) - Number(b.isGuest))
     .map((m) => ({ id: m.id, name: m.displayName, color: m.avatarColor }));
+  // The other list, with the same filters.
+  const other = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value && !["show", "all", "deleted"].includes(key)) other.set(key, value);
+  }
+  if (!showAll) other.set("show", "all");
+  const otherList = other.size > 0 ? `/games?${other}` : "/games";
   const categories = [
     ...new Set([...GAME_CATEGORIES, ...games.map((g) => g.category)]),
   ];
@@ -83,7 +90,7 @@ export default async function GamesPage({
             : "Games this group has played."}
         </p>
         <Link
-          href={showAll ? "/games" : "/games?show=all"}
+          href={otherList}
           className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-[var(--color-teal)] px-4 text-sm font-semibold text-[var(--color-teal)]"
         >
           {showAll ? "Show only our games" : "Browse all games"}

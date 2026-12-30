@@ -19,6 +19,7 @@ import {
 } from "@/lib/admin-actions";
 import { getAdminUser } from "@/lib/admin-data";
 import { ArrowLeft } from "@/components/ui/icons";
+import { count } from "@/lib/utils";
 
 export const metadata = { title: "Account" };
 
@@ -296,7 +297,7 @@ export default async function AdminUserPage({ params }: Props) {
                   {deletion.deletedGroups.length > 0 && (
                     <li>
                       Groups only they use are deleted with all their history:{" "}
-                      {deletion.deletedGroups.map((g) => `${g.name} (${g.games} games)`).join(", ")}.
+                      {deletion.deletedGroups.map((g) => `${g.name} (${count(g.games, "game")})`).join(", ")}.
                     </li>
                   )}
                   <li>In other groups, their player stays as an ex-member, so results are kept.</li>

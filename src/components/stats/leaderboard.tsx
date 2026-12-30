@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { competitionRank, rankLabel } from "@/lib/ranking";
-import { formatWinPct } from "@/lib/utils";
+import { count, formatWinPct } from "@/lib/utils";
 import type { GameStreak, MemberStats } from "@/lib/stats";
 
 type Metric = "wins" | "winPct" | "played" | "streak";
@@ -83,10 +83,10 @@ export function Leaderboard({
                   <span
                     className={`text-sm tabular-nums font-bold ${accentClass}`}
                   >
-                    {metric === "wins" && `${row.wins} wins`}
+                    {metric === "wins" && count(row.wins, "win")}
                     {metric === "winPct" &&
                       `${formatWinPct(row.wins, row.played)}`}
-                    {metric === "played" && `${row.played} games`}
+                    {metric === "played" && count(row.played, "game")}
                     {metric === "streak" && `${row.currentStreak} streak`}
                   </span>
                 </Link>

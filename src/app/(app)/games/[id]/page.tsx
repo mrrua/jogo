@@ -23,6 +23,7 @@ import { BggCredit, LinkGameToBgg } from "@/components/games/bgg-search";
 import { UnlinkBggButton } from "@/components/games/manage-game";
 import { formatGameRating, getGameRatingsByMember } from "@/lib/game-ratings";
 import { ArrowLeft, ArrowOut, Plus } from "@/components/ui/icons";
+import { count } from "@/lib/utils";
 
 export async function generateMetadata({
   params,
@@ -67,7 +68,7 @@ export default async function GameDetailPage({
   const facts = [
     game.category,
     game.minPlayers || game.maxPlayers
-      ? `${range(game.minPlayers, game.maxPlayers)} players`
+      ? `${range(game.minPlayers, game.maxPlayers)} ${(game.maxPlayers || game.minPlayers) === 1 ? "player" : "players"}`
       : null,
     game.minPlaytime || game.maxPlaytime
       ? `${range(game.minPlaytime, game.maxPlaytime)} min`
@@ -302,7 +303,7 @@ export default async function GameDetailPage({
                         {format(session.playedAt, "MMM d, yyyy")}
                       </p>
                       <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
-                        {session.players.length} players
+                        {count(session.players.length, "player")}
                         {result && (
                           <ResultFaces
                             mode={session.outcomeMode}

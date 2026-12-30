@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormError } from "@/components/ui/form-message";
+import { HighlightPhoto } from "@/components/history/highlight-photo";
 import { PhotoInput } from "@/components/play/photo-input";
 import { Plus } from "@/components/ui/icons";
 
@@ -70,14 +71,9 @@ export function SessionHighlight({
             </p>
           )}
           {imageKey && (
-            <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-[var(--color-border)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`/api/media/${imageKey.split("/").map(encodeURIComponent).join("/")}`}
-                alt="Game night highlight"
-                className="h-full w-full object-cover"
-              />
-            </div>
+            <HighlightPhoto
+              src={`/api/media/${imageKey.split("/").map(encodeURIComponent).join("/")}`}
+            />
           )}
         </div>
       ) : (

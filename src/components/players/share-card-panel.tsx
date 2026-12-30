@@ -36,6 +36,7 @@ export function ShareCardPanel({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [pending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
@@ -101,6 +102,26 @@ export function ShareCardPanel({
       setSaved(stored);
       setMessage(next.enabled ? "Your card is public." : "Your card is private.");
     });
+  }
+
+  async function shareLink() {
+    setShareError(null);
+    if (navigator.share) {
+      try {
+        await navigator.share({ url, title: "My Jogo card" });
+        return;
+      } catch (e) {
+        // Closing the share sheet isn't asking for a copy.
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setShareError("Couldn’t copy the link. Select it above to copy it yourself.");
+    }
   }
 
   async function makePrivate() {
@@ -249,19 +270,7 @@ export function ShareCardPanel({
           <div className="flex flex-wrap gap-x-4 font-semibold text-[var(--color-teal)] *:inline-flex *:min-h-11 *:items-center">
             <button
               type="button"
-              onClick={async () => {
-                if (navigator.share) {
-                  try {
-                    await navigator.share({ url, title: "My Jogo card" });
-                    return;
-                  } catch {
-                    // Cancelled or unsupported: fall back to copying.
-                  }
-                }
-                await navigator.clipboard.writeText(url);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
+              onClick={shareLink}
             >
               {copied ? "Copied!" : "Share link"}
             </button>
@@ -275,6 +284,7 @@ export function ShareCardPanel({
               {showQr ? "Hide QR code" : "QR code"}
             </button>
           </div>
+          <FormError>{shareError}</FormError>
           {showQr && (
             <div className="flex flex-col items-center gap-2 pt-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}

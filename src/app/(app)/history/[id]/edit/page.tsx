@@ -76,11 +76,15 @@ export default async function EditSessionPage({
           maxPlayers: g.maxPlayers,
           isCooperative: g.isCooperative,
         }))}
-        members={members.map((m) => ({
+        // Former members last, so the people still playing come first.
+        members={[...members]
+          .sort((a, b) => Number(Boolean(a.retiredAt)) - Number(Boolean(b.retiredAt)))
+          .map((m) => ({
           id: m.id,
           displayName: m.displayName,
           avatarColor: m.avatarColor,
           isGuest: m.isGuest,
+          former: m.retiredAt != null,
         }))}
         initial={{
           id: gameSession.id,

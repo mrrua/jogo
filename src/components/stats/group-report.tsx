@@ -20,7 +20,7 @@ import type {
   RatedMember,
   ReportStats,
 } from "@/lib/stats";
-import { formatWinPct } from "@/lib/utils";
+import { count, formatWinPct } from "@/lib/utils";
 
 const dateParam = (date: Date | null) => (date ? format(date, "yyyy-MM-dd") : "");
 
@@ -182,7 +182,7 @@ export function GroupReport({
             <span className="font-bold text-[var(--color-teal)]">
               {report.topRivalry.aWins}–{report.topRivalry.bWins}
             </span>{" "}
-            across {report.topRivalry.meetings} games against each other
+            across {count(report.topRivalry.meetings, "game")} against each other
           </p>
         </section>
       )}

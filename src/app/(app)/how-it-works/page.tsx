@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { SKILL_EXPLAINER } from "@/lib/ratings";
+import { SKILL_EXPLAINER, SKILL_SETTLING } from "@/lib/ratings";
 import { ArrowRight } from "@/components/ui/icons";
 
 export const metadata = { title: "How Jogo works" };
 
-const SECTIONS: { title: string; body: string[] }[] = [
+const SECTIONS: { id?: string; title: string; body: string[] }[] = [
   {
     title: "Groups",
     body: [
@@ -21,9 +21,11 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    id: "skill",
     title: "Skill and champions",
     body: [
-      SKILL_EXPLAINER,
+      `${SKILL_EXPLAINER} ${SKILL_SETTLING}`,
+      "The + or − beside a result is how much that game moved a player’s Skill. In Reports, it’s the change from their last game.",
       "Each game has a champion: the player with the highest Skill in that game, after at least 3 games. Ties share the title.",
     ],
   },
@@ -72,7 +74,8 @@ export default function HowItWorksPage() {
       {SECTIONS.map((section) => (
         <section
           key={section.title}
-          className="neon-panel rounded-3xl p-5 sm:p-6 space-y-3"
+          id={section.id}
+          className="scroll-mt-20 neon-panel rounded-3xl p-5 sm:p-6 space-y-3"
         >
           <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-teal)]">
             {section.title}
