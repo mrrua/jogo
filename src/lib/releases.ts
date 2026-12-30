@@ -10,6 +10,19 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.31.0",
+    date: "2026-12-30",
+    title: "Your year in games",
+    highlights: [
+      "See your group’s year on one page: games, nights, most wins, the game you played most and the top rivalry.",
+      "Your own year is there too, with your best night, favorite game, biggest rival, Skill change and achievements.",
+      "The year’s highlight photos and notes are together in one place.",
+      "Share the group’s year, or your own, as a picture. You see it before you send it.",
+      "Share any game night as a picture from its page.",
+      "Find it on Home from mid-December through January, and in Reports all year. Past years are there too.",
+    ],
+  },
+  {
     version: "0.30.0",
     date: "2026-12-29",
     title: "Finishing touches",

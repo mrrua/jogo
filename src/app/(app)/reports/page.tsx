@@ -19,6 +19,7 @@ import {
 } from "@/lib/stats";
 import { cn, formatWinPct, parseDateParam } from "@/lib/utils";
 import { prisma } from "@/lib/db";
+import { ArrowRight } from "@/components/ui/icons";
 import { AchievementList } from "@/components/stats/achievement-list";
 
 export const metadata = { title: "Reports" };
@@ -131,6 +132,12 @@ export default async function ReportsPage({
         <p className="mt-2 text-[var(--color-muted)]">
           Your personal stats, the group’s deeper cut, and the all-time record book.
         </p>
+        <Link
+          href="/reports/year"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
+        >
+          Your year in games<ArrowRight />
+        </Link>
       </header>
 
       <nav aria-label="Report sections" className="flex gap-2 border-b border-[var(--color-border)] pb-px">
