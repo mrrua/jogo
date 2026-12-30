@@ -43,7 +43,7 @@ export function GameCard({
   const facts = [
     game.category,
     game.minPlayers || game.maxPlayers
-      ? `${range(game.minPlayers, game.maxPlayers)} players`
+      ? `${range(game.minPlayers, game.maxPlayers)} ${(game.maxPlayers || game.minPlayers) === 1 ? "player" : "players"}`
       : null,
     game.minPlaytime || game.maxPlaytime
       ? `${range(game.minPlaytime, game.maxPlaytime)} min`

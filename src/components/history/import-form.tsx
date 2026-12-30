@@ -8,7 +8,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { importSessionsAction, undoImportAction, type ImportSummary } from "@/lib/import-actions";
 import { FormError } from "@/components/ui/form-message";
 import { ArrowRight } from "@/components/ui/icons";
-import { cn } from "@/lib/utils";
+import { cn, count } from "@/lib/utils";
 
 /** Times are stored as the wall-clock time in the file, so show them that way. */
 const showTime = (iso: string) =>
@@ -20,8 +20,6 @@ const showTime = (iso: string) =>
     hour: "numeric",
     minute: "2-digit",
   });
-
-const games = (n: number) => `${n} game${n === 1 ? "" : "s"}`;
 
 export function ImportForm() {
   const [csv, setCsv] = useState<string | null>(null);
@@ -76,10 +74,10 @@ export function ImportForm() {
   }
 
   async function onFile(file: File | undefined) {
+    if (!file) return;
     setSummary(null);
     setDone(null);
     setNotice(null);
-    if (!file) return;
     const text = await file.text();
     setCsv(text);
     setFileName(file.name);
@@ -92,9 +90,9 @@ export function ImportForm() {
     : error
       ? null
       : done
-        ? `Imported ${games(done.imported)}.`
+        ? `Imported ${count(done.imported, "game")}.`
         : summary
-          ? `${games(summary.ready)} ready to import.` +
+          ? `${count(summary.ready, "game")} ready to import.` +
             (summary.errors.length > 0
               ? ` ${summary.errors.length} row${summary.errors.length === 1 ? "" : "s"} can’t be imported.`
               : "")
@@ -151,6 +149,10 @@ export function ImportForm() {
               type="file"
               accept=".csv,text/csv"
               className="sr-only"
+              // Forget the last pick, so a fixed file with the same name counts.
+              onClick={(e) => {
+                e.currentTarget.value = "";
+              }}
               onChange={(e) => onFile(e.target.files?.[0])}
             />
           </label>

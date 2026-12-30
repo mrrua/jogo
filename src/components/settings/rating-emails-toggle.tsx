@@ -37,8 +37,8 @@ export function RatingEmailsToggle({ initialEnabled }: { initialEnabled: boolean
         <span>
           <span className="font-medium">Email me to rate games I played</span>
           <span className="block text-sm text-[var(--color-muted)]">
-            When someone else records a game you were in, get a one-tap 1–10
-            rating email. Applies to all your groups.
+            When someone else records a game you were in, get an email
+            asking for a quick 1–10 rating. Applies to all your groups.
           </span>
         </span>
       </label>

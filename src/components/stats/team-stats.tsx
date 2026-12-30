@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { SkillHelpLink } from "@/components/stats/skill-help-link";
 import { Avatar } from "@/components/ui/avatar";
 import { competitionRank, rankLabel } from "@/lib/ranking";
 import {
-  PROVISIONAL_GAMES,
   formatRatingDelta,
   type TeamAndCoopStats,
   type TeamLineupStat,
@@ -30,6 +30,9 @@ export function RatingLeaderboard({
           Skill
         </h2>
         <p className="text-sm text-[var(--color-muted)] mt-0.5">{subtitle}</p>
+        <p className="text-sm text-[var(--color-muted)]">
+          + and − show the change from their last game. <SkillHelpLink />
+        </p>
       </div>
       {shown.length === 0 ? (
         <p className="text-sm text-[var(--color-muted)]">
@@ -62,7 +65,6 @@ export function RatingLeaderboard({
                     {row.provisional && (
                       <span
                         className="block text-xs font-normal text-[var(--color-muted)]"
-                        title={`Fewer than ${PROVISIONAL_GAMES} rated games`}
                       >
                         still settling
                       </span>
@@ -77,7 +79,6 @@ export function RatingLeaderboard({
                           ? "text-[var(--color-teal)]"
                           : "text-[var(--color-muted)]",
                       )}
-                      title="Change from their last game"
                     >
                       {formatRatingDelta(row.lastDelta)}
                     </span>

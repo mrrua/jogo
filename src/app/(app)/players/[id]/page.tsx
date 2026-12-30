@@ -7,6 +7,7 @@ import { EditMemberForm } from "@/components/members/edit-member-form";
 import { Avatar } from "@/components/ui/avatar";
 import { FormDots } from "@/components/players/form-dots";
 import { HeadToHeadList } from "@/components/players/head-to-head-list";
+import { PlayerHeader } from "@/components/players/player-header";
 import { ShareCardPanel } from "@/components/players/share-card-panel";
 import { cookies } from "next/headers";
 import { getMemberAchievements } from "@/lib/achievements";
@@ -15,7 +16,8 @@ import { requireGroupAccess, titleScope } from "@/lib/session";
 import { getHeadToHead, getPlayerStats } from "@/lib/stats";
 import { formatGameRating, getMemberFavouriteGames } from "@/lib/game-ratings";
 import { SkillChart } from "@/components/stats/skill-chart";
-import { SKILL_EXPLAINER, formatRatingDelta } from "@/lib/ratings";
+import { SkillHelpLink } from "@/components/stats/skill-help-link";
+import { SKILL_EXPLAINER, SKILL_SETTLING, formatRatingDelta } from "@/lib/ratings";
 import { cn, formatWinPct } from "@/lib/utils";
 import { ArrowLeft } from "@/components/ui/icons";
 import { AchievementList } from "@/components/stats/achievement-list";
@@ -78,6 +80,11 @@ export default async function PlayerPage({
         ]
       : h2hRows;
   const rival = h2hRows[0] ?? null;
+  const status = [
+    stats.currentStreak >= 2 ? `${stats.currentStreak}-game winning streak` : null,
+    retired ? "retired" : null,
+    stats.member.isGuest ? "guest" : null,
+  ].filter((part) => part != null);
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -88,82 +95,66 @@ export default async function PlayerPage({
         >
           <ArrowLeft />Members
         </Link>
-        <div className="mt-4 flex items-center gap-4">
-          <Avatar
-            name={stats.member.displayName}
-            color={stats.member.avatarColor}
-            size="lg"
-          />
-          <div>
-            <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
-              {stats.member.displayName}
-            </h1>
-            <p className="text-[var(--color-muted)]">
-              {stats.wins} {stats.wins === 1 ? "win" : "wins"} · {formatWinPct(stats.wins, stats.played)} ·{" "}
-              {stats.played} {stats.played === 1 ? "game" : "games"}
-              {stats.currentStreak >= 2
-                ? ` · ${stats.currentStreak}-game streak`
-                : ""}
-              {retired ? " · retired" : ""}
-              {stats.member.isGuest ? " · guest" : ""}
-            </p>
-            {stats.form.length > 0 && (
-              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--color-muted)]">
-                <span className="inline-flex flex-wrap items-center gap-2">
-                  <span>
-                    Last {stats.form.length}{" "}
-                    <span className="text-xs">(latest on the right)</span>
-                  </span>
-                  <FormDots results={stats.form} />
+        <PlayerHeader
+          avatar={
+            <Avatar
+              name={stats.member.displayName}
+              color={stats.member.avatarColor}
+              size="lg"
+            />
+          }
+          name={stats.member.displayName}
+          editForm={
+            isOwner ? (
+              <EditMemberForm
+                member={{
+                  id: stats.member.id,
+                  displayName: stats.member.displayName,
+                  email: stats.member.email,
+                  avatarColor: stats.member.avatarColor,
+                  role: stats.member.role,
+                  userId: stats.member.userId,
+                  retiredAt: stats.member.retiredAt,
+                  isGuest: stats.member.isGuest,
+                }}
+                gamesPlayed={stats.played}
+                canEditEmail={!isPrimaryMember && stats.member.role !== "owner"}
+                isPrimaryMember={isPrimaryMember}
+                others={others}
+              />
+            ) : undefined
+          }
+        >
+          {status.length > 0 && (
+            <p className="text-[var(--color-muted)]">{status.join(" · ")}</p>
+          )}
+          {stats.form.length > 0 && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--color-muted)]">
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span>
+                  Last {stats.form.length}{" "}
+                  <span className="text-xs">(latest on the right)</span>
                 </span>
-                {rival && (
-                  <span>
-                    Top rival:{" "}
-                    <Link
-                      href={`/players/${rival.memberId}`}
-                      className="inline-flex min-h-11 items-center font-semibold text-[var(--color-ink)] hover:text-[var(--color-teal)]"
-                    >
-                      {rival.displayName}
-                    </Link>{" "}
-                    <span className="tabular-nums">
-                      {rival.yourWins}–{rival.theirWins}
-                    </span>
+                <FormDots results={stats.form} />
+              </span>
+              {rival && (
+                <span>
+                  Top rival:{" "}
+                  <Link
+                    href={`/players/${rival.memberId}`}
+                    className="inline-flex min-h-11 items-center font-semibold text-[var(--color-ink)] hover:text-[var(--color-teal)]"
+                  >
+                    {rival.displayName}
+                  </Link>{" "}
+                  <span className="tabular-nums">
+                    {rival.yourWins}–{rival.theirWins}
                   </span>
-                )}
-              </p>
-            )}
-          </div>
-        </div>
+                </span>
+              )}
+            </p>
+          )}
+        </PlayerHeader>
       </div>
-
-      {isOwner && (
-        <details className="group rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-[family-name:var(--font-display)] text-2xl [&::-webkit-details-marker]:hidden">
-            Edit member
-            <span className="rounded-xl border border-[var(--color-teal)]/50 px-4 py-2 font-sans text-sm font-semibold text-[var(--color-teal)] group-open:hidden">
-              Edit
-            </span>
-          </summary>
-          <div className="mt-4">
-          <EditMemberForm
-            member={{
-              id: stats.member.id,
-              displayName: stats.member.displayName,
-              email: stats.member.email,
-              avatarColor: stats.member.avatarColor,
-              role: stats.member.role,
-              userId: stats.member.userId,
-              retiredAt: stats.member.retiredAt,
-              isGuest: stats.member.isGuest,
-            }}
-            gamesPlayed={stats.played}
-            canEditEmail={!isPrimaryMember && stats.member.role !== "owner"}
-            isPrimaryMember={isPrimaryMember}
-            others={others}
-          />
-          </div>
-        </details>
-      )}
 
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-[var(--color-teal)]/40 bg-[var(--color-panel)] p-4">
@@ -201,6 +192,8 @@ export default async function PlayerPage({
             <div>
               <p className="text-sm text-[var(--color-muted)] mb-3">
                 {SKILL_EXPLAINER}
+                {stats.rating?.provisional ? ` ${SKILL_SETTLING}` : ""}{" "}
+                <SkillHelpLink />
               </p>
               <SkillChart
                 name={stats.member.displayName}

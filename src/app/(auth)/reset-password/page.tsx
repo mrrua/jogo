@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { friendlyAuthError } from "@/lib/auth-errors";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PasswordField } from "@/components/ui/password-field";
 import { FormError } from "@/components/ui/form-message";
 import { Logo } from "@/components/logo";
 
@@ -34,7 +34,7 @@ function ResetPasswordForm() {
         setError(
           result.error.code === "INVALID_TOKEN"
             ? "This link has expired or was already used. Send yourself a new one below."
-            : (result.error.message ?? "Couldn’t update your password."),
+            : friendlyAuthError("reset", result.error),
         );
         return;
       }
@@ -68,30 +68,28 @@ function ResetPasswordForm() {
 
   return (
     <form onSubmit={onSubmit} className="neon-panel rounded-3xl p-6 space-y-4">
-      <div>
-        <Label htmlFor="password">New password</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          required
-          minLength={8}
-          autoComplete="new-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </div>
-      <FormError>
-        {error}
-        {error?.includes("new one") && (
-          <>
-            {" "}
-            <Link href="/forgot-password" className="font-semibold underline">
-              Send a new link
-            </Link>
-          </>
-        )}
-      </FormError>
+      <PasswordField
+        id="password"
+        name="password"
+        label="New password"
+        required
+        isNew
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      {error && (
+        <FormError>
+          {error}
+          {error.includes("new one") && (
+            <>
+              {" "}
+              <Link href="/forgot-password" className="font-semibold underline">
+                Send a new link
+              </Link>
+            </>
+          )}
+        </FormError>
+      )}
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Saving…" : "Update password"}
       </Button>

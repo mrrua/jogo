@@ -133,7 +133,7 @@ export default async function NightPage({
                   </p>
                 ) : null}
                 {session.highlightImageKey ? (
-                  <div className="mt-3 relative w-full aspect-[21/9] rounded-2xl overflow-hidden border border-[var(--color-border)]">
+                  <div className="mt-3 relative w-full aspect-video rounded-2xl overflow-hidden border border-[var(--color-border)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={`/api/media/${session.highlightImageKey

@@ -19,7 +19,10 @@ import { ThemePicker } from "@/components/theme-picker";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
-import { ArrowRight, Plus } from "@/components/ui/icons";
+import { ArrowRight, ChevronDown, Plus } from "@/components/ui/icons";
+
+const groupOptionClass =
+  "inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] [&::-webkit-details-marker]:hidden";
 
 export const metadata = { title: "Settings" };
 
@@ -176,9 +179,10 @@ export default async function SettingsPage() {
                   </div>
                 </div>
                 {owns && (
-                  <details className="mt-2">
-                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+                  <details className="group mt-2">
+                    <summary className={groupOptionClass}>
                       Rename group
+                      <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
                     </summary>
                     <RenameGroupForm
                       groupId={g.groupId}
@@ -187,9 +191,10 @@ export default async function SettingsPage() {
                   </details>
                 )}
                 {active && primary && (
-                  <details className="mt-2">
-                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+                  <details className="group mt-2">
+                    <summary className={groupOptionClass}>
                       Transfer ownership
+                      <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
                     </summary>
                     <div className="mt-3">
                       <TransferOwnershipForm coOwners={coOwners} />
@@ -197,9 +202,10 @@ export default async function SettingsPage() {
                   </details>
                 )}
                 {active && primary && (
-                  <details className="mt-2">
-                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+                  <details className="group mt-2">
+                    <summary className={groupOptionClass}>
                       Delete group
+                      <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
                     </summary>
                     <div className="mt-3">
                       <DeleteGroupForm

@@ -85,11 +85,6 @@ export function AddMemberForm({
           id={`${idPrefix}-email`}
           name="email"
           type="email"
-          placeholder={
-            isGuest
-              ? "If they have an account, we link it; otherwise we invite"
-              : "When they sign up, they’ll join this group"
-          }
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />

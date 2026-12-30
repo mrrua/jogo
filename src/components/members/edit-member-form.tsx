@@ -17,6 +17,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormError, FormSuccess } from "@/components/ui/form-message";
+import { useUnsavedChanges } from "@/components/ui/use-unsaved-changes";
 
 type Props = {
   member: {
@@ -55,6 +56,16 @@ export function EditMemberForm({
   const [email, setEmail] = useState(member.email ?? "");
   const [color, setColor] = useState(member.avatarColor);
   const [isGuest, setIsGuest] = useState(member.isGuest);
+  const typed = JSON.stringify([name.trim(), email.trim(), color, isGuest]);
+  const [saved, setSaved] = useState(typed);
+  const allowLeaving = useUnsavedChanges(typed !== saved, () =>
+    confirm(`Your changes to ${member.displayName} will be lost.`, {
+      title: "Leave without saving?",
+      confirmLabel: "Leave",
+      cancelLabel: "Keep editing",
+      danger: true,
+    }),
+  );
   const retired = Boolean(member.retiredAt);
   const isCoOwner = member.role === "owner" && !isPrimaryMember;
   const isRegularMember = member.role !== "owner";
@@ -91,7 +102,7 @@ export function EditMemberForm({
     formData.set("email", email);
     formData.set("avatarColor", color);
     formData.set("isGuest", canBeGuest && isGuest ? "1" : "0");
-    await run(() => updateMemberAction(formData), "Saved.");
+    if (await run(() => updateMemberAction(formData), "Saved.")) setSaved(typed);
   }
 
   async function onRetire() {
@@ -114,6 +125,7 @@ export function EditMemberForm({
       return;
     }
     if (!(await run(() => deleteMemberAction(member.id)))) return;
+    allowLeaving();
     router.push("/members");
     router.refresh();
   }
@@ -134,6 +146,7 @@ export function EditMemberForm({
       return;
     }
     if (!(await run(() => mergeMemberAction(member.id, target.id)))) return;
+    allowLeaving();
     router.push(`/players/${target.id}`);
     router.refresh();
   }

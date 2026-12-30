@@ -23,16 +23,21 @@ export function RateByLinkForm({
   token,
   gameName,
   initial,
+  alreadySaved,
   initialOverall,
 }: {
   sessionId: string;
   memberId: string;
   token: string;
   gameName: string;
+  /** Picked to start with: the number tapped in the email, or the last rating. */
   initial: number | null;
+  /** The rating Jogo already has, if any. */
+  alreadySaved: number | null;
   initialOverall: { average: number; count: number } | null;
 }) {
   const [value, setValue] = useState<number | null>(initial);
+  const [stored, setStored] = useState(alreadySaved);
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -45,7 +50,10 @@ export function RateByLinkForm({
         ratePlayWithTokenAction(sessionId, memberId, token, value),
       );
       if ("error" in result) setError(result.error);
-      else setSaved(overallLine(gameName, result.overall));
+      else {
+        setStored(value);
+        setSaved(overallLine(gameName, result.overall));
+      }
     });
   }
 
@@ -85,6 +93,11 @@ export function RateByLinkForm({
           {overallLine(gameName, initialOverall)}
         </p>
       )}
+      <p role="status" className="font-semibold empty:sr-only">
+        {value != null && value !== stored && !pending
+          ? `${value}/10 isn’t saved yet. Tap Save to keep it.`
+          : null}
+      </p>
       <Button
         type="button"
         size="lg"

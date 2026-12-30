@@ -13,6 +13,8 @@ export function useUnsavedChanges(dirty: boolean, ask: () => Promise<boolean>) {
   const latestAsk = useRef(ask);
   const released = useRef(false);
   const asking = useRef(false);
+  /** True while the spare history entry below is there to go back from. */
+  const spare = useRef(false);
 
   useEffect(() => {
     latestAsk.current = ask;
@@ -56,12 +58,18 @@ export function useUnsavedChanges(dirty: boolean, ask: () => Promise<boolean>) {
 
     // A spare entry for this same page, so the first Back stays here to ask.
     const here = window.location.href;
-    window.history.pushState(null, "", here);
+    const addSpare = () => {
+      window.history.pushState(null, "", here);
+      spare.current = true;
+    };
+    if (!spare.current) addSpare();
     function onPopState() {
+      if (window.location.href !== here) return; // a jump within the page
+      spare.current = false;
       if (released.current) return;
       void confirmLeave().then((ok) => {
         if (ok) router.back();
-        else window.history.pushState(null, "", here);
+        else addSpare();
       });
     }
 
@@ -74,6 +82,19 @@ export function useUnsavedChanges(dirty: boolean, ask: () => Promise<boolean>) {
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("popstate", onPopState);
     };
+  }, [dirty, router]);
+
+  // Saved without leaving: Back shouldn't take two presses for the spare entry.
+  useEffect(() => {
+    if (dirty) return;
+    const here = window.location.href;
+    function onPopState() {
+      if (!spare.current || window.location.href !== here) return;
+      spare.current = false;
+      router.back();
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, [dirty, router]);
 
   return () => {

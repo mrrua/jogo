@@ -37,8 +37,8 @@ export default async function DashboardPage() {
   const topWins = stats.leaderboards.mostWins.slice(0, 5);
 
   return (
-    <div className="space-y-10">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between animate-float-in">
+    <div className="space-y-8 md:space-y-10">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-[var(--color-cyan)] mb-2">
             {group.name} · Game Night
@@ -69,7 +69,7 @@ export default async function DashboardPage() {
       </header>
 
       {stats.totalGames === 0 && (
-        <section className="neon-panel neon-panel-hot rounded-3xl p-5 sm:p-6 animate-float-in">
+        <section className="neon-panel neon-panel-hot rounded-3xl p-5 sm:p-6">
           <h2 className="font-[family-name:var(--font-display)] text-2xl">
             Start your rivalry in 3 steps
           </h2>
@@ -121,7 +121,7 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      <section className="rounded-3xl neon-panel neon-panel-hot p-5 animate-float-in [animation-delay:80ms]">
+      <section className="rounded-3xl neon-panel neon-panel-hot p-5">
           <p className="text-sm font-bold uppercase tracking-wide text-[var(--color-amber)]">
             Hot streak
           </p>
@@ -151,7 +151,8 @@ export default async function DashboardPage() {
       <section>
         <div className="mb-2 flex items-center justify-between gap-3">
           <h2 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
-            Last nights
+            <span className="md:hidden">Latest night</span>
+            <span className="max-md:hidden">Last nights</span>
           </h2>
           <Link
             href="/history"
@@ -166,8 +167,9 @@ export default async function DashboardPage() {
           </p>
         ) : (
           <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-            {stats.recentNights.map((night) => (
-              <li key={night.dateKey}>
+            {stats.recentNights.map((night, i) => (
+              // Phones show the latest only, so the standings aren’t far down.
+              <li key={night.dateKey} className={i > 0 ? "max-md:hidden" : undefined}>
                 <NightPanel night={night} />
               </li>
             ))}

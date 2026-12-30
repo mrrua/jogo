@@ -268,7 +268,7 @@ export function computeRecordBook(
     records.push({
       id: "biggest_margin",
       title: "Biggest winning margin",
-      value: `${fmtNumber(margin.value)} points`,
+      value: `${fmtNumber(margin.value)} ${margin.value === 1 ? "point" : "points"}`,
       holderIds: margin.holderIds,
       detail: `${s.gameNameSnapshot} · ${fmtDate(s.playedAt)}`,
       href: `/history/${s.id}`,

@@ -120,7 +120,7 @@ export default async function LandingPage() {
         </div>
 
         <p className="text-sm text-[var(--color-muted)] animate-float-in [animation-delay:220ms]">
-          Group, friends, or work crew — one group scoreboard each.{" "}
+          Family, friends or work crew: each group gets its own scoreboard.{" "}
           <Link href="/releases" className="text-[var(--color-teal)] font-medium">
             See what’s new<ArrowRight />
           </Link>
