@@ -15,6 +15,8 @@ import {
 } from "@/lib/stats";
 import { ResultFaces } from "@/components/ui/winner-faces";
 import { teamLabel } from "@/lib/outcome";
+import { MIN_RECAP_GAMES, recapSeasonYear } from "@/lib/year-recap";
+import { countGamesInYear } from "@/lib/year-recap-data";
 import { ArrowRight } from "@/components/ui/icons";
 import { AchievementList } from "@/components/stats/achievement-list";
 
@@ -29,9 +31,11 @@ export default async function DashboardPage() {
   const includeGuests = parseIncludeGuests(
     (await cookies()).get(INCLUDE_GUESTS_COOKIE)?.value,
   );
-  const [stats, achievements] = await Promise.all([
+  const recapYear = recapSeasonYear(new Date());
+  const [stats, achievements, recapGames] = await Promise.all([
     getGroupDashboardStats(group.id, { includeGuests }),
     getRecentGroupAchievements(group.id, 6),
+    recapYear ? countGamesInYear(group.id, recapYear) : 0,
   ]);
   const hot = stats.hotStreak;
   const topWins = stats.leaderboards.mostWins.slice(0, 5);
@@ -119,6 +123,19 @@ export default async function DashboardPage() {
             ))}
           </ol>
         </section>
+      )}
+
+      {/* Only around New Year, and only when there's something to look back on. */}
+      {recapGames >= MIN_RECAP_GAMES && (
+        <Link
+          href={`/reports/year/${recapYear}`}
+          className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[var(--color-cyan)]/50 bg-[var(--color-panel)] px-4 py-2 font-semibold hover:border-[var(--color-cyan)]"
+        >
+          Your {recapYear} in games
+          <span className="shrink-0 text-sm text-[var(--color-cyan)]">
+            Look back<ArrowRight />
+          </span>
+        </Link>
       )}
 
       <section className="rounded-3xl neon-panel neon-panel-hot p-5">

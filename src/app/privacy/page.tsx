@@ -71,6 +71,11 @@ export default function PrivacyPage() {
             share it. Search engines are asked to skip it, and you can turn it off any time.
           </li>
           <li>
+            <strong>People you send a picture to</strong> see what&apos;s on it. Anyone in your
+            group can make a picture of a game night or a year, with players&apos; names and
+            results.
+          </li>
+          <li>
             <strong>Everyone on Jogo</strong> shares one list of games, so a game you add can show
             up for other groups.
           </li>

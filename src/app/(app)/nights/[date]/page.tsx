@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SessionSummary } from "@/components/history/session-summary";
 import { notFound } from "next/navigation";
 import { format, parseISO } from "date-fns";
+import { SharePicture } from "@/components/recap/share-picture";
 import { BackLink } from "@/components/back-link";
 import { requireGroupAccess } from "@/lib/session";
 import { getNightDetail } from "@/lib/stats";
@@ -64,12 +65,20 @@ export default async function NightPage({
             : `${night.sessions.length} game${night.sessions.length === 1 ? "" : "s"}, ${summary.playerCount} player${summary.playerCount === 1 ? "" : "s"}.`}
         </p>
         {night.sessions.length > 0 && (
-          <Link
-            href={`/play?date=${date}`}
-            className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-[var(--color-teal)] px-4 text-sm font-semibold text-[var(--color-teal)]"
-          >
-            Record another game
-          </Link>
+          <div className="mt-4 flex flex-wrap items-start gap-3">
+            <Link
+              href={`/play?date=${date}`}
+              className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-teal)] px-4 text-sm font-semibold text-[var(--color-teal)]"
+            >
+              Record another game
+            </Link>
+            <SharePicture
+              src={`/nights/${date}/picture`}
+              filename={`jogo-${date}.png`}
+              label="Share this night"
+              alt={`Results from ${label}, as listed on this page`}
+            />
+          </div>
         )}
       </header>
 
