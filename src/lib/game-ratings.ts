@@ -12,9 +12,6 @@ import {
 
 export { averageRating, formatGameRating, isValidRating } from "@/lib/game-rating-math";
 
-/** Delay after recording before rating emails go out (covers the undo toast). */
-export const RATING_EMAIL_DELAY_MS = 20_000;
-
 function secret() {
   const value = process.env.BETTER_AUTH_SECRET;
   if (!value) throw new Error("BETTER_AUTH_SECRET is not set.");
@@ -255,12 +252,40 @@ export async function syncRatingsAfterSessionEdit(sessionId: string) {
   ]);
 }
 
+/** Anything this late missed its moment, such as after a long outage. */
+const TOO_LATE_MS = 24 * 60 * 60 * 1000;
+
+/** Send the rating emails whose wait, set when the game was recorded, is over. */
+export async function sendDueRatingEmails(now = new Date()) {
+  // The links in these emails must lead to the real site.
+  if (!isEmailConfigured() || !appBaseUrl().startsWith("https://")) return;
+  const due = await prisma.gameSession.findMany({
+    where: { ratingEmailsAt: { lte: now } },
+    select: { id: true, ratingEmailsAt: true },
+    orderBy: { ratingEmailsAt: "asc" },
+    take: 50,
+  });
+  for (const play of due) {
+    // Cleared first, so no one is ever emailed twice about the same game.
+    const { count } = await prisma.gameSession.updateMany({
+      where: { id: play.id, ratingEmailsAt: { not: null } },
+      data: { ratingEmailsAt: null },
+    });
+    if (count === 0 || now.getTime() - play.ratingEmailsAt!.getTime() > TOO_LATE_MS) continue;
+    try {
+      await sendRatingEmailsForSession(play.id);
+    } catch (error) {
+      console.error("[rating-email]", error);
+    }
+  }
+}
+
 /**
  * Email every other player in a play asking them to rate the game.
  * Skips the recorder, guests, retired players, anyone opted out, and anyone
  * with no email. Does nothing if the play was undone in the meantime.
  */
-export async function sendRatingEmailsForSession(sessionId: string) {
+async function sendRatingEmailsForSession(sessionId: string) {
   if (!isEmailConfigured()) return;
   const play = await prisma.gameSession.findUnique({
     where: { id: sessionId },

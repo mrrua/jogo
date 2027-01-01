@@ -10,6 +10,19 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.33.0",
+    date: "2027-01-01",
+    title: "Quicker game nights",
+    highlights: [
+      "Recording fits on one phone screen: pick the game, tap who won, save. Tap Change to leave someone out.",
+      "A new group can record its first game straight away. Type who’s playing, and add them as members afterwards.",
+      "Friends at the table can scan a code to join. It’s on Members, and offered after you record a game.",
+      "Owners can remove someone’s access in one step. Their results stay.",
+      "Achievements always match your history. Undo, delete or correct a game and its achievements follow, so a few earned by mistake may disappear.",
+      "Rating emails wait 15 minutes, so nobody is asked about a game that was undone.",
+    ],
+  },
+  {
     version: "0.32.0",
     date: "2027-01-01",
     title: "Safer groups",

@@ -53,7 +53,7 @@ import {
 } from "@/components/play/finish-order";
 import { PhotoInput } from "@/components/play/photo-input";
 import { FormError } from "@/components/ui/form-message";
-import { Minus, Plus, PlusMinus } from "@/components/ui/icons";
+import { Crown, Minus, Plus, PlusMinus } from "@/components/ui/icons";
 
 type GameOption = {
   id: string;
@@ -183,7 +183,7 @@ function SettledRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-panel)] pl-4">
-      <p className="min-w-0 py-2.5 text-sm">
+      <p className="my-2.5 line-clamp-2 min-w-0 text-sm">
         <span className="text-[var(--color-muted)]">{label}: </span>
         <span className="font-semibold">{value}</span>
       </p>
@@ -385,6 +385,8 @@ function GameForm({
   const [playedNow, setPlayedNow] = useState(!draft && !initial && !presetDate);
   const [showDate, setShowDate] = useState(Boolean(presetDate) && !draft && !initial);
   const [showModes, setShowModes] = useState(false);
+  // Everyone usually plays, so the list only opens to change that.
+  const [showPlayers, setShowPlayers] = useState(selected.length < 2);
   const [showGames, setShowGames] = useState(gameId === "");
   /** Arrow keys choose as they move, so only a tap or Enter settles the game. */
   const browsingGames = useRef(false);
@@ -402,7 +404,8 @@ function GameForm({
   const [addGameError, setAddGameError] = useState<string | null>(null);
   const [addingGame, setAddingGame] = useState(false);
   const [guestName, setGuestName] = useState("");
-  const [showAddGuest, setShowAddGuest] = useState(false);
+  // A new group has no one to pick yet, so it starts with a name to type.
+  const [showAddGuest, setShowAddGuest] = useState(members.length < 2);
   const [guestError, setGuestError] = useState<string | null>(null);
   const [addingGuest, setAddingGuest] = useState(false);
   const [teamMoves, setTeamMoves] = useState<string | null>(null);
@@ -654,7 +657,7 @@ function GameForm({
     if (addingGuest) return;
     setGuestError(null);
     if (!guestName.trim()) {
-      setGuestError("Type the guest’s name.");
+      setGuestError("Type their name.");
       document.getElementById("guest-name")?.focus();
       return;
     }
@@ -669,6 +672,16 @@ function GameForm({
     }
     // Ready for the next guest, or to correct this one.
     focusSoon("guest-name");
+  }
+
+  /** Fold the players away. A name still being typed is added first. */
+  function settlePlayers() {
+    if (guestName.trim()) {
+      void onAddGuest();
+      return;
+    }
+    setShowPlayers(false);
+    focusSoon("change-players");
   }
 
   // ── What's still needed ──────────────────────────────────────
@@ -703,7 +716,7 @@ function GameForm({
       return {
         field: "players",
         hint: `Add ${guestName.trim()}, or clear the name`,
-        message: `${guestName.trim()} isn’t added yet. Tap Add guest, or clear the name.`,
+        message: `${guestName.trim()} isn’t added yet. Tap Add, or clear the name.`,
         focusId: "guest-name",
       };
     }
@@ -794,6 +807,7 @@ function GameForm({
     setProblem(null);
     if (blocker) {
       if (blocker.field === "playedAt") setShowDate(true);
+      if (blocker.field === "players") setShowPlayers(true);
       showProblem(blocker.field, blocker.message, blocker.focusId);
       return;
     }
@@ -903,9 +917,9 @@ function GameForm({
           ? "border-[var(--color-amber)] bg-[var(--color-amber)]/10"
           : "border-[var(--color-teal)] bg-[var(--color-teal)]/10"
       }
-      className={cn(guest && !selected.includes(member.id) && "border-dashed")}
+      className={cn("min-h-12 gap-2 py-1.5", guest && !selected.includes(member.id) && "border-dashed")}
     >
-      <Avatar name={member.displayName} color={member.avatarColor} />
+      <Avatar name={member.displayName} color={member.avatarColor} size="sm" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base font-medium">
           {member.displayName}
@@ -931,7 +945,7 @@ function GameForm({
 
   return (
     <div className="max-w-[45rem] lg:grid lg:max-w-none lg:grid-cols-[minmax(0,45rem)_18rem] lg:gap-8">
-      <div className="min-w-0 space-y-8">
+      <div className="min-w-0 space-y-4 sm:space-y-6">
       {draft && (
         <div
           role="status"
@@ -1119,79 +1133,104 @@ function GameForm({
         </ChoiceGroup>
       )}
 
-      <form id={FORM_ID} onSubmit={onSubmit} noValidate className="space-y-8">
-        <ChoiceGroup id="field-players" legend="Who played?">
-          {fieldError("players")}
-          <p className="text-sm text-[var(--color-muted)]">
-            Untick anyone who isn’t playing.
-          </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {rosterMembers.map((member) => playerChoice(member, false))}
-          </div>
-          {playerCountWarning && (
-            <p className="rounded-xl border border-[var(--color-amber)]/40 px-3 py-2 text-sm text-[var(--color-amber)]">
-              {playerCountWarning}
+      <form id={FORM_ID} onSubmit={onSubmit} noValidate className="space-y-4 sm:space-y-6">
+        {showPlayers ? (
+          <ChoiceGroup id="field-players" legend="Who played?">
+            {fieldError("players")}
+            <p className="text-sm text-[var(--color-muted)]">
+              {members.length < 2
+                ? "Add everyone at the table. They can join the group later."
+                : "Tap anyone who isn’t playing to leave them out."}
             </p>
-          )}
-          {guestMembers.length > 0 && (
-            <div className="pt-2">
-              <p className="text-sm text-[var(--color-muted)] mb-2">
-                Guests (tick anyone who’s here tonight)
-              </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {guestMembers.map((member) => playerChoice(member, true))}
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              {rosterMembers.map((member) => playerChoice(member, false))}
             </div>
-          )}
-          {showAddGuest ? (
-            <div className="space-y-2">
-              <Label htmlFor="guest-name">Guest’s name</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="guest-name"
-                  value={guestName}
-                  maxLength={80}
-                  autoComplete="off"
-                  autoCapitalize="words"
-                  enterKeyHint="done"
-                  aria-invalid={guestError ? true : undefined}
-                  onChange={(e) => {
-                    edited();
-                    setGuestError(null);
-                    setGuestName(e.target.value);
-                  }}
-                  onKeyDown={(e) => {
-                    // Enter adds the guest; only the button saves the game.
-                    if (e.key !== "Enter") return;
-                    e.preventDefault();
-                    void onAddGuest();
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="shrink-0"
-                  disabled={addingGuest}
-                  onClick={onAddGuest}
-                >
-                  {addingGuest ? "Adding…" : "Add guest"}
-                </Button>
+            {guestMembers.length > 0 && (
+              <div className="pt-2">
+                <p className="text-sm text-[var(--color-muted)] mb-2">
+                  Guests (tap anyone who’s here tonight)
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {guestMembers.map((member) => playerChoice(member, true))}
+                </div>
               </div>
-              <FormError>{guestError}</FormError>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
-              onClick={() => {
-                setShowAddGuest(true);
-                focusSoon("guest-name");
-              }}
-            >
-              Someone missing? Add a guest
-            </button>
-          )}
-        </ChoiceGroup>
+            )}
+            {showAddGuest ? (
+              <div className="space-y-2">
+                <Label htmlFor="guest-name">Player’s name</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="guest-name"
+                    value={guestName}
+                    maxLength={80}
+                    autoComplete="off"
+                    autoCapitalize="words"
+                    enterKeyHint="done"
+                    aria-invalid={guestError ? true : undefined}
+                    onChange={(e) => {
+                      edited();
+                      setGuestError(null);
+                      setGuestName(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      // Enter adds the guest; only the button saves the game.
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      void onAddGuest();
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="shrink-0"
+                    disabled={addingGuest}
+                    onClick={onAddGuest}
+                  >
+                    {addingGuest ? "Adding…" : "Add"}
+                  </Button>
+                </div>
+                <FormError>{guestError}</FormError>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
+                onClick={() => {
+                  setShowAddGuest(true);
+                  focusSoon("guest-name");
+                }}
+              >
+                Someone missing? Add a guest
+              </button>
+            )}
+            {selected.length >= 2 && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled={addingGuest}
+                onClick={settlePlayers}
+              >
+                Done: {selected.length} playing
+              </Button>
+            )}
+          </ChoiceGroup>
+        ) : (
+          <SettledRow
+            id="change-players"
+            label={`${selected.length} playing`}
+            value={selectedMembers.map((m) => m.displayName).join(", ")}
+            onChange={() => {
+              setShowPlayers(true);
+              focusSoon("field-players");
+            }}
+          />
+        )}
+        {playerCountWarning && (
+          <p className="rounded-xl border border-[var(--color-amber)]/40 px-3 py-2 text-sm text-[var(--color-amber)]">
+            {playerCountWarning}
+          </p>
+        )}
 
         <div className="space-y-4">
           {showModes ? (
@@ -1227,19 +1266,25 @@ function GameForm({
           )}
 
           {outcomeMode === "winner" && (
-            <ChoiceGroup id="field-outcome" legend="Winner">
+            <ChoiceGroup id="field-outcome" legend="Who won?">
               {fieldError("outcome")}
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {selectedMembers.map((member) => (
                   <Choice
                     key={member.id}
                     type="checkbox"
                     name="winner"
                     tone="accent"
+                    shape="card"
+                    className="min-h-12 gap-2 py-1.5"
                     checked={winnerIds.includes(member.id)}
                     onChange={() => toggleWinner(member.id)}
                   >
-                    {member.displayName}
+                    <Avatar name={member.displayName} color={member.avatarColor} size="sm" />
+                    <span className="min-w-0 flex-1 truncate text-base">
+                      {member.displayName}
+                    </span>
+                    {winnerIds.includes(member.id) && <Crown className="h-3.5 w-[1.3rem] text-current" />}
                   </Choice>
                 ))}
               </div>

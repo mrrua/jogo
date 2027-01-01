@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { trySyncAchievements } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
 
@@ -82,6 +83,7 @@ export async function mergeMemberAction(
       },
     });
   });
+  await trySyncAchievements(group.id);
 
   revalidatePath("/", "layout");
   return { success: true };

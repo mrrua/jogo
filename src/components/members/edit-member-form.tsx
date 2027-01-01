@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   deleteMemberAction,
+  removeAccessAction,
   retireMemberAction,
   setMemberRoleAction,
   unretireMemberAction,
@@ -113,6 +114,30 @@ export function EditMemberForm({
 
   const onUnretire = () =>
     run(() => unretireMemberAction(member.id), "Back in the roster.");
+
+  async function onRemoveAccess() {
+    if (
+      !(await confirm(
+        "They can’t see this group any more, starting now. They’re also retired, their public card is turned off, and the group’s join link stops working so it can’t let them back in. Their results stay.",
+        {
+          title: `Remove ${member.displayName}’s access?`,
+          confirmLabel: "Remove access",
+          danger: true,
+        },
+      ))
+    ) {
+      return;
+    }
+    if (
+      await run(
+        () => removeAccessAction(member.id),
+        "Access removed. Create a new join link when you next invite someone.",
+      )
+    ) {
+      setEmail("");
+      setSaved(JSON.stringify([name.trim(), "", color, isGuest]));
+    }
+  }
 
   async function onRemove() {
     if (
@@ -338,6 +363,7 @@ export function EditMemberForm({
             {retired
               ? "They aren’t picked for new games. Unretire to bring them back."
               : "They stop being picked for new games. Their past results stay."}
+            {member.userId && " They can still sign in and see the group."}
           </p>
           <Button
             type="button"
@@ -346,6 +372,20 @@ export function EditMemberForm({
             onClick={retired ? onUnretire : onRetire}
           >
             {retired ? "Unretire" : "Retire"}
+          </Button>
+        </div>
+      )}
+
+      {isRegularMember && (member.userId || member.email) && (
+        <div className="rounded-xl border border-[var(--color-border)] p-3 space-y-2">
+          <p className="text-sm font-medium">Access</p>
+          <p className="text-sm text-[var(--color-muted)]">
+            {member.userId
+              ? "They can sign in and see this group’s games, photos and members."
+              : "They can join this group with the email above."}
+          </p>
+          <Button type="button" variant="danger" disabled={pending} onClick={onRemoveAccess}>
+            Remove access
           </Button>
         </div>
       )}
@@ -377,7 +417,7 @@ export function EditMemberForm({
 
       {isCoOwner && (
         <p className="text-xs text-[var(--color-muted)]">
-          Remove co-owner status before retiring or removing them.
+          Remove co-owner status before retiring them or removing their access.
         </p>
       )}
 

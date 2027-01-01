@@ -6,8 +6,7 @@ import { deleteGroup } from "@/lib/account";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
-import { evaluateAchievementsForSession } from "@/lib/achievements";
+import { trySyncAchievements } from "@/lib/achievements";
 import { ensureDataSubdir, resolveDataKey } from "@/lib/data-dir";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
@@ -20,11 +19,7 @@ import {
 } from "@/lib/session";
 import { sendInvite, type InviteOutcome } from "@/lib/invites";
 import { loginForEmail } from "@/lib/member-login";
-import {
-  RATING_EMAIL_DELAY_MS,
-  sendRatingEmailsForSession,
-  syncRatingsAfterSessionEdit,
-} from "@/lib/game-ratings";
+import { syncRatingsAfterSessionEdit } from "@/lib/game-ratings";
 import {
   acceptInviteForUser,
   clearJoinTokenCookie,
@@ -406,7 +401,7 @@ export async function addGuestAction(name: string) {
   const wanted = parsed.data.toLowerCase();
   const same = players.find((m) => m.displayName.trim().toLowerCase() === wanted);
   if (same && !same.isGuest) {
-    return { error: `${same.displayName} is already in the group. Tick their name above.` };
+    return { error: `${same.displayName} is already in the group. Tap their name above.` };
   }
   // Already a guest, maybe from a try whose answer got lost: use that one.
   if (same) return { guest: same };
@@ -596,6 +591,66 @@ export async function unretireMemberAction(memberId: string) {
   revalidatePath(`/players/${member.id}`);
   revalidatePath("/play");
   revalidatePath("/dashboard");
+  return { success: true };
+}
+
+/**
+ * End someone's access: unlink their login and retire them, keeping their
+ * results. Their email goes too, because it would link them again, and so does
+ * the group's join link, which would let them back in.
+ */
+export async function removeAccessAction(memberId: string) {
+  const { group, isOwner } = await requireGroupAccess();
+  if (!isOwner) {
+    return { error: "Only the group owner can remove someone’s access." };
+  }
+
+  const member = await prisma.member.findFirst({
+    where: { id: memberId, groupId: group.id },
+  });
+  if (!member) return { error: "Member not found." };
+  if (member.role === "owner" || (member.userId && member.userId === group.ownerUserId)) {
+    return { error: "Remove their co-owner status first." };
+  }
+
+  await prisma.$transaction([
+    prisma.member.update({
+      where: { id: member.id },
+      data: {
+        userId: null,
+        email: null,
+        retiredAt: member.retiredAt ?? new Date(),
+        // They could no longer turn their public card off themselves.
+        publicProfile: false,
+        publicUsername: null,
+      },
+    }),
+    prisma.groupInviteLink.updateMany({
+      where: { groupId: group.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+  ]);
+
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+/** Turn the guests from one game into regular members of the group. */
+export async function keepGuestsAction(sessionId: string) {
+  const { group, isOwner } = await requireGroupAccess();
+  if (!isOwner) {
+    return { error: "Only the group owner can add members." };
+  }
+  await prisma.member.updateMany({
+    where: {
+      groupId: group.id,
+      isGuest: true,
+      retiredAt: null,
+      sessionPlayers: { some: { sessionId } },
+    },
+    data: { isGuest: false },
+  });
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -908,6 +963,8 @@ export async function recordSessionAction(
     highlightNote: parsed.data.highlightNote || null,
     createdByUserId: session.user.id,
     clientRequestId,
+    // Not before Undo has passed, so an undone game emails no one.
+    ratingEmailsAt: new Date(Date.now() + SESSION_EDIT_GRACE_MS),
     players: {
       create: parsed.data.participants.map((p) => ({
         memberId: p.memberId,
@@ -943,22 +1000,7 @@ export async function recordSessionAction(
     formData,
   });
 
-  try {
-    await evaluateAchievementsForSession(created.id);
-  } catch (error) {
-    console.error("[achievements]", error);
-  }
-
-  // Ask the other players to rate the game. Wait out the undo window first so
-  // an undone game sends nothing.
-  after(async () => {
-    await new Promise((resolve) => setTimeout(resolve, RATING_EMAIL_DELAY_MS));
-    try {
-      await sendRatingEmailsForSession(created.id);
-    } catch (error) {
-      console.error("[rating-email]", error);
-    }
-  });
+  await trySyncAchievements(group.id);
 
   revalidatePath("/dashboard");
   revalidatePath("/history");
@@ -1061,11 +1103,7 @@ export async function updateSessionAction(
     formData,
   });
 
-  try {
-    await evaluateAchievementsForSession(sessionId);
-  } catch (error) {
-    console.error("[achievements]", error);
-  }
+  await trySyncAchievements(group.id);
   await syncRatingsAfterSessionEdit(sessionId);
 
   revalidatePath("/dashboard");
@@ -1187,6 +1225,7 @@ async function deleteSessionInternal(sessionId: string) {
       /* ignore */
     }
   }
+  await trySyncAchievements(group.id);
   revalidatePath("/dashboard");
   revalidatePath("/history");
   revalidatePath("/reports");
