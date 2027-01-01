@@ -10,6 +10,21 @@ export type ReleaseNote = {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    version: "0.32.0",
+    date: "2027-01-01",
+    title: "Safer groups",
+    highlights: [
+      "Notes can be as long as the form says, up to 1,000 characters.",
+      "People added by email join a group once they’ve confirmed that email.",
+      "Confirm your own email before sending invites. There’s also a daily limit on how many go out.",
+      "A whole game night can sign up on the same Wi-Fi without being told to wait.",
+      "Too many wrong passwords on one account pause sign-in for 15 minutes. Resetting the password ends the wait.",
+      "Games that other groups play too can only be changed by a Jogo admin, so nobody’s history gets renamed.",
+      "Deleting your account also removes your email and card username from groups you played in.",
+      "Group photos are better protected.",
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-12-30",
     title: "Your year in games",

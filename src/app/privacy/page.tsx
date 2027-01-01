@@ -115,8 +115,9 @@ export default function PrivacyPage() {
         <p>
           Do it any time in <Link href="/settings">Settings</Link>. Your account goes, and so do
           groups that only you use. In groups other people use, your past results stay (otherwise
-          everyone else&apos;s scores would stop adding up), but they&apos;re no longer linked to
-          you, and the group owner can rename your player. Notes about what admins did are kept.
+          everyone else&apos;s scores would stop adding up) under your player&apos;s name, but your
+          email and card username are removed from them, and the group owner can rename your
+          player. Notes about what admins did are kept.
         </p>
       </section>
 

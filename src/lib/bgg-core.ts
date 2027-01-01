@@ -99,7 +99,14 @@ function items(xml: string) {
 // --- HTTP with caching, spacing, and retries ------------------------------
 
 const cache = new Map<string, { at: number; body: string }>();
-let lastCall = 0;
+let nextCall = 0;
+
+/** Wait for a turn, at least a second after the one before, as BGG asks. */
+async function bggTurn() {
+  const turn = Math.max(Date.now(), nextCall);
+  nextCall = turn + MIN_GAP_MS;
+  await new Promise((r) => setTimeout(r, turn - Date.now()));
+}
 
 async function bggFetch(pathAndQuery: string): Promise<string> {
   const token = process.env.BGG_API_TOKEN?.trim();
@@ -109,10 +116,7 @@ async function bggFetch(pathAndQuery: string): Promise<string> {
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
 
   for (let attempt = 0; attempt < 4; attempt++) {
-    // Keep requests at least a second apart, as BGG asks.
-    const wait = lastCall + MIN_GAP_MS - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    lastCall = Date.now();
+    await bggTurn();
 
     const res = await fetch(`${BGG_API}${pathAndQuery}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/xml" },

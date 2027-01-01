@@ -41,7 +41,7 @@ model Session {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   ipAddress String?
-  userAgent String?
+  userAgent String?  @db.Text
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -192,7 +192,7 @@ model Game {
   minPlayers     Int?
   maxPlayers     Int?
   /// The group that added the game; its owners can edit or delete it.
-  /// Null for games nobody has played yet (any group's owners can claim them).
+  /// while no other group plays it. Null once that group is gone: admins only.
   ownerGroupId   String?
 
   /// BoardGameGeek data (filled by BGG sync).
@@ -228,7 +228,7 @@ model GameSession {
   gameId            String
   gameNameSnapshot  String
   playedAt          DateTime
-  notes             String?
+  notes             String?  @db.Text
   outcomeMode       String   @default("winner") // "winner" | "score" | "place" | "team" | "coop"
   highlightNote     String?  @db.Text
   highlightImageKey String?

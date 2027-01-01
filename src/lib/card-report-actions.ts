@@ -3,6 +3,7 @@
 import { createHash } from "crypto";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { clientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/db";
 import { normalizeUsername } from "@/lib/public-profile";
 import { requireGroupAccess } from "@/lib/session";
@@ -13,9 +14,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Salted hash of the requester's address, so repeat reports can be spotted without keeping the address. */
 async function reporterHash() {
-  const h = await headers();
-  const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = forwarded || h.get("x-real-ip") || "unknown";
+  const ip = clientIp(await headers())?.ip ?? "unknown";
   return createHash("sha256")
     .update(`${ip}|${process.env.BETTER_AUTH_SECRET ?? ""}`)
     .digest("hex");

@@ -5,6 +5,7 @@ import { subDays, subHours } from "date-fns";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { clientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/db";
 import { CONTACT_BODY_MAX, CONTACT_BODY_MIN, CONTACT_TOPICS } from "@/lib/contact";
 import { getSession } from "@/lib/session";
@@ -31,9 +32,7 @@ const guestSchema = z.object({
 
 /** Hashed, so we can count messages per place without keeping anyone's IP. */
 async function ipHash() {
-  const h = await headers();
-  const ip =
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || "";
+  const ip = clientIp(await headers())?.ip;
   if (!ip) return null;
   return createHash("sha256")
     .update(`${process.env.BETTER_AUTH_SECRET ?? "jogo"}:${ip}`)

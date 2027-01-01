@@ -9,6 +9,7 @@ import {
   type PublicCardSaveResult,
   type PublicCardSettings,
 } from "@/lib/public-profile";
+import { withinLimit } from "@/lib/limits";
 import { requireUser } from "@/lib/session";
 
 /** Only the signed-in player themself can publish or change their card. */
@@ -77,11 +78,12 @@ export async function savePublicCardAction(
 export async function checkUsernameAction(
   memberId: string,
   raw: string,
-): Promise<{ status: "available" | "yours" | "taken" | "invalid"; message?: string }> {
-  await requireUser();
+): Promise<{ status: "available" | "yours" | "taken" | "invalid" | "failed"; message?: string }> {
+  const session = await requireUser();
   const username = normalizeUsername(raw);
   const problem = usernameProblem(username);
   if (problem) return { status: "invalid", message: problem };
+  if (!(await withinLimit("usernameCheck", session.user.id))) return { status: "failed" };
   const owner = await prisma.member.findUnique({
     where: { publicUsername: username },
     select: { id: true },

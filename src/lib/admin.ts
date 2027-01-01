@@ -8,9 +8,7 @@ import { getSession } from "@/lib/session";
 /**
  * Site admins are listed by email in ADMIN_EMAILS (comma separated) on the
  * server. Nothing on the website can make someone an admin.
- *
- * Only list emails of accounts that already exist: Jogo doesn't verify email
- * addresses, so whoever signs up first with a listed email becomes an admin.
+ * An account is only an admin once it has confirmed that email.
  */
 function adminEmails() {
   return new Set(
@@ -25,10 +23,15 @@ export function isAdminEmail(email: string | null | undefined) {
   return !!email && adminEmails().has(email.trim().toLowerCase());
 }
 
+/** Whether this account is an admin now: listed, and its email is confirmed. */
+export function isAdminUser(user: { email: string; emailVerified: boolean }) {
+  return user.emailVerified && isAdminEmail(user.email);
+}
+
 /** The signed-in admin, or null for everyone else (signed out included). */
 export async function getAdmin() {
   const session = await getSession();
-  if (!session?.user || !isAdminEmail(session.user.email)) return null;
+  if (!session?.user || !isAdminUser(session.user)) return null;
   return { id: session.user.id, email: session.user.email, name: session.user.name };
 }
 

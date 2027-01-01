@@ -9,12 +9,15 @@ import {
   linkGameToBgg,
   unlinkGameFromBgg,
 } from "@/lib/game-bgg";
-import { canEditGame } from "@/lib/games";
+import { GAME_LOCKED, canEditGame } from "@/lib/games";
+import { withinLimit } from "@/lib/limits";
 import { requireGroupAccess, requireUser } from "@/lib/session";
 import { normalizeGameName } from "@/lib/utils";
 import { createGameSchema } from "@/lib/validations";
 
 type Result = { error: string; existingId?: string } | { success: string };
+
+const BGG_LIMITED = "That’s a lot of searches. Wait a few minutes, then try again.";
 
 function revalidateGamePages(...gameIds: string[]) {
   revalidatePath("/games");
@@ -25,7 +28,7 @@ function revalidateGamePages(...gameIds: string[]) {
   for (const id of gameIds) revalidatePath(`/games/${id}`);
 }
 
-/** Rename or edit a game's details. Owners of the group that owns it only. */
+/** Rename or edit a game's details. See canEditGame for who may. */
 export async function updateGameAction(
   gameId: string,
   formData: FormData,
@@ -33,8 +36,8 @@ export async function updateGameAction(
   const { group, isOwner } = await requireGroupAccess();
   const game = await prisma.game.findUnique({ where: { id: gameId } });
   if (!game) return { error: "Game not found." };
-  if (!canEditGame(game, group.id, isOwner)) {
-    return { error: "Only owners of the group that added this game can edit it." };
+  if (!(await canEditGame(game, group.id, isOwner))) {
+    return { error: GAME_LOCKED };
   }
 
   const parsed = createGameSchema.safeParse({
@@ -71,15 +74,13 @@ export async function updateGameAction(
         description: parsed.data.description || null,
         minPlayers: minPlayers ?? null,
         maxPlayers: maxPlayers ?? null,
-        // Editing an unowned game claims it for this group.
-        ownerGroupId: game.ownerGroupId ?? group.id,
       },
     }),
     // A rename is a correction: past games show the new name too.
     ...(name !== game.name
       ? [
           prisma.gameSession.updateMany({
-            where: { gameId: game.id },
+            where: { gameId: game.id, groupId: group.id },
             data: { gameNameSnapshot: name },
           }),
         ]
@@ -95,8 +96,8 @@ export async function deleteGameAction(gameId: string): Promise<Result> {
   const { group, isOwner } = await requireGroupAccess();
   const game = await prisma.game.findUnique({ where: { id: gameId } });
   if (!game) return { error: "Game not found." };
-  if (!canEditGame(game, group.id, isOwner)) {
-    return { error: "Only owners of the group that added this game can delete it." };
+  if (!(await canEditGame(game, group.id, isOwner))) {
+    return { error: GAME_LOCKED };
   }
   const plays = await prisma.gameSession.count({ where: { gameId } });
   if (plays > 0) {
@@ -137,14 +138,13 @@ export async function mergeGameAction(
     return { error: `This group hasn't played ${source.name}, so there's nothing to merge.` };
   }
 
-  const targetEditable = canEditGame(target, group.id, isOwner);
+  const targetEditable = await canEditGame(target, group.id, isOwner);
   const fill = targetEditable
     ? {
         description: target.description ?? source.description,
         imageUrl: target.imageUrl ?? source.imageUrl,
         minPlayers: target.minPlayers ?? source.minPlayers,
         maxPlayers: target.maxPlayers ?? source.maxPlayers,
-        ownerGroupId: target.ownerGroupId ?? group.id,
       }
     : {};
 
@@ -161,7 +161,7 @@ export async function mergeGameAction(
       await tx.game.update({ where: { id: target.id }, data: fill });
     }
     const remaining = await tx.gameSession.count({ where: { gameId: source.id } });
-    if (remaining === 0 && canEditGame(source, group.id, isOwner)) {
+    if (remaining === 0 && (await canEditGame(source, group.id, isOwner, tx))) {
       await tx.game.delete({ where: { id: source.id } });
     }
   });
@@ -193,8 +193,9 @@ function range(min: number | null, max: number | null, unit = "") {
 export async function searchBggAction(
   query: string,
 ): Promise<{ results: BggPick[] } | { error: string }> {
-  await requireUser();
+  const session = await requireUser();
   if (!isBggConfigured()) return { error: "BoardGameGeek search isn't set up." };
+  if (!(await withinLimit("bgg", session.user.id))) return { error: BGG_LIMITED };
   try {
     const games = await searchBggRanked(query, 8);
     const linked = await prisma.game.findMany({
@@ -233,7 +234,8 @@ export type PickedGame = {
 export async function addGameFromBggAction(
   bggId: number,
 ): Promise<{ game: PickedGame } | { error: string }> {
-  const { group } = await requireGroupAccess();
+  const { session, group } = await requireGroupAccess();
+  if (!(await withinLimit("bgg", session.user.id))) return { error: BGG_LIMITED };
   try {
     const result = await findOrCreateGameFromBgg(bggId, group.id);
     if (!result.game) return { error: result.error ?? "Couldn't add that game." };
@@ -258,12 +260,13 @@ export async function addGameFromBggAction(
 
 /** Link an existing game to its BGG entry. Same permission as editing. */
 export async function linkGameToBggAction(gameId: string, bggId: number): Promise<Result> {
-  const { group, isOwner } = await requireGroupAccess();
+  const { session, group, isOwner } = await requireGroupAccess();
   const game = await prisma.game.findUnique({ where: { id: gameId } });
   if (!game) return { error: "Game not found." };
-  if (!canEditGame(game, group.id, isOwner)) {
-    return { error: "Only owners of the group that added this game can link it." };
+  if (!(await canEditGame(game, group.id, isOwner))) {
+    return { error: GAME_LOCKED };
   }
+  if (!(await withinLimit("bgg", session.user.id))) return { error: BGG_LIMITED };
   try {
     const result = await linkGameToBgg(gameId, bggId);
     if (!result.game) {
@@ -271,9 +274,6 @@ export async function linkGameToBggAction(gameId: string, bggId: number): Promis
         error: result.error ?? "Couldn't link.",
         existingId: result.existingId,
       };
-    }
-    if (!game.ownerGroupId) {
-      await prisma.game.update({ where: { id: gameId }, data: { ownerGroupId: group.id } });
     }
   } catch (error) {
     console.error("[bgg-link]", error);
@@ -287,8 +287,8 @@ export async function unlinkGameFromBggAction(gameId: string): Promise<Result> {
   const { group, isOwner } = await requireGroupAccess();
   const game = await prisma.game.findUnique({ where: { id: gameId } });
   if (!game) return { error: "Game not found." };
-  if (!canEditGame(game, group.id, isOwner)) {
-    return { error: "Only owners of the group that added this game can unlink it." };
+  if (!(await canEditGame(game, group.id, isOwner))) {
+    return { error: GAME_LOCKED };
   }
   await unlinkGameFromBgg(gameId);
   revalidateGamePages(gameId);

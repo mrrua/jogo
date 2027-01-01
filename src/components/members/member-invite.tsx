@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { inviteMemberAction } from "@/lib/actions";
 import { attempt, LOAD_FAILED } from "@/lib/attempt";
+import { inviteProblem } from "@/lib/invite-messages";
 
 type Props = {
   memberId: string;
@@ -38,9 +39,7 @@ export function MemberInvite({ memberId, memberName, email, joined }: Props) {
     } else if (result.invite === "linked") {
       setSent("They already have a Jogo account, so they’ve joined.");
     } else {
-      setFailed(
-        "The email is saved, but the invite didn’t send. Try Resend, or share a join link.",
-      );
+      setFailed(inviteProblem(result.invite));
     }
     return null;
   }

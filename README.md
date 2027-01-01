@@ -156,9 +156,8 @@ admins by email in `.env`:
 ADMIN_EMAILS="you@example.com,friend@example.com"
 ```
 
-Sign up first, then add your email and restart. Jogo doesn’t verify email
-addresses, so **never list an email that has no account yet**: whoever signs up
-with it first becomes an admin. Admin rights can only be given here, never from
+Add your email and restart. An account only becomes an admin once it has
+**confirmed that email**, with the link Jogo sends at sign-up. Admin rights can only be given here, never from
 the website, and an admin can’t suspend or delete another admin (remove them
 from the list first).
 
@@ -190,6 +189,18 @@ Settings (or open `/admin` directly). It has:
   done. Open messages show as a count on the Admin badge and the Messages tab.
 - **Log**: every admin change, with who made it and when. The admin’s email and
   the target’s name are copied in, so entries still read after either is deleted.
+
+## Limits
+
+Sign-in, sign-up, reset and contact limits are counted per visitor address;
+wrong passwords are also counted per account, and invite emails per account,
+group and recipient. Behind Cloudflare the address comes from
+`cf-connecting-ip`, otherwise from the last public address in
+`x-forwarded-for`. **/admin** shows the address Jogo sees for you. If it isn’t
+your own, set `CLIENT_IP_SOURCE` to the header your host puts it in.
+
+`cf-connecting-ip` can only be trusted if visitors can’t reach the server
+without going through Cloudflare.
 
 ## Deploy on Caravela (`jogo.usecaravela.app`)
 

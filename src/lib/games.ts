@@ -1,19 +1,30 @@
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { findDuplicatePairs, isLikelyDuplicate } from "@/lib/game-similarity";
 
+/** Shown when canEditGame says no. */
+export const GAME_LOCKED =
+  "Only a Jogo admin can change this game, because your group didn’t add it or other groups play it too.";
+
 /**
- * Games are one shared catalog. The group that added a game owns it: that
- * group's owners can rename, edit, or delete it. Unowned games (nobody had
- * played them when ownership started) can be claimed by any group's owners.
+ * Games are one shared catalog. The owners of the group that added a game can
+ * change it while nobody else plays it. After that, and for games no group
+ * added, only site admins can: a change would show up in other groups.
  */
-export function canEditGame(
-  game: { ownerGroupId: string | null },
+export async function canEditGame(
+  game: { id: string; ownerGroupId: string | null },
   groupId: string,
   isOwner: boolean,
-) {
-  return isOwner && (game.ownerGroupId === groupId || game.ownerGroupId === null);
+  db: Prisma.TransactionClient = prisma,
+): Promise<boolean> {
+  if (!isOwner || game.ownerGroupId !== groupId) return false;
+  const elsewhere = await db.gameSession.findFirst({
+    where: { gameId: game.id, groupId: { not: groupId } },
+    select: { id: true },
+  });
+  return !elsewhere;
 }
 
 /** Everything the game page's "Manage game" panel needs. */
@@ -44,7 +55,6 @@ export async function getGameManageInfo(groupId: string, gameId: string) {
   return {
     totalPlays,
     groupPlays,
-    otherGroupPlays: totalPlays - groupPlays,
     mergeTargets: {
       suggested,
       others: groupGames.filter((g) => !suggestedIds.has(g.id)),
