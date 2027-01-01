@@ -9,13 +9,13 @@ const SECTIONS: { id?: string; title: string; body: string[] }[] = [
     title: "Groups",
     body: [
       "A group is one scoreboard: a game night crew, a work team, or friends. Each group keeps its own games, players and stats.",
-      "Invite people with a join link, or add them to the roster by email. They see the group once they sign up and confirm that email. You can belong to several groups and switch between them in Settings.",
+      "Invite people by letting them scan the join code on Members, sending the link, or adding them to the roster by email. They see the group once they sign up and confirm that email. You can belong to several groups and switch between them in Settings.",
     ],
   },
   {
     title: "Recording a game",
     body: [
-      "Tap Record a game, pick the game, the players and the result, then save. Record tonight or a past night by changing the time.",
+      "Tap Play, pick the game, tap who won, then save. Everyone is counted as playing until you change that. Record a past night by changing the time.",
       "Whoever recorded a game can edit it for 15 minutes. After that, owners and co-owners can still change it.",
       "Co-op games record whether the group beat the game. They don’t count toward wins or head-to-head stats.",
     ],
@@ -33,6 +33,7 @@ const SECTIONS: { id?: string; title: string; body: string[] }[] = [
     title: "Roles",
     body: [
       "Owners run the group and can transfer ownership. Co-owners manage members and edit any game. Members record games and edit their own.",
+      "Retiring someone keeps them out of new games, but they can still sign in. To end that too, an owner can use Remove access on their page. Their results stay either way.",
     ],
   },
   {

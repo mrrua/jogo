@@ -5,6 +5,7 @@ import {
   createJoinLinkAction,
   revokeJoinLinkAction,
 } from "@/lib/actions";
+import { JoinShare } from "@/components/members/join-share";
 import { INVITE_LINK_TTL_DAYS } from "@/lib/join-constants";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-message";
@@ -107,14 +108,15 @@ export function JoinLinkPanel({
           Join link
         </h2>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Send this to friends so they can sign up or sign in and join this
-          group. Links expire after {INVITE_LINK_TTL_DAYS} days — create a new
+          Friends at the table can scan the code. For anyone else, send the
+          link. Links expire after {INVITE_LINK_TTL_DAYS} days — create a new
           one anytime.
         </p>
       </div>
 
       {url ? (
         <div className="space-y-3">
+          {token && <JoinShare token={token} origin={origin} />}
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-sand-deep)] px-3 py-2.5 break-all text-sm">
             {url}
           </div>
@@ -124,7 +126,7 @@ export function JoinLinkPanel({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={copyLink} disabled={pending}>
+            <Button type="button" variant="secondary" onClick={copyLink} disabled={pending}>
               {copied ? "Copied" : "Copy link"}
             </Button>
             <Button

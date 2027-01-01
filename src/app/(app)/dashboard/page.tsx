@@ -81,17 +81,17 @@ export default async function DashboardPage() {
             {[
               {
                 n: 1,
-                title: "Invite",
-                body: "Share a join link or add the people who play with you.",
-                href: "/members",
-                cta: "Add players",
+                title: "Record a game",
+                body: "Pick it, type who’s playing, and tap who won.",
+                href: "/play",
+                cta: "Record a game",
               },
               {
                 n: 2,
-                title: "Record 3 games",
-                body: "Pick a game, choose players, and mark who won.",
-                href: "/play",
-                cta: "Record a game",
+                title: "Let them in",
+                body: "Show the join code, so everyone can see the results.",
+                href: "/members#add",
+                cta: "Show join code",
               },
               {
                 n: 3,

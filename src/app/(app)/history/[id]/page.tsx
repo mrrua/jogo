@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { BackLink } from "@/components/back-link";
 import { SessionHighlight } from "@/components/history/session-highlight";
 import { RecordedNotice } from "@/components/history/recorded-notice";
+import { InviteTable } from "@/components/history/invite-table";
 import { ResultBanner } from "@/components/history/result-banner";
 import { DeleteSessionButton } from "@/components/history/delete-session-button";
 import { Avatar } from "@/components/ui/avatar";
@@ -13,6 +14,8 @@ import { achievementById } from "@/lib/achievements";
 import { getMemberGameRating } from "@/lib/game-ratings";
 import { setPlayRatingAction } from "@/lib/rating-actions";
 import { prisma } from "@/lib/db";
+import { appBaseUrl } from "@/lib/game-ratings";
+import { getActiveInviteLink } from "@/lib/join";
 import { historyQuery } from "@/lib/history-query";
 import {
   isOutcomeMode,
@@ -104,6 +107,26 @@ export default async function SessionDetailPage({
     mode === "coop" ? Promise.resolve(null) : getGroupRatings(group.id),
   ]);
   const deltas = ratings?.deltasBySession.get(gameSession.id);
+
+  // Just after recording, an owner can let the others at the table in.
+  const outside =
+    isOwner && recordedByViewer && graceMs > 0
+      ? gameSession.players.filter(
+          (p) => !p.member.userId && !p.member.email && !p.member.retiredAt,
+        )
+      : [];
+  const [joinLink, regulars] =
+    outside.length > 0
+      ? await Promise.all([
+          getActiveInviteLink(group.id),
+          prisma.member.count({
+            where: { groupId: group.id, isGuest: false, retiredAt: null },
+          }),
+        ])
+      : [null, 0];
+  const guestsHere = outside.filter((p) => p.member.isGuest);
+  const inWords = (people: typeof outside) =>
+    new Intl.ListFormat("en").format(people.map((p) => p.memberNameSnapshot));
 
   // The viewer's own seat in this game, if they played: they can rate it.
   const mySeat = gameSession.players.find(
@@ -320,6 +343,19 @@ export default async function SessionDetailPage({
           + and − show how much this game moved each player’s Skill.{" "}
           <SkillHelpLink />
         </p>
+      )}
+
+      {outside.length > 0 && (
+        <InviteTable
+          sessionId={gameSession.id}
+          names={inWords(outside)}
+          // Drop-ins stay guests in a group that already has its regulars.
+          guestNames={
+            regulars < 2 && guestsHere.length > 0 ? inWords(guestsHere) : null
+          }
+          token={joinLink?.token ?? null}
+          origin={appBaseUrl()}
+        />
       )}
 
       {mySeat && (

@@ -82,11 +82,14 @@ belong to the person, not the group: a player with an account has one rating
 per game, built from the plays they rated in every group they're in.
 
 - Rate from a play's page in History (only players in that game see the picker).
-- About 20 seconds after a game is recorded (after the undo window), every other
+- 15 minutes after a game is recorded (once Undo has passed), every other
   player with an email gets a "rate this game" email, unless they're a guest,
   retired, or opted out. The links use signed tokens (HMAC with
   `BETTER_AUTH_SECRET`), so no sign-in is needed. Opening a link never saves a
   rating by itself, because mail scanners open links; the player taps Save.
+- What's waiting is stored on the game (`ratingEmailsAt`) and sent by the server
+  once a minute (`src/instrumentation.ts`), so a restart doesn't lose it. Only a
+  production server with an `https` app address sends.
 - Opt out per account in Settings, or from the email's unsubscribe link.
 
 ## Editing and merging games

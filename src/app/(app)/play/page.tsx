@@ -6,7 +6,6 @@ import { requireGroupAccess } from "@/lib/session";
 import { getQuickPickGames } from "@/lib/stats";
 import { visibleGamesWhere } from "@/lib/games";
 import { isValid, parseISO } from "date-fns";
-import { ArrowRight } from "@/components/ui/icons";
 
 function isValidDate(value: string) {
   return isValid(parseISO(value));
@@ -95,12 +94,13 @@ export default async function PlayPage({
       : undefined;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <header>
-        <h1 className="font-[family-name:var(--font-display)] text-4xl tracking-tight">
+        <h1 className="font-[family-name:var(--font-display)] text-2xl sm:text-4xl tracking-tight">
           {previous ? (keepGame ? "Play again" : "Next game") : "Record a game"}
         </h1>
-        <p className="mt-2 text-[var(--color-muted)]">
+        {/* Phones need the room for the form itself. */}
+        <p className="mt-2 hidden text-[var(--color-muted)] sm:block">
           {previous
             ? keepGame
               ? `Another round of ${previous.gameNameSnapshot} with the same players. Change anything before saving.`
@@ -109,44 +109,30 @@ export default async function PlayPage({
         </p>
       </header>
 
-      {members.filter((m) => !m.isGuest).length < 2 ? (
-        <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-panel)] p-6">
-          <p className="text-[var(--color-ink-soft)]">
-            Add at least two members before recording a game.
-          </p>
-          <a
-            href="/members"
-            className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-teal)]"
-          >
-            Go to Members<ArrowRight />
-          </a>
-        </div>
-      ) : (
-        <RecordGameForm
-          games={games.map((g) => ({
-            id: g.id,
-            name: g.name,
-            category: g.category,
-            minPlayers: g.minPlayers,
-            maxPlayers: g.maxPlayers,
-            isCooperative: g.isCooperative,
-          }))}
-          quickPickGames={quickPickGames}
-          bggEnabled={isBggConfigured()}
-          preset={preset}
-          presetDate={presetDate}
-          key={startKey}
-          startKey={startKey}
-          draftKey={`${session.user.id}:${group.id}`}
-          lastOutcomeByGame={lastOutcomeByGame}
-          members={members.map((m) => ({
-            id: m.id,
-            displayName: m.displayName,
-            avatarColor: m.avatarColor,
-            isGuest: m.isGuest,
-          }))}
-        />
-      )}
+      <RecordGameForm
+        games={games.map((g) => ({
+          id: g.id,
+          name: g.name,
+          category: g.category,
+          minPlayers: g.minPlayers,
+          maxPlayers: g.maxPlayers,
+          isCooperative: g.isCooperative,
+        }))}
+        quickPickGames={quickPickGames}
+        bggEnabled={isBggConfigured()}
+        preset={preset}
+        presetDate={presetDate}
+        key={startKey}
+        startKey={startKey}
+        draftKey={`${session.user.id}:${group.id}`}
+        lastOutcomeByGame={lastOutcomeByGame}
+        members={members.map((m) => ({
+          id: m.id,
+          displayName: m.displayName,
+          avatarColor: m.avatarColor,
+          isGuest: m.isGuest,
+        }))}
+      />
     </div>
   );
 }

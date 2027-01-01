@@ -71,201 +71,151 @@ export function achievementById(id: string) {
   return ACHIEVEMENT_RULES.find((r) => r.id === id) ?? null;
 }
 
-type SessionWithPlayers = Prisma.GameSessionGetPayload<{ include: { players: true } }>;
+type PlayedGame = Pick<
+  Prisma.GameSessionGetPayload<{ include: { players: true } }>,
+  "id" | "gameId" | "playedAt" | "outcomeMode"
+> & {
+  players: { memberId: string; isWinner: boolean; team: number | null }[];
+};
 
-/**
- * What one game unlocks, given the games up to it (oldest first). `have` holds
- * "member::rule" keys already unlocked, and gains the new ones.
- */
-function unlocksFor(
-  session: SessionWithPlayers,
-  allSessions: SessionWithPlayers[],
-  have: Set<string>,
-) {
-  const groupId = session.groupId;
-  const competitiveSession = isCompetitiveMode(session.outcomeMode);
-  const playerIds = session.players.map((p) => p.memberId);
-  const winnerIds = new Set(
-    session.players.filter((p) => p.isWinner).map((p) => p.memberId),
-  );
+type Unlock = { memberId: string; ruleId: string; sessionId: string };
 
-  const sessionId = session.id;
-  const toCreate: {
-    groupId: string;
-    memberId: string;
-    ruleId: string;
-    sessionId: string;
-  }[] = [];
-
-  const mark = (memberId: string, ruleId: string) => {
-    const key = `${memberId}::${ruleId}`;
-    if (have.has(key)) return;
-    have.add(key);
-    toCreate.push({ groupId, memberId: memberId, ruleId, sessionId });
-  };
-
-  // Co-op wins are shared with the game, so they don't feed win-based rules.
-  const competitive = allSessions.filter((s) =>
-    isCompetitiveMode(s.outcomeMode),
-  );
-  const wonBy = (s: (typeof allSessions)[number], memberId: string) =>
-    s.players.some((p) => p.memberId === memberId && p.isWinner);
-
-  // Per-member aggregates up to and including this session
-  for (const memberId of playerIds) {
-    const played = allSessions.filter((s) =>
-      s.players.some((p) => p.memberId === memberId),
-    ).length;
-    const theirSessions = competitive.filter((s) =>
-      s.players.some((p) => p.memberId === memberId),
-    );
-    const wins = theirSessions.filter((s) =>
-      s.players.some((p) => p.memberId === memberId && p.isWinner),
-    ).length;
-
-    // current overall streak ending at latest session for this member
-    let streak = 0;
-    for (let i = theirSessions.length - 1; i >= 0; i -= 1) {
-      const s = theirSessions[i]!;
-      const won = s.players.some(
-        (p) => p.memberId === memberId && p.isWinner,
-      );
-      if (!won) break;
-      streak += 1;
-    }
-
-    if (wins >= 1) mark(memberId, "first_win");
-    if (streak >= 3) mark(memberId, "streak_3");
-    if (streak >= 5) mark(memberId, "streak_5");
-    if (played >= 10) mark(memberId, "ten_games");
-    if (wins >= 20) mark(memberId, "twenty_wins");
-    if (session.players.length >= 5) mark(memberId, "social_butterfly");
-
-    const teamWins = theirSessions.filter(
-      (s) => s.outcomeMode === "team" && wonBy(s, memberId),
-    ).length;
-    if (teamWins >= 3) mark(memberId, "team_player");
-    const coopWins = allSessions.filter(
-      (s) => s.outcomeMode === "coop" && wonBy(s, memberId),
-    ).length;
-    if (coopWins >= 5) mark(memberId, "coop_hero");
+/** The player with the most wins; the first to get there keeps a tie. */
+function mostWins(wins: Map<string, number>) {
+  let best: string | null = null;
+  for (const [id, count] of wins) {
+    if (best == null || count > wins.get(best)!) best = id;
   }
-
-  if (!competitiveSession) return toCreate;
-
-  // Night sweep
-  const nightKey = localDateKey(session.playedAt);
-  const nightSessions = competitive.filter(
-    (s) => localDateKey(s.playedAt) === nightKey,
-  );
-  if (nightSessions.length >= 2) {
-    for (const memberId of playerIds) {
-      const playedNight = nightSessions.filter((s) =>
-        s.players.some((p) => p.memberId === memberId),
-      );
-      if (playedNight.length < 2) continue;
-      const swept = playedNight.every((s) =>
-        s.players.some((p) => p.memberId === memberId && p.isWinner),
-      );
-      if (swept) mark(memberId, "night_sweep");
-    }
-  }
-
-  // Crown steal + underdog (need prior wins in this game / overall)
-  const priorSameGame = competitive.filter(
-    (s) => s.gameId === session.gameId && s.id !== session.id,
-  );
-  const champWins = new Map<string, number>();
-  for (const s of priorSameGame) {
-    for (const p of s.players) {
-      if (!p.isWinner) continue;
-      champWins.set(p.memberId, (champWins.get(p.memberId) ?? 0) + 1);
-    }
-  }
-  let reigning: string | null = null;
-  let reigningWins = 0;
-  for (const [id, w] of champWins) {
-    if (w > reigningWins) {
-      reigning = id;
-      reigningWins = w;
-    }
-  }
-
-  const overallWins = new Map<string, number>();
-  for (const s of competitive) {
-    if (s.id === session.id) continue;
-    for (const p of s.players) {
-      if (!p.isWinner) continue;
-      overallWins.set(
-        p.memberId,
-        (overallWins.get(p.memberId) ?? 0) + 1,
-      );
-    }
-  }
-
-  for (const winnerId of winnerIds) {
-    if (reigning && !winnerIds.has(reigning) && champWins.has(reigning)) {
-      // Beat reigning champ if they also played
-      if (playerIds.includes(reigning)) mark(winnerId, "crown_steal");
-    }
-    const myWins = overallWins.get(winnerId) ?? 0;
-    const myTeam = session.players.find((p) => p.memberId === winnerId)?.team;
-    for (const other of session.players) {
-      if (other.memberId === winnerId) continue;
-      if (other.isWinner) continue;
-      if (myTeam != null && other.team === myTeam) continue;
-      const theirWins = overallWins.get(other.memberId) ?? 0;
-      if (theirWins > myWins) {
-        mark(winnerId, "underdog");
-        break;
-      }
-    }
-  }
-
-  return toCreate;
+  return best;
 }
 
-async function loadGroupGames(groupId: string) {
-  const [games, existing] = await Promise.all([
-    prisma.gameSession.findMany({
-      where: { groupId },
-      include: { players: true },
-      orderBy: { playedAt: "asc" },
-    }),
-    prisma.achievementUnlock.findMany({
-      where: { member: { groupId } },
-      select: { memberId: true, ruleId: true },
+/**
+ * Everything a group's history earns, each against the game that earned it.
+ * Games go oldest first, so each is judged only on those before it.
+ */
+export function unlocksFromHistory(games: PlayedGame[]): Unlock[] {
+  const unlocks = new Map<string, Unlock>();
+  const newTally = () => ({ played: 0, wins: 0, streak: 0, teamWins: 0, coopWins: 0 });
+  const tallies = new Map<string, ReturnType<typeof newTally>>();
+  const winsByGame = new Map<string, Map<string, number>>();
+  let night = { key: "", players: new Map<string, { played: number; won: number }>() };
+
+  for (const game of games) {
+    const mark = (memberId: string, ruleId: string) => {
+      const key = `${memberId}::${ruleId}`;
+      if (!unlocks.has(key)) unlocks.set(key, { memberId, ruleId, sessionId: game.id });
+    };
+    // Co-op wins are shared with the game, so they don't feed win-based rules.
+    const competitive = isCompetitiveMode(game.outcomeMode);
+
+    if (competitive) {
+      // Judged on the wins before this game.
+      const champion = mostWins(winsByGame.get(game.gameId) ?? new Map());
+      const winsOf = (id: string) => tallies.get(id)?.wins ?? 0;
+      const championLost = game.players.some((p) => p.memberId === champion && !p.isWinner);
+      for (const winner of game.players.filter((p) => p.isWinner)) {
+        if (championLost) mark(winner.memberId, "crown_steal");
+        const beatStronger = game.players.some(
+          (p) =>
+            !p.isWinner &&
+            (winner.team == null || p.team !== winner.team) &&
+            winsOf(p.memberId) > winsOf(winner.memberId),
+        );
+        if (beatStronger) mark(winner.memberId, "underdog");
+      }
+
+      const key = localDateKey(game.playedAt);
+      if (key !== night.key) night = { key, players: new Map() };
+    }
+
+    for (const { memberId, isWinner } of game.players) {
+      const tally = tallies.get(memberId) ?? newTally();
+      tallies.set(memberId, tally);
+      tally.played += 1;
+      if (competitive) {
+        tally.streak = isWinner ? tally.streak + 1 : 0;
+        const tonight = night.players.get(memberId) ?? { played: 0, won: 0 };
+        night.players.set(memberId, tonight);
+        tonight.played += 1;
+        if (isWinner) {
+          tally.wins += 1;
+          tonight.won += 1;
+          if (game.outcomeMode === "team") tally.teamWins += 1;
+          const wins = winsByGame.get(game.gameId) ?? new Map<string, number>();
+          winsByGame.set(game.gameId, wins.set(memberId, (wins.get(memberId) ?? 0) + 1));
+        }
+        if (tonight.played >= 2 && tonight.won === tonight.played) mark(memberId, "night_sweep");
+      } else if (isWinner && game.outcomeMode === "coop") {
+        tally.coopWins += 1;
+      }
+
+      if (tally.wins >= 1) mark(memberId, "first_win");
+      if (tally.streak >= 3) mark(memberId, "streak_3");
+      if (tally.streak >= 5) mark(memberId, "streak_5");
+      if (tally.played >= 10) mark(memberId, "ten_games");
+      if (tally.wins >= 20) mark(memberId, "twenty_wins");
+      if (game.players.length >= 5) mark(memberId, "social_butterfly");
+      if (tally.teamWins >= 3) mark(memberId, "team_player");
+      if (tally.coopWins >= 5) mark(memberId, "coop_hero");
+    }
+  }
+  return [...unlocks.values()];
+}
+
+/**
+ * Make a group's achievements match its history. Run after any game is added,
+ * changed or removed: new ones appear, and ones no longer earned go.
+ */
+export async function syncAchievements(groupId: string) {
+  // Read before the games: a row added meanwhile, for a game not seen here, is
+  // then left alone.
+  const saved = await prisma.achievementUnlock.findMany({
+    where: { groupId },
+    select: { id: true, memberId: true, ruleId: true, sessionId: true },
+  });
+  const games = await prisma.gameSession.findMany({
+    where: { groupId },
+    select: {
+      id: true,
+      gameId: true,
+      playedAt: true,
+      outcomeMode: true,
+      players: { select: { memberId: true, isWinner: true, team: true } },
+    },
+    orderBy: [{ playedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+  });
+
+  const keyOf = (u: { memberId: string; ruleId: string }) => `${u.memberId}::${u.ruleId}`;
+  const earned = new Map(unlocksFromHistory(games).map((u) => [keyOf(u), u]));
+  const gone = saved.filter((row) => !earned.has(keyOf(row)));
+  const moved = saved.filter((row) => {
+    const now = earned.get(keyOf(row));
+    return now && now.sessionId !== row.sessionId;
+  });
+  const have = new Set(saved.map(keyOf));
+  const added = [...earned.values()].filter((u) => !have.has(keyOf(u)));
+
+  await prisma.$transaction([
+    prisma.achievementUnlock.deleteMany({ where: { id: { in: gone.map((r) => r.id) } } }),
+    ...moved.map((row) =>
+      prisma.achievementUnlock.updateMany({
+        where: { id: row.id },
+        data: { sessionId: earned.get(keyOf(row))!.sessionId },
+      }),
+    ),
+    prisma.achievementUnlock.createMany({
+      data: added.map((u) => ({ ...u, groupId })),
+      skipDuplicates: true,
     }),
   ]);
-  return { games, have: new Set(existing.map((e) => `${e.memberId}::${e.ruleId}`)) };
 }
 
-/** Evaluate and persist new unlocks for a session. Returns newly unlocked rows. */
-export async function evaluateAchievementsForSession(sessionId: string) {
-  const session = await prisma.gameSession.findUnique({
-    where: { id: sessionId },
-    include: { players: true },
-  });
-  if (!session) return [];
-
-  const { games, have } = await loadGroupGames(session.groupId);
-  const unlocked = unlocksFor(session, games, have);
-  if (unlocked.length > 0) {
-    await prisma.achievementUnlock.createMany({ data: unlocked, skipDuplicates: true });
-  }
-  return unlocked;
-}
-
-/**
- * Replay a group's history and record what it had already earned, each against
- * the game that earned it. Run after an import, so the next game recorded by
- * hand doesn't appear to unlock it all at once.
- */
-export async function backfillAchievements(groupId: string) {
-  const { games, have } = await loadGroupGames(groupId);
-  const unlocked = games.flatMap((game, i) => unlocksFor(game, games.slice(0, i + 1), have));
-  if (unlocked.length > 0) {
-    await prisma.achievementUnlock.createMany({ data: unlocked, skipDuplicates: true });
+/** As above, for after a save: a problem here mustn't make the save look failed. */
+export async function trySyncAchievements(groupId: string) {
+  try {
+    await syncAchievements(groupId);
+  } catch (error) {
+    console.error("[achievements]", error);
   }
 }
 

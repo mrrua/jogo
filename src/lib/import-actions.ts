@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { backfillAchievements } from "@/lib/achievements";
+import { trySyncAchievements } from "@/lib/achievements";
 import { IMPORT_MAX_ROWS, parseImport } from "@/lib/csv-import";
 import { prisma } from "@/lib/db";
 import {
@@ -269,7 +269,7 @@ export async function importSessionsAction(input: {
     summary.imported += 1;
   }
 
-  await backfillAchievements(group.id);
+  await trySyncAchievements(group.id);
 
   revalidatePath("/", "layout");
   return { summary };
@@ -292,8 +292,6 @@ export async function undoImportAction(
   };
   const ran = importedAt(batch).getTime();
   const removed = await prisma.$transaction(async (tx) => {
-    // Unlocks only lose their link when a game goes, so they are removed first.
-    await tx.achievementUnlock.deleteMany({ where: { session: where } });
     const { count } = await tx.gameSession.deleteMany({ where });
     if (count > 0) {
       await tx.member.deleteMany({
@@ -310,6 +308,7 @@ export async function undoImportAction(
     return count;
   });
   if (removed === 0) return { error: "That import has already been undone." };
+  await trySyncAchievements(group.id);
 
   revalidatePath("/", "layout");
   return { removed };
