@@ -57,7 +57,8 @@ export async function deleteGroup(groupId: string) {
 /**
  * Permanently delete an account. Check getAccountDeletionImpact first: groups
  * in `deletedIds` (ones only this user uses) go with all their history.
- * - In other groups their player stays as a retired ex-member (history kept),
+ * - In other groups their player stays as a retired ex-member (history kept,
+ *   email and card username removed),
  *   and games they recorded are credited to the group's owner.
  * `also` runs inside the same transaction (the admin audit log uses it).
  */
@@ -86,10 +87,18 @@ export async function deleteUserAccount(
       });
     }
 
-    // Keep their player and history in other groups, unlinked and retired.
+    // Keep their player and history in other groups, unlinked and retired,
+    // without the email or card username that would still point to them.
     await tx.member.updateMany({
       where: { userId },
-      data: { userId: null, role: "member", retiredAt: new Date() },
+      data: {
+        userId: null,
+        role: "member",
+        retiredAt: new Date(),
+        email: null,
+        publicUsername: null,
+        publicProfile: false,
+      },
     });
 
     if (also) await also(tx);

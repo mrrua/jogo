@@ -9,7 +9,7 @@ import { DeleteGroupForm } from "@/components/settings/delete-group-form";
 import { CreateGroupForm } from "@/components/settings/create-group-form";
 import { RatingEmailsToggle } from "@/components/settings/rating-emails-toggle";
 import { getAccountDeletionImpact } from "@/lib/account";
-import { isAdminEmail } from "@/lib/admin";
+import { isAdminUser } from "@/lib/admin";
 import { LeaveGroupButton } from "@/components/settings/leave-group-button";
 import { RenameGroupForm } from "@/components/settings/rename-group-form";
 import { SwitchGroupButton } from "@/components/settings/switch-group-button";
@@ -100,7 +100,7 @@ export default async function SettingsPage() {
         <span className="font-bold text-[var(--color-teal)]"><ArrowRight className="h-4 w-4" /></span>
       </Link>
 
-      {isAdminEmail(session.user.email) && (
+      {isAdminUser(session.user) && (
         <Link
           href="/admin"
           className="flex items-center justify-between gap-3 rounded-3xl border border-[var(--color-cyan)]/40 bg-[var(--color-panel)] px-5 py-4 hover:border-[var(--color-cyan)]"

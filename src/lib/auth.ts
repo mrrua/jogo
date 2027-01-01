@@ -1,12 +1,14 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { CLIENT_IP_HEADER } from "@/lib/client-ip";
 import { prisma } from "@/lib/db";
 import {
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "@/lib/email";
+import { clearLimit, withinLimit } from "@/lib/limits";
 
 async function linkMemberships(userId: string, email: string) {
   const normalized = email.trim().toLowerCase();
@@ -44,6 +46,8 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
+    // Someone who just proved who they are shouldn't wait out old wrong tries.
+    onPasswordReset: async ({ user }) => clearLimit("password", user.email),
     sendResetPassword: async ({ user, url }) => {
       void sendPasswordResetEmail(user.email, url).catch((error) => {
         console.error("[password-reset-email]", error);
@@ -65,17 +69,20 @@ export const auth = betterAuth({
       await linkMemberships(user.id, user.email);
     },
   },
-  // Counts live in the database so limits hold across server instances.
+  advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
+  // Counts live in the database so limits hold across server instances. These
+  // are per address, so they leave room for a whole game night on one Wi-Fi;
+  // password guessing is stopped per account, in hooks below.
   rateLimit: {
     enabled: true,
     storage: "database",
     window: 60,
     max: 100,
     customRules: {
-      "/sign-in/email": { window: 15 * 60, max: 5 },
-      "/sign-up/email": { window: 60 * 60, max: 5 },
+      "/sign-in/email": { window: 15 * 60, max: 30 },
+      "/sign-up/email": { window: 60 * 60, max: 20 },
       "/request-password-reset": { window: 60 * 60, max: 3 },
-      "/send-verification-email": { window: 60 * 60, max: 5 },
+      "/send-verification-email": { window: 60 * 60, max: 10 },
     },
   },
   trustedOrigins: [
@@ -85,6 +92,21 @@ export const auth = betterAuth({
     "http://localhost:3001",
     "http://localhost:3010",
   ],
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      if (!(await withinLimit("password", String(ctx.body?.email ?? "")))) {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: "Too many attempts. Wait 15 minutes, then try again.",
+        });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email" && ctx.context.newSession) {
+        await clearLimit("password", ctx.context.newSession.user.email);
+      }
+    }),
+  },
   databaseHooks: {
     session: {
       create: {

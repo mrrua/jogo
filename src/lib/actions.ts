@@ -18,7 +18,8 @@ import {
   requireGroupAccess,
   requireUser,
 } from "@/lib/session";
-import { sendGroupInviteEmail } from "@/lib/email";
+import { sendInvite, type InviteOutcome } from "@/lib/invites";
+import { loginForEmail } from "@/lib/member-login";
 import {
   RATING_EMAIL_DELAY_MS,
   sendRatingEmailsForSession,
@@ -340,13 +341,11 @@ export async function addMemberAction(formData: FormData) {
   }
 
   const email = normalizeEmail(parsed.data.email);
+  let linkedUserId: string | null = null;
   if (email) {
-    const clash = await prisma.member.findFirst({
-      where: { groupId: group.id, email },
-    });
-    if (clash) {
-      return { error: "That email is already linked to a member." };
-    }
+    const login = await loginForEmail(group.id, email);
+    if ("error" in login) return { error: login.error };
+    linkedUserId = login.userId;
   }
 
   if (await findNameClash(group.id, parsed.data.displayName)) {
@@ -356,12 +355,6 @@ export async function addMemberAction(formData: FormData) {
   const memberCount = await prisma.member.count({
     where: { groupId: group.id },
   });
-
-  let linkedUserId: string | null = null;
-  if (email) {
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) linkedUserId = existingUser.id;
-  }
 
   await prisma.member.create({
     data: {
@@ -378,24 +371,15 @@ export async function addMemberAction(formData: FormData) {
   });
 
   // What happened to the invite, so the form can say so.
-  let invite: "none" | "linked" | "sent" | "failed" = email
-    ? linkedUserId
-      ? "linked"
-      : "sent"
-    : "none";
-  if (invite === "sent") {
-    try {
-      const sent = await sendGroupInviteEmail({
-        to: email!,
-        groupName: group.name,
-        memberName: parsed.data.displayName,
-        inviterName: session.user.name || "A group member",
-      });
-      if (sent.skipped) invite = "failed";
-    } catch (error) {
-      console.error("[invite-email]", error);
-      invite = "failed";
-    }
+  let invite: "none" | "linked" | InviteOutcome = "none";
+  if (linkedUserId) invite = "linked";
+  else if (email) {
+    invite = await sendInvite({
+      sender: session.user,
+      group,
+      memberName: parsed.data.displayName,
+      to: email,
+    });
   }
 
   revalidatePath("/members");
@@ -469,24 +453,9 @@ export async function inviteMemberAction(memberId: string, address: string) {
     return { error: `Unretire ${member.displayName} before inviting them.` };
   }
 
-  const account = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true, emailVerified: true },
-  });
-  const clash = await prisma.member.findFirst({
-    where: {
-      groupId: group.id,
-      NOT: { id: member.id },
-      OR: [{ email }, ...(account ? [{ userId: account.id }] : [])],
-    },
-    select: { displayName: true },
-  });
-  if (clash) {
-    return { error: `That email already belongs to ${clash.displayName}.` };
-  }
-
-  // Only a confirmed address may claim a seat; anyone else gets the email.
-  const linkedUserId = account?.emailVerified ? account.id : null;
+  const login = await loginForEmail(group.id, email, member.id);
+  if ("error" in login) return { error: login.error };
+  const linkedUserId = login.userId;
   // They may have joined since we looked: never replace a linked login.
   const saved = await prisma.member.updateMany({
     where: { id: member.id, userId: null, retiredAt: null },
@@ -496,21 +465,14 @@ export async function inviteMemberAction(memberId: string, address: string) {
     return { error: "This member just changed. Reload the page and try again." };
   }
 
-  let invite: "linked" | "sent" | "failed" = linkedUserId ? "linked" : "sent";
-  if (invite === "sent") {
-    try {
-      const sent = await sendGroupInviteEmail({
-        to: email,
-        groupName: group.name,
+  const invite = linkedUserId
+    ? "linked"
+    : await sendInvite({
+        sender: session.user,
+        group,
         memberName: member.displayName,
-        inviterName: session.user.name || "A group member",
+        to: email,
       });
-      if (sent.skipped) invite = "failed";
-    } catch (error) {
-      console.error("[invite-email]", error);
-      invite = "failed";
-    }
-  }
 
   revalidatePath("/members");
   revalidatePath(`/players/${member.id}`);
@@ -553,25 +515,13 @@ export async function updateMemberAction(formData: FormData) {
   }
 
   const email = normalizeEmail(parsed.data.email);
-  if (email) {
-    const clash = await prisma.member.findFirst({
-      where: {
-        groupId: group.id,
-        email,
-        NOT: { id: member.id },
-      },
-    });
-    if (clash) {
-      return { error: "That email is already linked to another member." };
-    }
-  }
-
   let linkedUserId = member.userId;
   if (email !== member.email) {
     linkedUserId = null;
     if (email) {
-      const existingUser = await prisma.user.findUnique({ where: { email } });
-      if (existingUser) linkedUserId = existingUser.id;
+      const login = await loginForEmail(group.id, email, member.id);
+      if ("error" in login) return { error: login.error };
+      linkedUserId = login.userId;
     }
   }
 

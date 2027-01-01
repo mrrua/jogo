@@ -1,7 +1,9 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { AdminHeader, Badge, LogList, Panel, When } from "@/components/admin/admin-ui";
 import { requireAdmin } from "@/lib/admin";
 import { getAdminOverview } from "@/lib/admin-data";
+import { clientIp } from "@/lib/client-ip";
 import { ArrowRight } from "@/components/ui/icons";
 
 export const metadata = { title: "Overview" };
@@ -9,6 +11,7 @@ export const metadata = { title: "Overview" };
 export default async function AdminOverviewPage() {
   await requireAdmin();
   const o = await getAdminOverview();
+  const you = clientIp(await headers());
 
   return (
     <>
@@ -57,6 +60,12 @@ export default async function AdminOverviewPage() {
         ) : (
           "no suspended accounts"
         )}
+      </p>
+
+      <p className="break-words text-sm text-[var(--color-muted)]">
+        {you
+          ? `Sign-in limits see you as ${you.ip} (from ${you.source}). That should be your own public address, and change on another network.`
+          : "Sign-in limits can’t see visitors’ addresses, so everyone shares one limit. Set CLIENT_IP_SOURCE (see the README)."}
       </p>
 
       <div className="grid gap-6 lg:grid-cols-2">

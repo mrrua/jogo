@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { addMemberAction } from "@/lib/actions";
+import { inviteProblem } from "@/lib/invite-messages";
 import { freeAvatarColor } from "@/lib/utils";
 import { AvatarColorPicker } from "@/components/members/avatar-color-picker";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ export function AddMemberForm({
   const idPrefix = isGuest ? "guest" : "member";
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
-  const [inviteFailed, setInviteFailed] = useState(false);
+  const [notSent, setNotSent] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // Until one is picked, a color nobody has. It moves on once someone's added.
   const [pickedColor, setColor] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export function AddMemberForm({
     setPending(true);
     setError(null);
     setAdded(null);
-    setInviteFailed(false);
+    setNotSent(null);
     const formData = new FormData(e.currentTarget);
     formData.set("avatarColor", color);
     if (isGuest) formData.set("isGuest", "1");
@@ -58,7 +59,7 @@ export function AddMemberForm({
             ? `${result.name} added. They already have a Jogo account, so the group shows up for them next time they open Jogo.`
             : `${result.name} added.`,
       );
-      setInviteFailed(result.invite === "failed");
+      setNotSent(inviteProblem(result.invite));
     }
     setName("");
     setEmail("");
@@ -103,9 +104,9 @@ export function AddMemberForm({
       <FormError>{error}</FormError>
       <div role="status" className="space-y-2 empty:sr-only">
         {added && <p className="text-sm text-[var(--color-teal)]">{added}</p>}
-        {inviteFailed && (
+        {notSent && (
           <FormError className="border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 text-[var(--color-ink)]">
-            The invite email didn’t send. Share a join link with them instead.
+            {notSent}
           </FormError>
         )}
       </div>

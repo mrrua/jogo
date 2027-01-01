@@ -1,12 +1,13 @@
 {
   "name": "jogo",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
   "scripts": {
     "dev": "TZ=UTC next dev",
     "build": "prisma generate && next build",
     "start": "TZ=UTC next start",
     "lint": "eslint",
+    "test": "TZ=UTC tsx --test src/lib/*.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",

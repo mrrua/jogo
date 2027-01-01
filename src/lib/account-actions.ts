@@ -6,7 +6,10 @@ import { cookies, headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { deleteUserAccount, getAccountDeletionImpact } from "@/lib/account";
 import { prisma } from "@/lib/db";
+import { clearLimit, withinLimit } from "@/lib/limits";
 import { ACTIVE_GROUP_COOKIE, requireUser } from "@/lib/session";
+
+const TOO_MANY = "Too many wrong passwords. Wait 15 minutes, then try again.";
 
 type Result = { error?: string; success?: string };
 
@@ -22,7 +25,7 @@ export async function updateAccountNameAction(formData: FormData): Promise<Resul
 }
 
 export async function changePasswordAction(formData: FormData): Promise<Result> {
-  await requireUser();
+  const session = await requireUser();
   const currentPassword = String(formData.get("currentPassword") ?? "");
   const newPassword = String(formData.get("newPassword") ?? "");
   const confirm = String(formData.get("confirmPassword") ?? "");
@@ -33,6 +36,7 @@ export async function changePasswordAction(formData: FormData): Promise<Result> 
   if (newPassword === currentPassword) {
     return { error: "Pick a password different from your current one." };
   }
+  if (!(await withinLimit("password", session.user.email))) return { error: TOO_MANY };
   try {
     await auth.api.changePassword({
       body: { currentPassword, newPassword, revokeOtherSessions: true },
@@ -41,6 +45,7 @@ export async function changePasswordAction(formData: FormData): Promise<Result> 
   } catch {
     return { error: "Current password is incorrect." };
   }
+  await clearLimit("password", session.user.email);
   return { success: "Password changed. Other devices were signed out." };
 }
 
@@ -58,6 +63,7 @@ export async function deleteAccountAction(formData: FormData): Promise<Result> {
     return { error: "Type DELETE to confirm." };
   }
 
+  if (!(await withinLimit("password", session.user.email))) return { error: TOO_MANY };
   const account = await prisma.account.findFirst({
     where: { userId, providerId: "credential" },
     select: { password: true },
@@ -69,6 +75,8 @@ export async function deleteAccountAction(formData: FormData): Promise<Result> {
   ) {
     return { error: "Password is incorrect." };
   }
+
+  await clearLimit("password", session.user.email);
 
   const { blocking, deletedGroups } = await getAccountDeletionImpact(userId);
   if (blocking.length > 0) {

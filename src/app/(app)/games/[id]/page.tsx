@@ -14,7 +14,7 @@ import {
   EditGameForm,
   MergeGameForm,
 } from "@/components/games/manage-game";
-import { canEditGame, getGameManageInfo } from "@/lib/games";
+import { GAME_LOCKED, canEditGame, getGameManageInfo } from "@/lib/games";
 import { GAME_CATEGORIES } from "@/lib/validations";
 import { after } from "next/server";
 import { isBggConfigured } from "@/lib/bgg";
@@ -59,7 +59,7 @@ export default async function GameDetailPage({
     getGameRatingsByMember(group.id, game.id),
     isOwner ? getGameManageInfo(group.id, game.id) : Promise.resolve(null),
   ]);
-  const editable = canEditGame(game, group.id, isOwner);
+  const editable = await canEditGame(game, group.id, isOwner);
   // Keep linked games' BGG data (ratings drift) fresh, without slowing the page.
   if (game.bggId) after(() => refreshBggIfStale(game));
 
@@ -346,12 +346,6 @@ export default async function GameDetailPage({
             {editable ? (
               <section className="space-y-3">
                 <h3 className="font-semibold">Edit details</h3>
-                {manage.otherGroupPlays > 0 && (
-                  <p className="text-sm text-[var(--color-muted)]">
-                    Other groups play this game too. Changes show for them as
-                    well.
-                  </p>
-                )}
                 <EditGameForm
                   game={{
                     id: game.id,
@@ -366,9 +360,12 @@ export default async function GameDetailPage({
               </section>
             ) : (
               <p className="text-sm text-[var(--color-muted)]">
-                Another group added {game.name}, so only its owners can rename
-                or edit it. You can still merge your group&apos;s games into
-                another game.
+                {GAME_LOCKED} You can still merge your group&apos;s games into
+                another game, or{" "}
+                <Link href="/contact" className="underline underline-offset-2">
+                  ask for a correction
+                </Link>
+                .
               </p>
             )}
 

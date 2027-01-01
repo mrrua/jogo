@@ -3,7 +3,7 @@ export const LEGAL = {
   /** Who makes Jogo. */
   operator: "Adam Rua",
   /** Shown at the top of both pages; change it whenever either page changes. */
-  lastUpdated: "30 December 2026",
+  lastUpdated: "1 January 2027",
   /** Minimum age for an account. */
   minimumAge: 13,
 };

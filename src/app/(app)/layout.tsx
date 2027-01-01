@@ -1,7 +1,7 @@
 import { VERIFY_DISMISSED_COOKIE } from "@/lib/banner";
 import { cookies } from "next/headers";
 import { AppNav } from "@/components/app-nav";
-import { countOpenMessages, isAdminEmail } from "@/lib/admin";
+import { countOpenMessages, isAdminUser } from "@/lib/admin";
 import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { prisma } from "@/lib/db";
 import { requireGroupAccess } from "@/lib/session";
@@ -13,7 +13,7 @@ export default async function AppLayout({
 }) {
   const { group, session } = await requireGroupAccess();
 
-  const isAdmin = isAdminEmail(session.user.email);
+  const isAdmin = isAdminUser(session.user);
   const openMessages = isAdmin ? await countOpenMessages().catch(() => 0) : 0;
 
   const memberships = await prisma.member.findMany({

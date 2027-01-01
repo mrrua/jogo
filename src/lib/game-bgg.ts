@@ -78,10 +78,7 @@ export async function findOrCreateGameFromBgg(bggId: number, groupId: string) {
   if (sameName && sameName.bggId == null) {
     const game = await prisma.game.update({
       where: { id: sameName.id },
-      data: {
-        ...(await bggData(bgg, sameName)),
-        ownerGroupId: sameName.ownerGroupId ?? groupId,
-      },
+      data: await bggData(bgg, sameName),
     });
     return { game, created: false } as const;
   }

@@ -130,20 +130,36 @@ export async function sendGroupInviteEmail(input: {
   const appUrl =
     process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "";
   const signupUrl = `${appUrl.replace(/\/$/, "")}/signup`;
+  const groupName = plainName(input.groupName);
+  const memberName = plainName(input.memberName);
+  const inviterName = plainName(input.inviterName);
 
   return sendEmail({
     to: input.to,
-    subject: `You're invited to ${input.groupName} on Jogo`,
-    text: `${input.inviterName} added you to ${input.groupName} on Jogo as ${input.memberName}. Sign up with this email to join: ${signupUrl}`,
+    subject: `You're invited to ${groupName} on Jogo`,
+    text: `${inviterName} added you to ${groupName} on Jogo as ${memberName}. Sign up with this email to join: ${signupUrl}`,
     html: `
       <div style="font-family: sans-serif; line-height: 1.5;">
         <h1 style="margin-bottom: 8px;">You're on the roster</h1>
-        <p><strong>${escapeHtml(input.inviterName)}</strong> added <strong>${escapeHtml(input.memberName)}</strong> to <strong>${escapeHtml(input.groupName)}</strong> on Jogo.</p>
+        <p><strong>${escapeHtml(inviterName)}</strong> added <strong>${escapeHtml(memberName)}</strong> to <strong>${escapeHtml(groupName)}</strong> on Jogo.</p>
         <p>Create an account with <strong>${escapeHtml(input.to)}</strong> to see the group's games and stats.</p>
         <p><a href="${signupUrl}" style="display:inline-block;padding:12px 18px;background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;">Join Jogo</a></p>
       </div>
     `,
   });
+}
+
+/**
+ * A name someone typed, for an email to a stranger: one short line that mail
+ * apps won't turn into a link.
+ */
+export function plainName(value: string) {
+  return value
+    .replace(/\s+/g, " ")
+    .replace(/:\/\//g, " ")
+    .replace(/([.@])(?=[^\s.])/g, "$1 ")
+    .trim()
+    .slice(0, 60);
 }
 
 function escapeHtml(value: string) {
